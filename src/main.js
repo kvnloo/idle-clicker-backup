@@ -1,4 +1,4 @@
-import * as G from './game.js';
+import * as G from './game.js?v=3';
 const KEY = 'dirt-to-ai-v2';
 let s = JSON.parse(localStorage.getItem(KEY) || 'null') || G.newState();
 G.catchUp(s);

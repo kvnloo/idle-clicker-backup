@@ -1,0 +1,11 @@
+import * as G from './src/game.js'; import assert from 'node:assert';
+const s = G.newState();
+assert.equal(G.buy(s,1),false);
+for (let i=0;i<10;i++) G.click(s);
+assert.ok(G.buy(s,1)); assert.equal(s.units[0],0); assert.equal(s.units[1],1);
+G.tick(s,100); assert.equal(s.units[0],0,'no auto before upgrades');
+s.units[1]=5; assert.ok(G.upgradeBreed(s,1)); s.units[1]=10; G.tick(s,1); assert.equal(s.units[0],5);
+s.units[2]=1; s.breed[2]=1; const d=s.units[1]; G.tick(s,10); assert.ok(s.units[1]>d && s.units[0]>55,'cascade');
+s.units[1]=1000; s.units[0]=0; assert.ok(G.upgradeTwin(s,1)); s.units[0]=10; G.buy(s,1); 
+s.t=Date.now()-3600e3; const before=s.units[0]; G.catchUp(s); assert.ok(s.units[0]>before);
+console.log('ok');

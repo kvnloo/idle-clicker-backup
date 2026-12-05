@@ -1,1 +1,1 @@
-body{font-family:sans-serif;max-width:480px;margin:2rem auto}button{display:block;margin:.4rem 0;padding:.5rem}
+body{font-family:system-ui;background:#111;color:#eee;margin:2rem}table{border-collapse:collapse}td,th{padding:.35rem .6rem;border-bottom:1px solid #333;text-align:left}button{background:#2a6;color:#fff;border:0;padding:.35rem .6rem;border-radius:4px;cursor:pointer}button:disabled{background:#444;color:#888;cursor:default}

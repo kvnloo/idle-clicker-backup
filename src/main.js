@@ -1,14 +1,46 @@
-import { UPGRADES, newState, cost, cps, tick, buy } from './game.js';
-const KEY = 'idle-clicker-save';
-const s = JSON.parse(localStorage.getItem(KEY) || 'null') || newState();
-tick(s); // offline progress
-const $ = (id) => document.getElementById(id);
-$('click').onclick = () => { s.coins += 1; render(); };
+import * as G from './game.js';
+const KEY = 'swarm-incremental-v1';
+let s = JSON.parse(localStorage.getItem(KEY) || 'null') || G.newState();
+G.catchUp(s);
+const fmt = n => n < 1e6 ? Math.floor(n).toLocaleString() : n.toExponential(2);
+const $ = id => document.getElementById(id);
+$('click').onclick = () => { G.click(s); render(); };
+$('clickup').onclick = () => { G.upgradeClick(s); render(); };
+$('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); render(); } };
+const tbody = $('tiers');
+G.TIERS.forEach((t, k) => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${t.name}</td><td id="u${k}"></td><td id="r${k}"></td>` + (k === 0 ? '<td></td><td></td><td></td>' :
+    `<td><button id="b${k}"></button> <button id="ba${k}">Max</button></td><td><button id="br${k}"></button></td><td><button id="tw${k}"></button></td>`);
+  tbody.appendChild(tr);
+  if (k) {
+    $('b' + k).onclick = () => { G.buy(s, k, 1); render(); };
+    $('ba' + k).onclick = () => { G.buy(s, k, Infinity); render(); };
+    $('br' + k).onclick = () => { G.upgradeBreed(s, k); render(); };
+    $('tw' + k).onclick = () => { G.upgradeTwin(s, k); render(); };
+  }
+});
 function render() {
-  $('coins').textContent = Math.floor(s.coins); $('cps').textContent = cps(s).toFixed(1);
-  $('shop').innerHTML = UPGRADES.map((u) => `<button data-id="${u.id}" ${s.coins < cost(u, s.owned[u.id] || 0) ? 'disabled' : ''}>${u.name} x${s.owned[u.id] || 0} — ${cost(u, s.owned[u.id] || 0)}</button>`).join('');
+  $('click').textContent = `Hatch (+${fmt(G.clickYield(s))} larvae)`;
+  $('clickup').textContent = `Bigger clutch: ${fmt(G.clickCost(s))} larvae`;
+  $('clickup').disabled = s.units[0] < G.clickCost(s);
+  G.TIERS.forEach((t, k) => {
+    $('u' + k).textContent = fmt(s.units[k]);
+    const next = G.TIERS[k + 1];
+    $('r' + k).textContent = next ? `+${fmt(s.units[k + 1] * G.rate(s, k + 1))}/s` : '';
+    if (!k) return;
+    const prev = G.TIERS[k - 1].name;
+    $('b' + k).textContent = `Buy ${G.buyYield(s, k)} for ${t.cost} ${prev}`;
+    $('b' + k).disabled = G.maxBuy(s, k) < 1;
+    $('ba' + k).disabled = G.maxBuy(s, k) < 1;
+    $('br' + k).textContent = `Breed L${s.breed[k]} → ${fmt(G.breedCost(s, k))} ${t.name}`;
+    $('br' + k).title = `Each ${t.name.slice(0, -1)} makes ${G.rate(s, k) || 0}/s ${prev}`;
+    $('br' + k).disabled = s.units[k] < G.breedCost(s, k);
+    $('tw' + k).textContent = `Twin L${s.twin[k]} → ${fmt(G.twinCost(s, k))} ${t.name}`;
+    $('tw' + k).disabled = s.units[k] < G.twinCost(s, k);
+  });
 }
-$('shop').onclick = (e) => { const id = e.target.dataset.id; if (id && buy(s, id)) render(); };
-setInterval(() => { tick(s); render(); }, 100);
+let last = performance.now();
+setInterval(() => { const n = performance.now(); G.tick(s, (n - last) / 1000); last = n; s.t = Date.now(); render(); }, 100);
 setInterval(() => localStorage.setItem(KEY, JSON.stringify(s)), 5000);
 render();

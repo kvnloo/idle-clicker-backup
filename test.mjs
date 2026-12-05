@@ -1,10 +1,9 @@
 import * as G from './src/game.js'; import assert from 'node:assert';
 let s = G.newState();
 assert.equal(s.cur[0], 35); assert.equal(s.land, 10);
-G.dig(s); assert.equal(s.cur[0], 36, 'shift earns $1');
 // Workers: $10 + 1 acre, make $1/s (Swarm drone)
-assert.equal(G.buy(s, 0, 0), 1); assert.equal(s.cur[0], 26); assert.equal(s.land, 9);
-G.tick(s, 10); assert.equal(Math.round(s.cur[0]), 36);
+assert.equal(G.buy(s, 0, 0), 1); assert.equal(s.cur[0], 25); assert.equal(s.land, 9);
+G.tick(s, 10); assert.equal(Math.round(s.cur[0]), 35);
 // Managers: $810 + 100 workers, make 2 workers/s, appear at 10 workers (Swarm queen)
 s.units[0][0] = 10; assert.ok(G.unitVisible(s, 0, 1)); s.units[0][0] = 100; s.cur[0] = 810;
 assert.equal(G.buy(s, 0, 1), 1); assert.equal(s.units[0][0], 0); G.tick(s, 1); assert.equal(s.units[0][0], 2);
@@ -22,7 +21,6 @@ console.log('unit tests ok');
 // Bot: invest money in best-payback money units; feed each component tab only with spare input.
 s = G.newState(); let t = 0; const ms = {};
 while (t < 4 * 3600 && !s.found.length) {
-  G.dig(s);
   for (let i = G.NT - 1; i >= 0; i--) for (let k = G.TIERS - 1; k >= 0; k--) { G.upgradeProd(s, i, k); G.upgradeTwin(s, i, k); }
   if (s.cur[0] > G.officeCost(s) * 3) G.upgradeOffice(s);
   G.buy(s, 0, 2, Math.floor(s.land / 4)); G.buy(s, 0, 1, Math.floor(s.land / 4));

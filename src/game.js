@@ -31,7 +31,7 @@ export const baseRate = k => k + 1;                                             
 export const BREAKTHROUGHS = [
   { id: 'space',   name: 'Space Travel',      desc: 'Unlocks the Stars tab' },
   { id: 'fusion',  name: 'Fusion Power',      desc: 'All production x2', mult: 2 },
-  { id: 'nano',    name: 'Nanobots',          desc: 'Digging by hand x100', click: 100 },
+  { id: 'nano',    name: 'Nanobots',          desc: 'Land income x3', land: 3 },
   { id: 'agi',     name: 'Self-Improving AI', desc: 'All production x3', mult: 3 },
   { id: 'quantum', name: 'Quantum Chips',     desc: 'All production x2', mult: 2 },
   { id: 'robots',  name: 'Robot Workers',     desc: 'Workers in every tab x10', workerMult: 10 },
@@ -62,7 +62,7 @@ export function unitVisible(s, i, k) {
 }
 
 // ---- land -------------------------------------------------------------------------------------
-export const landRate = s => (1 + s.office) * 1.1 ** s.expansion;
+export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * fromFound(s, 'land');
 export const officeCost = s => 300 * 10 ** s.office;
 export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
 

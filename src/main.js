@@ -1,4 +1,4 @@
-import * as G from './game.js?v=10';
+import * as G from './game.js?v=11';
 const KEY = 'dirt-to-ai-v7';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -18,8 +18,6 @@ function costBtn(btn, label, cost, have, perSec) {
 const save = () => { s.t = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); };
 const act = f => () => { f(); render(); save(); };
 
-$('dig').onclick = act(() => G.dig(s));
-$('clickup').onclick = act(() => G.upgradeClick(s));
 $('office').onclick = act(() => G.upgradeOffice(s));
 $('expand').onclick = act(() => G.upgradeExpansion(s));
 $('research').onclick = act(() => { const b = G.research(s); if (b) { const li = document.createElement('li'); li.textContent = `Breakthrough: ${b.name}. ${b.desc}`; $('log').prepend(li); } });
@@ -52,12 +50,10 @@ function render() {
   });
   $('tabland').textContent = `${fmt(s.land)} acres`; $('tabland').classList.toggle('on', tab === 'land');
   $('paneland').style.display = tab === 'land' ? '' : 'none';
-  $('dig').textContent = `Work a shift: +$${fmt(G.clickYield(s))}`;
   $('status').textContent = `$${fmt(s.cur[0])} (${G.curNet(s, 0) >= 0 ? '+' : ''}${fmt(G.curNet(s, 0))}/s) · Land ${fmt(s.land)} acres (+${fmt(G.landRate(s))}/s)`;
 
   // Land tab
   const dps = Math.max(0, G.curNet(s, 0));
-  costBtn($('clickup'), `Overtime (x2 per shift): $${fmt(G.clickCost(s))}`, G.clickCost(s), s.cur[0], dps);
   $('officeinfo').textContent = `Land Office (${s.office}): +1 acre/s each. Land income ${fmt(G.landRate(s))}/s (x${(1.1 ** s.expansion).toFixed(2)} from Expansion). Every unit uses 1 acre.`;
   costBtn($('office'), `Build Land Office: $${fmt(G.officeCost(s))}`, G.officeCost(s), s.cur[0], dps);
   $('expandinfo').textContent = `Expansion (${s.expansion}): +10% land income each.`;

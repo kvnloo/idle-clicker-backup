@@ -28,22 +28,54 @@ export const prevCost = k => (k === 0 ? 0 : 10 ** (k + 1));                     
 export const showAt = k => (k === 1 ? 10 : 5);
 export const baseRate = k => k + 1;                                                  // 1, 2, 3
 
-export const BREAKTHROUGHS = [
-  { id: 'space',   name: 'Space Travel',      desc: 'Unlocks the Stars tab' },
-  { id: 'fusion',  name: 'Fusion Power',      desc: 'All production x2', mult: 2 },
-  { id: 'nano',    name: 'Nanobots',          desc: 'Land income x3', land: 3 },
-  { id: 'agi',     name: 'Self-Improving AI', desc: 'All production x3', mult: 3 },
-  { id: 'quantum', name: 'Quantum Chips',     desc: 'All production x2', mult: 2 },
-  { id: 'robots',  name: 'Robot Workers',     desc: 'Workers in every tab x10', workerMult: 10 },
-];
-const bt = id => BREAKTHROUGHS.find(b => b.id === id);
-const fromFound = (s, key) => s.found.reduce((m, id) => m * (bt(id)[key] || 1), 1);
+// AI Research: every purchase rolls a random breakthrough, forever. Cost x3 each time.
+// Kinds: boost one unit's output, boost a whole tab, boost land, boost everything; Space Travel can roll once after 3 finds.
+const TAB_FLAVOR = ['Automation', 'Excavation', 'Metallurgy', 'Purification', 'Lithography', 'Cooling', 'Alignment', 'Warp'];
+export function rollBreakthrough(s, rng = Math.random) {
+  const r = rng();
+  const visTabs = TABS.map((_, i) => i).filter(i => tabVisible(s, i));
+  const pick = arr => arr[Math.floor(rng() * arr.length)];
+  if (!s.found.includes('space') && s.research >= 3 && r < 0.25) return { kind: 'space', name: 'Space Travel', desc: 'Unlocks the Stars tab' };
+  if (r < 0.55) { const i = pick(visTabs), k = Math.floor(rng() * TIERS), m = pick([2, 2, 3, 5]);
+    return { kind: 'unit', i, k, mult: m, name: `${TAB_FLAVOR[i]} breakthrough`, desc: `${TABS[i].units[k]} output x${m}` }; }
+  if (r < 0.8) { const i = pick(visTabs), m = pick([1.5, 2, 2]);
+    return { kind: 'tab', i, mult: m, name: `${TABS[i].cur} paradigm shift`, desc: `Everything in the ${TABS[i].cur} tab x${m}` }; }
+  if (r < 0.92) return { kind: 'land', mult: 2, name: 'Terraforming', desc: 'Land income x2' };
+  return { kind: 'all', mult: 1.5, name: 'Scaling law', desc: 'All production x1.5' };
+}
+const bonus = s => s.bonus || (s.bonus = { unit: grid(1), tab: Array(NT).fill(1), land: 1, all: 1 });
+export function applyBreakthrough(s, b) {
+  const B = bonus(s);
+  if (b.kind === 'space') s.found.push('space');
+  if (b.kind === 'unit') B.unit[b.i][b.k] *= b.mult;
+  if (b.kind === 'tab') B.tab[b.i] *= b.mult;
+  if (b.kind === 'land') B.land *= b.mult;
+  if (b.kind === 'all') B.all *= b.mult;
+  s.research++;
+  (s.history || (s.history = [])).unshift(`${b.name}: ${b.desc}`);
+  s.history.length = Math.min(s.history.length, 50);
+}
+
+// Prestige ("Singularity"): reset everything except prestige for Legacy points.
+// Points = floor(cbrt(total Intelligence earned this run / 10,000)); each point = +10% to all production, forever.
+export const prestigeGain = s => Math.floor(Math.cbrt((s.intelEarned || 0) / 1e4));
+export const prestigeMult = s => 1 + 0.1 * (s.legacy || 0);
+export function prestige(s) {
+  const gain = prestigeGain(s);
+  if (gain < 1) return false;
+  const fresh = newState();
+  fresh.legacy = (s.legacy || 0) + gain;
+  fresh.prestiges = (s.prestiges || 0) + 1;
+  Object.keys(s).forEach(k => delete s[k]);
+  Object.assign(s, fresh);
+  return true;
+}
 const grid = v => Array.from({ length: NT }, () => Array(TIERS).fill(v));
 
 export function newState() {
   const cur = Array(NT).fill(0); cur[0] = 35; // Swarm Sim: 35 meat ($35), 10 larvae
-  return { cur, land: 10, units: grid(0), seen: grid(false), prod: grid(0), twin: grid(0),
-    office: 0, expansion: 0, clickLvl: 0, found: [], starved: Array(NT).fill(false), t: Date.now() };
+  return { cur, land: 10, units: grid(0), seen: grid(false), prod: grid(0),
+    office: 0, expansion: 0, clickLvl: 0, found: [], research: 0, intelEarned: 0, legacy: 0, prestiges: 0, starved: Array(NT).fill(false), t: Date.now() };
 }
 
 // ---- visibility -------------------------------------------------------------------------------
@@ -62,20 +94,14 @@ export function unitVisible(s, i, k) {
 }
 
 // ---- land -------------------------------------------------------------------------------------
-export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * fromFound(s, 'land');
-export const officeCost = s => 300 * 10 ** s.office;
+export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * bonus(s).land;
+export const officeCost = s => 300 * 4 ** s.office;
 export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
-
-// ---- working by hand: click for Money -------------------------------------------------------
-export const clickYield = s => 2 ** s.clickLvl * fromFound(s, 'click');
-export const clickCost = s => 20 * 6 ** s.clickLvl;
-export function dig(s) { s.cur[0] += clickYield(s); return true; }
 
 // ---- units ------------------------------------------------------------------------------------
 // Which currency pays for unit (i,k): tier-1 workers of tab i>0 are paid in the previous tab's currency.
 export const payCur = () => 0;
-export const buyYield = (s, i, k) => 2 ** s.twin[i][k];
-export const rate = (s, i, k) => baseRate(k) * 2 ** s.prod[i][k] * fromFound(s, 'mult') * (k === 0 ? fromFound(s, 'workerMult') : 1);
+export const rate = (s, i, k) => { const B = bonus(s); return baseRate(k) * 2 ** s.prod[i][k] * B.unit[i][k] * B.tab[i] * B.all * prestigeMult(s); };
 export const amountOf = (s, i, k) => s.units[i][k];
 
 export function maxBuy(s, i, k) {
@@ -90,30 +116,26 @@ export function buy(s, i, k, want = 1) {
   s.cur[payCur(i, k)] -= n * unitCost(i, k);
   s.land -= n;
   if (k > 0) s.units[i][k - 1] -= n * prevCost(k);
-  s.units[i][k] += n * buyYield(s, i, k);
+  s.units[i][k] += n;
   return n;
 }
 
-// ---- upgrades (Swarm Sim pricing) -----------------------------------------------------------
-// Output x2: 66 of the unit, x666/level, shows at 67 owned. Twin x2: 1 of the next tier up, x10/level.
-export const prodCost = (s, i, k) => 66 * 666 ** s.prod[i][k];
-export const prodVisible = (s, i, k) => unitVisible(s, i, k) && (s.prod[i][k] > 0 || s.units[i][k] >= 67);
-export const twinCost = (s, i, k) => 10 ** s.twin[i][k];
-export const twinVisible = (s, i, k) => k + 1 < TIERS && unitVisible(s, i, k + 1) && (s.twin[i][k] > 0 || s.units[i][k + 1] >= 1);
-export const researchCost = s => 1e3 * 10 ** s.found.length; // Intelligence
+// ---- upgrades --------------------------------------------------------------------------------
+// Output x2: paid in the unit itself. Cheaper than Swarm Sim (66 x666/level) so higher levels stay reachable:
+// 25 x8 per level, shows at 25 owned.
+export const prodCost = (s, i, k) => 25 * 8 ** s.prod[i][k];
+export const prodVisible = (s, i, k) => unitVisible(s, i, k) && (s.prod[i][k] > 0 || s.units[i][k] >= 25);
+export const researchCost = s => 1e3 * 3 ** s.research; // Intelligence
 
 const payCurr = (s, i, c) => { if (s.cur[i] < c) return false; s.cur[i] -= c; return true; };
 const payUnit = (s, i, k, c) => { if (s.units[i][k] < c) return false; s.units[i][k] -= c; return true; };
 export const upgradeOffice = s => payCurr(s, 0, officeCost(s)) && ++s.office > 0;
 export const upgradeExpansion = s => payCurr(s, 0, expansionCost(s)) && ++s.expansion > 0;
-export const upgradeClick = s => payCurr(s, 0, clickCost(s)) && ++s.clickLvl > 0;
 export const upgradeProd = (s, i, k) => prodVisible(s, i, k) && payUnit(s, i, k, prodCost(s, i, k)) && ++s.prod[i][k] > 0;
-export const upgradeTwin = (s, i, k) => twinVisible(s, i, k) && payUnit(s, i, k + 1, twinCost(s, i, k)) && ++s.twin[i][k] > 0;
 export function research(s, rng = Math.random) {
-  const left = BREAKTHROUGHS.filter(b => !s.found.includes(b.id));
-  if (!left.length || !tabVisible(s, AI) || !payCurr(s, AI, researchCost(s))) return null;
-  const b = left[Math.floor(rng() * left.length)];
-  s.found.push(b.id);
+  if (!tabVisible(s, AI) || !payCurr(s, AI, researchCost(s))) return null;
+  const b = rollBreakthrough(s, rng);
+  applyBreakthrough(s, b);
   return b;
 }
 
@@ -141,6 +163,7 @@ export function tick(s, dt) {
       s.cur[i - 1] -= out * RATIO;
     }
     s.cur[i] += out;
+    if (i === AI) s.intelEarned += out;
   }
   if (dt > 0) s.net = s.cur.map((v, j) => (v - before[j]) / dt);
 }

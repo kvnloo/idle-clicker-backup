@@ -1,5 +1,5 @@
-import * as G from './game.js?v=11';
-const KEY = 'dirt-to-ai-v7';
+import * as G from './game.js?v=12';
+const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
 if (fresh) history.replaceState(null, '', location.pathname);
@@ -20,7 +20,8 @@ const act = f => () => { f(); render(); save(); };
 
 $('office').onclick = act(() => G.upgradeOffice(s));
 $('expand').onclick = act(() => G.upgradeExpansion(s));
-$('research').onclick = act(() => { const b = G.research(s); if (b) { const li = document.createElement('li'); li.textContent = `Breakthrough: ${b.name}. ${b.desc}`; $('log').prepend(li); } });
+$('research').onclick = act(() => G.research(s));
+$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); tab = 0; save(); render(); } };
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; save(); render(); } };
 
 // Tabs (one per component) + a Land tab
@@ -30,12 +31,14 @@ G.TABS.forEach((t, i) => {
   pane.innerHTML = `<p class="muted" id="intro${i}"></p>` + t.units.map((u, k) => `
     <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p>
     <button id="b${i}_${k}"></button><button id="bm${i}_${k}"></button>
-    <button id="pr${i}_${k}" class="wide"></button><button id="tw${i}_${k}" class="wide"></button></div>`).join('');
+    <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span>
+    <button id="pr${i}_${k}" class="wide"></button></div>`).join('');
   t.units.forEach((u, k) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, 1));
     $(`bm${i}_${k}`).onclick = act(() => G.buy(s, i, k, Infinity));
     $(`pr${i}_${k}`).onclick = act(() => G.upgradeProd(s, i, k));
-    $(`tw${i}_${k}`).onclick = act(() => G.upgradeTwin(s, i, k));
+    $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
+    $(`q${i}_${k}`).onkeydown = e => { if (e.key === 'Enter') $(`bq${i}_${k}`).click(); };
   });
 });
 { const b = document.createElement('button'); b.className = 'tab'; b.id = 'tabland'; b.onclick = () => { tab = 'land'; render(); }; $('tabs').appendChild(b); }
@@ -48,6 +51,10 @@ function render() {
     tb.classList.toggle('on', tab === i);
     $('pane' + i).style.display = tab === i ? '' : 'none';
   });
+  const pg = G.prestigeGain(s);
+  $('prestige').style.display = pg >= 1 || s.legacy ? '' : 'none';
+  $('prestige').disabled = pg < 1;
+  $('prestige').textContent = `Singularity (prestige): +${pg} Legacy. Now ${s.legacy || 0} Legacy = x${G.prestigeMult(s).toFixed(1)} all production`;
   $('tabland').textContent = `${fmt(s.land)} acres`; $('tabland').classList.toggle('on', tab === 'land');
   $('paneland').style.display = tab === 'land' ? '' : 'none';
   $('status').textContent = `$${fmt(s.cur[0])} (${G.curNet(s, 0) >= 0 ? '+' : ''}${fmt(G.curNet(s, 0))}/s) · Land ${fmt(s.land)} acres (+${fmt(G.landRate(s))}/s)`;
@@ -66,9 +73,8 @@ function render() {
     `${t.cur}: ${fmt(s.cur[i])} (${net >= 0 ? '+' : ''}${fmt(net)}/s)` + (s.starved[i] ? ` ⚠ not enough ${prev} — workers are idle part of the time.` : '');
   $('rbox').style.display = i === G.AI ? '' : 'none';
   if (i === G.AI) {
-    const left = G.BREAKTHROUGHS.length - s.found.length;
-    if (left) costBtn($('research'), `AI Research → random breakthrough: ${fmt(G.researchCost(s))} Intelligence (${left} left)`, G.researchCost(s), s.cur[i], Math.max(0, net));
-    else { $('research').textContent = 'All breakthroughs found'; $('research').disabled = true; }
+    costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], Math.max(0, net));
+    $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join('');
   }
   t.units.forEach((u, k) => {
     const id = `${i}_${k}`, vis = G.unitVisible(s, i, k);
@@ -78,13 +84,11 @@ function render() {
     $('n' + id).textContent = `${fmt(s.units[i][k])}${g ? `  (+${fmt(g)}/s)` : ''}`;
     const what = k === 0 ? (!G.isConverter(i) ? t.cur : `${t.cur} (eats ${fmt(G.RATIO * G.rate(s, i, k))} ${prev})`) : t.units[k - 1];
     $('d' + id).textContent = `Each makes ${fmt(G.rate(s, i, k))} ${what}/s. Cost: $${fmt(G.unitCost(i, k))}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre.`;
-    const mb = G.maxBuy(s, i, k), y = G.buyYield(s, i, k);
-    $('b' + id).textContent = mb ? `Buy ${y}` : "Can't buy"; $('bm' + id).textContent = `Buy max (${fmt(mb * y)})`;
-    $('b' + id).disabled = $('bm' + id).disabled = mb < 1;
+    const mb = G.maxBuy(s, i, k);
+    $('b' + id).textContent = mb ? 'Buy 1' : "Can't buy"; $('bm' + id).textContent = `Buy max (${fmt(mb)})`;
+    $('b' + id).disabled = $('bm' + id).disabled = $('bq' + id).disabled = mb < 1;
     const pv = G.prodVisible(s, i, k); $('pr' + id).style.display = pv ? '' : 'none';
     if (pv) costBtn($('pr' + id), `${u} output x2 (level ${s.prod[i][k]}): ${fmt(G.prodCost(s, i, k))} ${u}`, G.prodCost(s, i, k), s.units[i][k], g);
-    const tv = G.twinVisible(s, i, k); $('tw' + id).style.display = tv ? '' : 'none';
-    if (tv) costBtn($('tw' + id), `Twin ${u} (2x per buy, level ${s.twin[i][k]}): ${fmt(G.twinCost(s, i, k))} ${t.units[k + 1]}`, G.twinCost(s, i, k), s.units[i][k + 1], G.unitGain(s, i, k + 1));
   });
 }
 let last = performance.now();

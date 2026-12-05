@@ -1,4 +1,4 @@
-import * as G from './game.js?v=13';
+import * as G from './game.js?v=14';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -28,7 +28,7 @@ $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab 
 G.TABS.forEach((t, i) => {
   const b = document.createElement('button'); b.className = 'tab'; b.id = 'tab' + i; b.onclick = () => { tab = i; render(); }; $('tabs').appendChild(b);
   const pane = document.createElement('div'); pane.id = 'pane' + i; $('panes').appendChild(pane);
-  pane.innerHTML = `<p class="muted" id="intro${i}"></p><div class="bonus" id="bonus${i}"></div>` + t.units.map((u, k) => `
+  pane.innerHTML = `<p class="muted" id="intro${i}"></p><div class="flow" id="flow${i}"></div><div class="bonus" id="bonus${i}"></div>` + t.units.map((u, k) => `
     <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p><p class="mult" id="m${i}_${k}"></p>
     <button id="b${i}_${k}"></button><button id="bm${i}_${k}"></button>
     <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span>
@@ -73,6 +73,21 @@ function render() {
   const prev = i > 0 ? G.TABS[i - 1].cur : null;
   $('intro' + i).textContent = (i === 0 ? 'Workers earn Money. Everything is bought with Money. ' : i === 1 ? 'Diggers pull Dirt out of the ground. ' : `${t.units[0]} turn ${G.RATIO} ${prev} into 1 ${t.cur}. `) +
     `${t.cur}: ${fmt(s.cur[i])} (${net >= 0 ? '+' : ''}${fmt(net)}/s)` + (s.starved[i] ? ` ⚠ not enough ${prev} — workers are idle part of the time.` : '');
+  const mine = G.breakthroughsFor(s, i);
+  $('bonus' + i).style.display = mine.length ? '' : 'none';
+  $('bonus' + i).innerHTML = `<ul>${mine.slice(-8).reverse().map(b => `<li>⚡ Breakthrough #${b.n}: ${b.text}</li>`).join('')}</ul>`;
+  const eff = j => (s.eff && s.eff[j] != null ? s.eff[j] : 1);
+  const make = G.workerOut(s, i) * (G.isConverter(i) ? eff(i) : 1);
+  const nx = i + 1 < G.NT && G.tabVisible(s, i + 1) && G.isConverter(i + 1) ? i + 1 : -1;
+  const want = nx >= 0 ? G.workerOut(s, nx) * G.RATIO : 0, got = nx >= 0 ? want * eff(nx) : 0;
+  const need = Math.max(0, Math.ceil((want - make) / G.rate(s, i, 0)));
+  let f = `<b>${t.cur} flow:</b> ${t.units[0]} make ${fmt(make)}/s`;
+  if (G.isConverter(i)) f += ` <span class="muted">(${eff(i) < 0.999 ? `running at ${Math.floor(100 * eff(i))}%, short on ${prev}` : 'fully supplied'})</span>`;
+  if (nx >= 0) {
+    f += ` · ${G.TABS[nx].units[0]} (${G.TABS[nx].cur} tab) want <b>${fmt(want)}/s</b>, getting ${fmt(got)}/s`;
+    f += want > make * 1.0001 ? ` · <span class="warn">⚠ ${G.TABS[nx].cur} is capped by ${t.cur}: need ~${fmt(need)} more ${t.units[0]} (or output upgrades) to keep up</span>` : ` · <span class="ok">surplus ${fmt(make - want)}/s</span>`;
+  }
+  $('flow' + i).innerHTML = f;
   $('rbox').style.display = i === G.AI ? '' : 'none';
   if (i === G.AI) {
     costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], Math.max(0, net));

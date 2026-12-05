@@ -166,6 +166,7 @@ export function tick(s, dt) {
     if (isConverter(i)) { // convert previous currency; limited by what's available
       const need = out * RATIO, have = s.cur[i - 1];
       s.starved[i] = need > have && need > 0;
+      (s.eff || (s.eff = Array(NT).fill(1)))[i] = need > 0 ? Math.min(1, have / need) : 1;
       if (s.starved[i]) out = have / RATIO;
       s.cur[i - 1] -= out * RATIO;
     }

@@ -1,1 +1,4 @@
-body{font-family:system-ui;background:#111;color:#eee;margin:2rem}table{border-collapse:collapse}td,th{padding:.35rem .6rem;border-bottom:1px solid #333;text-align:left}button{background:#2a6;color:#fff;border:0;padding:.35rem .6rem;border-radius:4px;cursor:pointer}button:disabled{background:#444;color:#888;cursor:default}
+body{font-family:system-ui;background:#111;color:#eee;margin:2rem;max-width:900px}.big{font-size:1.6rem}.muted{opacity:.6}
+.card{border:1px solid #333;border-radius:8px;padding:.6rem 1rem;margin:.6rem 0}.card h3{margin:.2rem 0}.card p{margin:.3rem 0;color:#aaa}
+#upgrades button{background:#a62;display:block;margin:.4rem 0}
+button{background:#2a6;color:#fff;border:0;padding:.4rem .7rem;border-radius:4px;cursor:pointer;margin-right:.3rem}button:disabled{background:#444;color:#888;cursor:default}

@@ -1,6 +1,8 @@
 <!doctype html><html><head><meta charset="utf-8"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css"></head>
 <body><h1>From Dirt to AI</h1>
-<p><button id="click">Dig</button> <button id="clickup"></button> <button id="reset">Reset</button></p>
-<p><button id="research"></button> Breakthroughs: <span id="found"></span></p><ul id="log"></ul>
-<table><thead><tr><th>Unit</th><th>Owned</th><th>Gaining</th><th>Buy (costs tier below)</th><th>Breed: makes tier below/s</th><th>Twin: 2× per buy</th></tr></thead><tbody id="tiers"></tbody></table>
+<p class="big"><b id="dirt">0</b> dirt <span class="muted">(+<span id="dps">0</span>/s)</span></p>
+<p><button id="click">Dig</button> <button id="clickup"></button> <button id="reset" class="muted">Reset</button></p>
+<div id="upgrades"></div>
+<div id="units"></div>
+<div id="rbox"><button id="research"></button><ul id="log"></ul></div>
 <script type="module" src="src/main.js"></script></body></html>

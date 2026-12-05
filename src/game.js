@@ -1,21 +1,30 @@
-// Dirt-to-AI: Swarm Simulator-style. Dirt is the currency.
-// You start by digging by hand. "Auto Mining" unlocks Miners, which dig Dirt every second.
-// Each higher unit costs Dirt + units of the tier below, and PRODUCES the tier below every second.
-// Swarm Simulator costs: Drone = 10 meat; Queen = 810 meat + 100 drones, makes 2 drones/s.
-// Here every tier above Miners costs 81x the dirt of the last tier + 100 of the tier below, and makes 2/s of it.
-const T = (id, name, makes, k, extra = {}) => ({ id, name, makes, dirt: 10 * 81 ** (k - 1), prev: k > 1 ? 100 : 0, rate: k > 1 ? 2 : 1, ...extra });
+// From Dirt to AI — mechanics modeled on Swarm Simulator's published unit/upgrade table
+// (github.com/swarmsim/swarm, spreadsheetpreload/v0.2.js). Our own code; only the numbers/design are mirrored.
+//   meat -> Dirt, larvae -> Land (acres), drone -> Miner, queen -> Smelter, nest -> Chip Fab, ...
+// Swarm Sim: drone 10 meat+1 larva, 1 meat/s | queen 810 meat+100 drones+1 larva, 2 drones/s (shows at 10 drones)
+//            nest 72,900 meat+1,000 queens, 3 queens/s (shows at 5 queens) | greater queen 6.561M meat+10,000 nests, 4/s
+// So tier k costs 10 / 810x90^(k-2) dirt + 10^k of tier k-1 + 1 acre, and makes (k) of tier k-1 per second.
+const T = (id, name, verb, k, extra = {}) => ({
+  id, name, verb, k,
+  dirt: k === 1 ? 10 : 810 * 90 ** (k - 2), // 10, 810, 72,900, 6,561,000 ...
+  prev: k > 1 ? 10 ** k : 0,
+  rate: k,
+  show: k === 1 ? 0 : k === 2 ? 10 : 5, // how many of the tier below before this one appears
+  ...extra,
+});
 export const TIERS = [
   { id: 'dirt', name: 'Dirt' },
-  T('miner',  'Miners',       'digs Dirt',          1, { unlock: { name: 'Auto Mining', cost: 25 } }),
-  T('smelt',  'Smelters',     'build Miners',       2),
-  T('fab',    'Chip Fabs',    'build Smelters',     3),
-  T('server', 'Servers',      'build Chip Fabs',    4),
-  T('dc',     'Data Centers', 'build Servers',      5),
-  T('model',  'AI Models',    'build Data Centers', 6),
-  T('rocket', 'Rockets',      'train AI Models',    7, { needs: 'space' }),
-  T('colony', 'Colonies',     'launch Rockets',     8, { needs: 'space' }),
-  T('dyson',  'Dyson Swarms', 'found Colonies',     9, { needs: 'space' }),
+  T('miner',  'Miners',       'dig Dirt',          1, { unlock: { name: 'Auto Mining', cost: 25 } }),
+  T('smelt',  'Smelters',     'build Miners',      2),
+  T('fab',    'Chip Fabs',    'build Smelters',    3),
+  T('server', 'Servers',      'build Chip Fabs',   4),
+  T('dc',     'Data Centers', 'build Servers',     5),
+  T('model',  'AI Models',    'build Data Centers',6),
+  T('rocket', 'Rockets',      'train AI Models',   7, { needs: 'space' }),
+  T('colony', 'Colonies',     'launch Rockets',    8, { needs: 'space' }),
+  T('dyson',  'Dyson Swarms', 'found Colonies',    9, { needs: 'space' }),
 ];
+export const N = TIERS.length;
 export const MODEL = TIERS.findIndex(t => t.id === 'model');
 
 export const BREAKTHROUGHS = [
@@ -27,82 +36,103 @@ export const BREAKTHROUGHS = [
   { id: 'robots',  name: 'Robot Miners',      desc: 'Miners x10', minerMult: 10 },
 ];
 const bt = id => BREAKTHROUGHS.find(b => b.id === id);
-const prodOf = (s, key) => s.found.reduce((m, id) => m * (bt(id)[key] || 1), 1);
+const fromFound = (s, key) => s.found.reduce((m, id) => m * (bt(id)[key] || 1), 1);
 
 export function newState() {
-  const n = TIERS.length;
-  return { units: Array(n).fill(0), land: 10, office: 0, expansion: 0, unlocked: Array(n).fill(false), boost: Array(n).fill(0), twin: Array(n).fill(0), clickLvl: 0, found: [], t: Date.now() };
+  return {
+    dirt: 35, land: 10, // Swarm Sim starts with 35 meat, 10 larvae
+    units: Array(N).fill(0), seen: Array(N).fill(false), autoMining: false,
+    prod: Array(N).fill(0), twin: Array(N).fill(0),
+    office: 0, expansion: 0, clickLvl: 0, found: [], t: Date.now(),
+  };
 }
+// units[0] is unused; dirt lives in s.dirt so every count is explicit.
+export const amount = (s, k) => (k === 0 ? s.dirt : s.units[k]);
+const add = (s, k, n) => { if (k === 0) s.dirt += n; else s.units[k] += n; };
 
-export const isUnlocked = (s, k) => {
+// ---- visibility -------------------------------------------------------------
+export function isVisible(s, k) {
   if (k === 0) return true;
   const t = TIERS[k];
   if (t.needs) return s.found.includes(t.needs);
-  if (t.unlock) return s.unlocked[k];
-  // Like Swarm Simulator: the next unit appears once you have a few of the one below.
-  if (!s.unlocked[k] && isUnlocked(s, k - 1) && s.units[k - 1] >= t.prev / 10) s.unlocked[k] = true;
-  return s.unlocked[k];
-};
-// The next unit's unlock upgrade only shows once the previous tier is unlocked.
-export const canSeeUnlock = (s, k) => !!TIERS[k].unlock && !s.unlocked[k];
-export const clickYield = s => 2 ** s.clickLvl * prodOf(s, 'click');
-export const clickCost = s => Math.ceil(20 * 6 ** s.clickLvl);
+  if (k === 1) return s.autoMining;
+  if (!s.seen[k] && isVisible(s, k - 1) && s.units[k - 1] >= t.show) s.seen[k] = true; // stays visible once seen
+  return s.seen[k];
+}
+
+// ---- land (larvae) ------------------------------------------------------------
+// Land Office = Swarm Sim "hatchery": +1 acre/s each, costs 300 dirt x10 per level.
+// Expansion = Swarm Sim "expansion": x1.1 land production, 10 x2.45 per level (paid in dirt here; no territory yet).
+export const landRate = s => (1 + s.office) * 1.1 ** s.expansion;
+export const officeCost = s => 300 * 10 ** s.office;
+export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
+
+// ---- digging by hand: uses 1 acre per dig -------------------------------------
+export const clickYield = s => 2 ** s.clickLvl * fromFound(s, 'click');
+export const clickCost = s => 20 * 6 ** s.clickLvl;
+export function dig(s) {
+  if (s.land < 1) return false;
+  s.land -= 1;
+  s.dirt += clickYield(s);
+  return true;
+}
+
+// ---- units ----------------------------------------------------------------------
 export const buyYield = (s, k) => 2 ** s.twin[k];
-// Per-unit output of tier k-1 per second. Boost = x2 per level.
-export const rate = (s, k) => TIERS[k].rate * 2 ** s.boost[k] * prodOf(s, 'mult') * (k === 1 ? prodOf(s, 'minerMult') : 1);
-export const perSec = (s, k) => k + 1 < TIERS.length ? s.units[k + 1] * rate(s, k + 1) : 0; // gain of tier k
-export const boostCost = (s, k) => Math.ceil(TIERS[k].dirt * 20 * 8 ** s.boost[k]);
-export const twinCost = (s, k) => Math.ceil(TIERS[k].dirt * 100 * 50 ** s.twin[k]);
-export const researchCost = s => Math.ceil(5 * 4 ** s.found.length);
-
-// Land: second resource (like Swarm Simulator larvae). Every unit you buy also uses 1 acre.
-// Land Office levels add +1 acre/s each (base 1/s); Expansion adds +10% each.
-export const landRate = s => (1 + s.office) * (1 + 0.1 * s.expansion);
-export const officeCost = s => Math.ceil(300 * 3 ** s.office);
-export const expansionCost = s => Math.ceil(5e4 * 4 ** s.expansion);
-export function upgradeOffice(s) { if (!spendDirt(s, officeCost(s))) return false; s.office++; return true; }
-export function upgradeExpansion(s) { if (!spendDirt(s, expansionCost(s))) return false; s.expansion++; return true; }
-
-export function click(s) { s.units[0] += clickYield(s); }
+export const rate = (s, k) => TIERS[k].rate * 2 ** s.prod[k] * fromFound(s, 'mult') * (k === 1 ? fromFound(s, 'minerMult') : 1);
+export const gainPerSec = (s, k) => (k + 1 < N && isVisible(s, k + 1) ? s.units[k + 1] * rate(s, k + 1) : 0);
 
 export function maxBuy(s, k) {
-  if (k === 0 || !isUnlocked(s, k)) return 0;
+  if (k === 0 || !isVisible(s, k)) return 0;
   const t = TIERS[k];
-  let n = Math.min(Math.floor(s.units[0] / t.dirt), Math.floor(s.land));
+  let n = Math.min(Math.floor(s.dirt / t.dirt), Math.floor(s.land));
   if (k > 1) n = Math.min(n, Math.floor(s.units[k - 1] / t.prev));
-  return n;
+  return Math.max(0, n);
 }
-export function buy(s, k, n = 1) {
-  n = Math.min(n, maxBuy(s, k));
+export function buy(s, k, want = 1) {
+  const n = Math.min(want, maxBuy(s, k));
   if (n <= 0) return 0;
   const t = TIERS[k];
-  s.units[0] -= n * t.dirt;
+  s.dirt -= n * t.dirt;
   s.land -= n;
   if (k > 1) s.units[k - 1] -= n * t.prev;
   s.units[k] += n * buyYield(s, k);
   return n;
 }
-export function spendDirt(s, c) { if (s.units[0] < c) return false; s.units[0] -= c; return true; }
-export function unlock(s, k) { if (!canSeeUnlock(s, k) || !spendDirt(s, TIERS[k].unlock.cost)) return false; s.unlocked[k] = true; return true; }
-export function upgradeBoost(s, k) { if (!isUnlocked(s, k) || !spendDirt(s, boostCost(s, k))) return false; s.boost[k]++; return true; }
-export function upgradeTwin(s, k) { if (!isUnlocked(s, k) || !spendDirt(s, twinCost(s, k))) return false; s.twin[k]++; return true; }
-export function upgradeClick(s) { if (!spendDirt(s, clickCost(s))) return false; s.clickLvl++; return true; }
+
+// ---- upgrades (all priced per Swarm Sim) -------------------------------------
+// Output x2 ("droneprod"): costs 66 of the unit itself, x666 per level; shows at 67 owned.
+// Twin x2 ("dronetwin"): costs 1 of the NEXT unit up, x10 per level; shows once you own 1 of it.
+export const prodCost = (s, k) => 66 * 666 ** s.prod[k];
+export const prodVisible = (s, k) => isVisible(s, k) && (s.prod[k] > 0 || s.units[k] >= 67);
+export const twinCost = (s, k) => 10 ** s.twin[k];
+export const twinVisible = (s, k) => k + 1 < N && isVisible(s, k + 1) && (s.twin[k] > 0 || s.units[k + 1] >= 1);
+export const researchCost = s => 5 * 4 ** s.found.length;
+
+function pay(s, k, c) { if (amount(s, k) < c) return false; add(s, k, -c); return true; }
+export const unlockAutoMining = s => !s.autoMining && pay(s, 0, TIERS[1].unlock.cost) && (s.autoMining = true);
+export const upgradeOffice = s => pay(s, 0, officeCost(s)) && ++s.office > 0;
+export const upgradeExpansion = s => pay(s, 0, expansionCost(s)) && ++s.expansion > 0;
+export const upgradeClick = s => pay(s, 0, clickCost(s)) && ++s.clickLvl > 0;
+export const upgradeProd = (s, k) => prodVisible(s, k) && pay(s, k, prodCost(s, k)) && ++s.prod[k] > 0;
+export const upgradeTwin = (s, k) => twinVisible(s, k) && pay(s, k + 1, twinCost(s, k)) && ++s.twin[k] > 0;
 
 export function research(s, rng = Math.random) {
   const left = BREAKTHROUGHS.filter(b => !s.found.includes(b.id));
-  if (!left.length || s.units[MODEL] < researchCost(s)) return null;
-  s.units[MODEL] -= researchCost(s);
+  if (!left.length || !isVisible(s, MODEL) || !pay(s, MODEL, researchCost(s))) return null;
   const b = left[Math.floor(rng() * left.length)];
   s.found.push(b.id);
   return b;
 }
 
+// ---- time ---------------------------------------------------------------------------
+// Top tier first so a whole cascade moves in one tick.
 export function tick(s, dt) {
   s.land += landRate(s) * dt;
-  for (let k = TIERS.length - 1; k >= 1; k--) s.units[k - 1] += s.units[k] * rate(s, k) * dt;
+  for (let k = N - 1; k >= 1; k--) if (isVisible(s, k)) add(s, k - 1, s.units[k] * rate(s, k) * dt);
 }
 export function catchUp(s, now = Date.now()) {
-  let dt = Math.min((now - s.t) / 1000, 8 * 3600);
+  let dt = Math.max(0, Math.min((now - s.t) / 1000, 8 * 3600));
   while (dt > 0) { const step = Math.min(dt, 1); tick(s, step); dt -= step; }
   s.t = now;
 }

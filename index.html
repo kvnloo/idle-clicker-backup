@@ -1,10 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css"></head>
+<!doctype html><html><head><meta charset="utf-8"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=6"></head>
 <body><h1>From Dirt to AI</h1>
-<p class="big"><b id="dirt">0</b> dirt <span class="muted">(+<span id="dps">0</span>/s)</span></p>
-<p><button id="click">Dig</button> <button id="clickup"></button> <button id="reset" class="muted">Reset</button></p>
-<div class="card"><h3>Land <span class="muted"><span id="land">0</span> acres (+<span id="lps">0</span>/s)</span></h3><p>Every unit you build needs 1 acre.</p>
-<p id="officeinfo"></p><button id="office" class="wide"></button><p id="expandinfo"></p><button id="expand" class="wide"></button></div>
-<div id="upgrades"></div>
+<p class="big"><b id="dirt">0</b> dirt <span class="muted">(+<span id="dps">0</span>/s)</span> &nbsp; <b id="land">0</b> acres <span class="muted">(+<span id="lps">0</span>/s)</span></p>
+<p><button id="dig"></button> <button id="reset" class="muted">Reset</button></p>
+<div class="card"><button id="clickup" class="wide"></button><button id="auto" class="wide"></button></div>
+<div class="card"><h3>Land</h3><p>Every dig and every unit uses 1 acre.</p><p id="officeinfo"></p><button id="office" class="wide"></button><p id="expandinfo"></p><button id="expand" class="wide"></button></div>
 <div id="units"></div>
-<div id="rbox"><button id="research"></button><ul id="log"></ul></div>
-<script type="module" src="src/main.js?v=5"></script></body></html>
+<div id="rbox" class="card"><button id="research" class="wide"></button><ul id="log"></ul></div>
+<script type="module" src="src/main.js?v=6"></script></body></html>

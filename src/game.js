@@ -5,7 +5,24 @@
 //  - Tiers 2+ are INFRASTRUCTURE: each builds the tier below every second (Swarm Sim queen/nest chain).
 // Every unit also uses 1 acre of Land (Swarm Sim larvae). Numbers mirror Swarm Sim's table:
 //  tier1 1/s; tier2 costs 810 currency + 100 tier1, makes 2/s (shows at 10 tier1); tier3 72,900 + 1,000 tier2, 3/s.
-export const RATIO = 2; // input units consumed per output unit by converters
+export const RATIO = 2; // base input units consumed per output unit by converters
+// Logistics upgrades (per converter tab): ratio x0.9 per level, floor 0.5. Paid in that tab's own currency.
+export const ratio = (s, i) => Math.max(0.5, RATIO * 0.9 ** ((s.logi && s.logi[i]) || 0));
+export const logiCost = (s, i) => 100 * 4 ** ((s.logi && s.logi[i]) || 0) * 5 ** (i - 2);
+export const logiMaxed = (s, i) => ratio(s, i) <= 0.5;
+export function upgradeLogistics(s, i) {
+  if (!isConverter(i) || logiMaxed(s, i) || s.cur[i] < logiCost(s, i)) return false;
+  s.cur[i] -= logiCost(s, i); (s.logi || (s.logi = Array(NT).fill(0)))[i]++; return true;
+}
+// Selling: each component has a market price (x4 per tab up the chain). With Sell on, 20% of the
+// stock left over after consumers have eaten is sold every second.
+export const price = i => 0.5 * 4 ** (i - 1);
+export const SELL_RATE = 0.2;
+export const toggleSell = (s, i) => { (s.sell || (s.sell = Array(NT).fill(false)))[i] = !s.sell[i]; return s.sell[i]; };
+export function sellNow(s, i) { if (i < 1) return 0; const v = s.cur[i] * price(i); s.cur[0] += v; s.cur[i] = 0; return v; }
+// Off-world land: Planets bought with Stars. Each planet adds +100% land income. Cost 1,000 x6 per planet.
+export const planetCost = s => 1e3 * 6 ** (s.planets || 0);
+export function colonize(s) { const si = TABS.findIndex(t => t.id === 'space'); if (!tabVisible(s, si) || s.cur[si] < planetCost(s)) return false; s.cur[si] -= planetCost(s); s.planets = (s.planets || 0) + 1; return true; }
 export const TABS = [
   { id: 'money', cur: 'Money',        units: ['Workers', 'Managers', 'Companies'] },
   { id: 'dirt',  cur: 'Dirt',         units: ['Diggers', 'Dig Crews', 'Excavation Firms'] },
@@ -95,7 +112,7 @@ export function unitVisible(s, i, k) {
 }
 
 // ---- land -------------------------------------------------------------------------------------
-export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * bonus(s).land;
+export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * bonus(s).land * (1 + (s.planets || 0));
 export const officeCost = s => 300 * 4 ** s.office;
 export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
 
@@ -164,14 +181,18 @@ export function tick(s, dt) {
     // workers produce the currency
     let out = workerOut(s, i) * dt;
     if (isConverter(i)) { // convert previous currency; limited by what's available
-      const need = out * RATIO, have = s.cur[i - 1];
+      const R = ratio(s, i), need = out * R, have = s.cur[i - 1];
       s.starved[i] = need > have && need > 0;
       (s.eff || (s.eff = Array(NT).fill(1)))[i] = need > 0 ? Math.min(1, have / need) : 1;
-      if (s.starved[i]) out = have / RATIO;
-      s.cur[i - 1] -= out * RATIO;
+      if (s.starved[i]) out = have / R;
+      s.cur[i - 1] -= out * R;
     }
     s.cur[i] += out;
     if (i === AI) s.intelEarned += out;
+  }
+  s.soldPerSec = Array(NT).fill(0);
+  if (s.sell) for (let i = 1; i < NT; i++) if (s.sell[i] && s.cur[i] > 0) {
+    const q = s.cur[i] * Math.min(1, SELL_RATE * dt); s.cur[i] -= q; s.cur[0] += q * price(i); if (dt > 0) s.soldPerSec[i] = q / dt;
   }
   if (dt > 0) s.net = s.cur.map((v, j) => (v - before[j]) / dt);
 }

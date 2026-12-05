@@ -43,10 +43,10 @@ while (t < 4 * 3600 && s.research < 10) {
     G.buy(s, i, 2, Math.floor(s.land / 4)); G.buy(s, i, 1, Math.floor(s.land / 4));
     const budget = s.cur[0] * 0.3, landBudget = Math.floor(s.land / 4);
     // each component tab produces ~1.5x what the next tab eats (top tab: just grow slowly)
-    const demand = i + 1 < G.NT && G.tabVisible(s, i + 1) ? Math.max(G.workerOut(s, i + 1) * G.RATIO * 2, G.RATIO * G.rate(s, i + 1, 0) * 3) : Infinity;
+    const demand = i + 1 < G.NT && G.tabVisible(s, i + 1) ? Math.max(G.workerOut(s, i + 1) * G.ratio(s, i + 1) * 2, G.ratio(s, i + 1) * G.rate(s, i + 1, 0) * 3) : Infinity;
     const want = Math.ceil((demand - G.workerOut(s, i)) / G.rate(s, i, 0));
     let n = Math.min(want, landBudget, Math.floor(budget / G.unitCost(i, 0)));
-    if (G.isConverter(i)) { const spare = G.curNet(s, i - 1) + s.cur[i - 1] / 60, eat = G.RATIO * G.rate(s, i, 0); n = Math.min(n, Math.floor(spare / eat)); }
+    if (G.isConverter(i)) { const spare = G.curNet(s, i - 1) + s.cur[i - 1] / 60, eat = G.ratio(s, i) * G.rate(s, i, 0); n = Math.min(n, Math.floor(spare / eat)); }
     if (n > 0) G.buy(s, i, 0, n);
   }
   G.buy(s, 0, 0, Math.floor(s.land / 2));
@@ -61,3 +61,16 @@ console.log('end', m(t), 'research', s.research, 'prestige gain', G.prestigeGain
 const z = G.newState(); G.applyBreakthrough(z, { kind: 'unit', i: 2, k: 0, mult: 3, name: 'a', desc: 'Ore Miners output x3' });
 assert.equal(G.rateParts(z, 2, 0).unit, 3); assert.equal(G.breakthroughsFor(z, 2).length, 1); assert.equal(G.breakthroughsFor(z, 1).length, 0);
 console.log('bonus display ok');
+
+// Selling: auto-sell 20%/s at price, sell-now
+const e = G.newState(); e.cur[1] = 1000; assert.equal(G.price(1), 0.5); assert.equal(G.price(3), 8);
+G.toggleSell(e, 1); e.cur[0] = 0; G.tick(e, 1); assert.equal(e.cur[1], 800); assert.equal(e.cur[0], 100);
+e.cur[2] = 10; const v = G.sellNow(e, 2); assert.equal(v, 20); assert.equal(e.cur[2], 0);
+// Logistics: ratio 2 -> 1.8, converter eats less
+const l = G.newState(); l.seen.forEach(a => a.fill(true)); l.cur[2] = 100; assert.ok(G.upgradeLogistics(l, 2)); assert.ok(Math.abs(G.ratio(l, 2) - 1.8) < 1e-9); assert.equal(G.logiCost(l, 2), 400);
+l.units[2][0] = 1; l.cur[1] = 100; const o0 = l.cur[2]; G.tick(l, 1); assert.ok(Math.abs(l.cur[1] - 98.2) < 1e-9);
+for (let n = 0; n < 50; n++) { l.cur[2] = 1e30; G.upgradeLogistics(l, 2); } assert.equal(G.ratio(l, 2), 0.5);
+// Planets: need Stars tab; +100% land each
+const pl = G.newState(); const SI = G.NT - 1; pl.cur[SI] = 1e3; assert.equal(G.colonize(pl), false);
+pl.found.push('space'); assert.ok(G.colonize(pl)); assert.equal(G.landRate(pl), 2); assert.equal(G.planetCost(pl), 6e3);
+console.log('economy ok');

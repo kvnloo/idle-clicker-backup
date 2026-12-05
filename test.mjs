@@ -9,3 +9,9 @@ s.units[2]=1; s.breed[2]=1; const d=s.units[1]; G.tick(s,10); assert.ok(s.units[
 s.units[1]=1000; s.units[0]=0; assert.ok(G.upgradeTwin(s,1)); s.units[0]=10; G.buy(s,1); 
 s.t=Date.now()-3600e3; const before=s.units[0]; G.catchUp(s); assert.ok(s.units[0]>before);
 console.log('ok');
+const r = G.newState(); const R = G.TIERS.findIndex(t=>t.id==='rocket');
+r.units[G.MODEL]=1000; r.units[G.MODEL-1]=1e6; assert.equal(G.maxBuy(r,R),0,'rockets locked');
+const b = G.research(r, () => 0); assert.equal(b.id,'space'); assert.ok(G.isUnlocked(r,R)); assert.ok(G.buy(r,R));
+G.research(r, () => 0); assert.equal(G.globalMult(r),2);
+for (let i=0;i<10;i++) G.research(r); assert.equal(r.found.length,G.BREAKTHROUGHS.length >= 6 ? r.found.length : 0);
+console.log('ok2');

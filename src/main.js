@@ -1,11 +1,13 @@
 import * as G from './game.js';
-const KEY = 'swarm-incremental-v1';
+const KEY = 'dirt-to-ai-v1';
 let s = JSON.parse(localStorage.getItem(KEY) || 'null') || G.newState();
+s.found ||= []; while (s.units.length < G.TIERS.length) { s.units.push(0); s.breed.push(0); s.twin.push(0); }
 G.catchUp(s);
 const fmt = n => n < 1e6 ? Math.floor(n).toLocaleString() : n.toExponential(2);
 const $ = id => document.getElementById(id);
 $('click').onclick = () => { G.click(s); render(); };
 $('clickup').onclick = () => { G.upgradeClick(s); render(); };
+$('research').onclick = () => { const b = G.research(s); if (b) { const li = document.createElement('li'); li.textContent = `${b.name}: ${b.desc}`; $('log').prepend(li); } render(); };
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); render(); } };
 const tbody = $('tiers');
 G.TIERS.forEach((t, k) => {
@@ -21,12 +23,17 @@ G.TIERS.forEach((t, k) => {
   }
 });
 function render() {
-  $('click').textContent = `Hatch (+${fmt(G.clickYield(s))} larvae)`;
-  $('clickup').textContent = `Bigger clutch: ${fmt(G.clickCost(s))} larvae`;
+  $('click').textContent = `Dig (+${fmt(G.clickYield(s))} dirt)`;
+  $('clickup').textContent = `Better shovel: ${fmt(G.clickCost(s))} dirt`;
   $('clickup').disabled = s.units[0] < G.clickCost(s);
+  const left = G.BREAKTHROUGHS.length - s.found.length;
+  $('research').textContent = left ? `AI Research: ${fmt(G.researchCost(s))} AI Models (${left} left)` : 'All breakthroughs found';
+  $('research').disabled = !left || s.units[G.MODEL] < G.researchCost(s);
+  $('found').textContent = s.found.map(id => G.BREAKTHROUGHS.find(b => b.id === id).name).join(', ') || 'none yet';
   G.TIERS.forEach((t, k) => {
+    $('u' + k).parentElement.style.display = G.isUnlocked(s, k) ? '' : 'none';
     $('u' + k).textContent = fmt(s.units[k]);
-    const next = G.TIERS[k + 1];
+    const next = G.TIERS[k + 1] && G.isUnlocked(s, k + 1);
     $('r' + k).textContent = next ? `+${fmt(s.units[k + 1] * G.rate(s, k + 1))}/s` : '';
     if (!k) return;
     const prev = G.TIERS[k - 1].name;

@@ -2,3 +2,6 @@ body{font-family:system-ui;background:#111;color:#eee;margin:2rem;max-width:900p
 .card{border:1px solid #333;border-radius:8px;padding:.6rem 1rem;margin:.6rem 0}.card h3{margin:.2rem 0}.card p{margin:.3rem 0;color:#aaa}
 #upgrades button{background:#a62;display:block;margin:.4rem 0}
 button{background:#2a6;color:#fff;border:0;padding:.4rem .7rem;border-radius:4px;cursor:pointer;margin-right:.3rem}button:disabled{background:#444;color:#888;cursor:default}
+
+button{display:inline-block;vertical-align:top;min-width:200px}.wide,#upgrades button{display:block;width:100%;margin:.3rem 0}
+.pb{display:block;position:relative;height:14px;background:#222;border-radius:3px;margin-top:4px;overflow:hidden}.pb span{display:block;height:100%;background:#3a7bd5}.pb em{position:absolute;inset:0;font-size:11px;font-style:normal;line-height:14px;text-align:center;color:#fff}

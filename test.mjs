@@ -13,3 +13,6 @@ const R=G.TIERS.findIndex(t=>t.id==='rocket'); assert.equal(G.maxBuy(r,R),0);
 assert.equal(G.research(r,()=>0).id,'space'); assert.ok(G.buy(r,R));
 r.t=Date.now()-3600e3; const b=r.units[0]; G.catchUp(r); assert.ok(r.units[0]>b);
 console.log('ok');
+const L=G.newState(); L.unlocked[1]=true; L.units[0]=1000; L.land=2; assert.equal(G.buy(L,1,Infinity),2,'land caps buys'); assert.equal(L.land,0);
+G.tick(L,3); assert.equal(L.land,3); L.units[0]=1e6; assert.ok(G.upgradeOffice(L)); assert.ok(G.upgradeExpansion(L)); assert.equal(G.landRate(L),2.2);
+console.log('ok land');

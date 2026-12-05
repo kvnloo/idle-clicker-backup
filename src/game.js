@@ -28,7 +28,7 @@ const prodOf = (s, key) => s.found.reduce((m, id) => m * (bt(id)[key] || 1), 1);
 
 export function newState() {
   const n = TIERS.length;
-  return { units: Array(n).fill(0), unlocked: Array(n).fill(false), boost: Array(n).fill(0), twin: Array(n).fill(0), clickLvl: 0, found: [], t: Date.now() };
+  return { units: Array(n).fill(0), land: 10, office: 0, expansion: 0, unlocked: Array(n).fill(false), boost: Array(n).fill(0), twin: Array(n).fill(0), clickLvl: 0, found: [], t: Date.now() };
 }
 
 export const isUnlocked = (s, k) => k === 0 || (TIERS[k].needs ? s.found.includes(TIERS[k].needs) : s.unlocked[k]);
@@ -44,12 +44,20 @@ export const boostCost = (s, k) => Math.ceil(TIERS[k].dirt * 20 * 8 ** s.boost[k
 export const twinCost = (s, k) => Math.ceil(TIERS[k].dirt * 100 * 50 ** s.twin[k]);
 export const researchCost = s => Math.ceil(5 * 4 ** s.found.length);
 
+// Land: second resource (like Swarm Simulator larvae). Every unit you buy also uses 1 acre.
+// Land Office levels add +1 acre/s each (base 1/s); Expansion adds +10% each.
+export const landRate = s => (1 + s.office) * (1 + 0.1 * s.expansion);
+export const officeCost = s => Math.ceil(300 * 3 ** s.office);
+export const expansionCost = s => Math.ceil(5e4 * 4 ** s.expansion);
+export function upgradeOffice(s) { if (!spendDirt(s, officeCost(s))) return false; s.office++; return true; }
+export function upgradeExpansion(s) { if (!spendDirt(s, expansionCost(s))) return false; s.expansion++; return true; }
+
 export function click(s) { s.units[0] += clickYield(s); }
 
 export function maxBuy(s, k) {
   if (k === 0 || !isUnlocked(s, k)) return 0;
   const t = TIERS[k];
-  let n = Math.floor(s.units[0] / t.dirt);
+  let n = Math.min(Math.floor(s.units[0] / t.dirt), Math.floor(s.land));
   if (k > 1) n = Math.min(n, Math.floor(s.units[k - 1] / t.prev));
   return n;
 }
@@ -58,11 +66,12 @@ export function buy(s, k, n = 1) {
   if (n <= 0) return 0;
   const t = TIERS[k];
   s.units[0] -= n * t.dirt;
+  s.land -= n;
   if (k > 1) s.units[k - 1] -= n * t.prev;
   s.units[k] += n * buyYield(s, k);
   return n;
 }
-function spendDirt(s, c) { if (s.units[0] < c) return false; s.units[0] -= c; return true; }
+export function spendDirt(s, c) { if (s.units[0] < c) return false; s.units[0] -= c; return true; }
 export function unlock(s, k) { if (!canSeeUnlock(s, k) || !spendDirt(s, TIERS[k].unlock.cost)) return false; s.unlocked[k] = true; return true; }
 export function upgradeBoost(s, k) { if (!isUnlocked(s, k) || !spendDirt(s, boostCost(s, k))) return false; s.boost[k]++; return true; }
 export function upgradeTwin(s, k) { if (!isUnlocked(s, k) || !spendDirt(s, twinCost(s, k))) return false; s.twin[k]++; return true; }
@@ -78,6 +87,7 @@ export function research(s, rng = Math.random) {
 }
 
 export function tick(s, dt) {
+  s.land += landRate(s) * dt;
   for (let k = TIERS.length - 1; k >= 1; k--) s.units[k - 1] += s.units[k] * rate(s, k) * dt;
 }
 export function catchUp(s, now = Date.now()) {

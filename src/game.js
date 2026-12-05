@@ -1,17 +1,20 @@
 // Dirt-to-AI: Swarm Simulator-style. Dirt is the currency.
 // You start by digging by hand. "Auto Mining" unlocks Miners, which dig Dirt every second.
 // Each higher unit costs Dirt + units of the tier below, and PRODUCES the tier below every second.
+// Swarm Simulator costs: Drone = 10 meat; Queen = 810 meat + 100 drones, makes 2 drones/s.
+// Here every tier above Miners costs 81x the dirt of the last tier + 100 of the tier below, and makes 2/s of it.
+const T = (id, name, makes, k, extra = {}) => ({ id, name, makes, dirt: 10 * 81 ** (k - 1), prev: k > 1 ? 100 : 0, rate: k > 1 ? 2 : 1, ...extra });
 export const TIERS = [
-  { id: 'dirt',   name: 'Dirt' },
-  { id: 'miner',  name: 'Miners',       makes: 'digs Dirt',          dirt: 10,   prev: 0,  rate: 1,   unlock: { name: 'Auto Mining', cost: 25 } },
-  { id: 'smelt',  name: 'Smelters',     makes: 'build Miners',       dirt: 250,  prev: 10, rate: 0.5, unlock: { name: 'Ore Smelting', cost: 500 } },
-  { id: 'fab',    name: 'Chip Fabs',    makes: 'build Smelters',     dirt: 8e3,  prev: 10, rate: 0.4, unlock: { name: 'Silicon Lithography', cost: 2e4 } },
-  { id: 'server', name: 'Servers',      makes: 'build Chip Fabs',    dirt: 3e5,  prev: 10, rate: 0.3, unlock: { name: 'Server Racks', cost: 8e5 } },
-  { id: 'dc',     name: 'Data Centers', makes: 'build Servers',      dirt: 1e7,  prev: 10, rate: 0.25, unlock: { name: 'Hyperscale Cooling', cost: 3e7 } },
-  { id: 'model',  name: 'AI Models',    makes: 'build Data Centers', dirt: 5e8,  prev: 10, rate: 0.2, unlock: { name: 'Transformers', cost: 1e9 } },
-  { id: 'rocket', name: 'Rockets',      makes: 'train AI Models',    dirt: 3e10, prev: 10, rate: 0.2, needs: 'space' },
-  { id: 'colony', name: 'Colonies',     makes: 'launch Rockets',     dirt: 2e12, prev: 10, rate: 0.2, needs: 'space' },
-  { id: 'dyson',  name: 'Dyson Swarms', makes: 'found Colonies',     dirt: 2e14, prev: 10, rate: 0.2, needs: 'space' },
+  { id: 'dirt', name: 'Dirt' },
+  T('miner',  'Miners',       'digs Dirt',          1, { unlock: { name: 'Auto Mining', cost: 25 } }),
+  T('smelt',  'Smelters',     'build Miners',       2),
+  T('fab',    'Chip Fabs',    'build Smelters',     3),
+  T('server', 'Servers',      'build Chip Fabs',    4),
+  T('dc',     'Data Centers', 'build Servers',      5),
+  T('model',  'AI Models',    'build Data Centers', 6),
+  T('rocket', 'Rockets',      'train AI Models',    7, { needs: 'space' }),
+  T('colony', 'Colonies',     'launch Rockets',     8, { needs: 'space' }),
+  T('dyson',  'Dyson Swarms', 'found Colonies',     9, { needs: 'space' }),
 ];
 export const MODEL = TIERS.findIndex(t => t.id === 'model');
 
@@ -31,9 +34,17 @@ export function newState() {
   return { units: Array(n).fill(0), land: 10, office: 0, expansion: 0, unlocked: Array(n).fill(false), boost: Array(n).fill(0), twin: Array(n).fill(0), clickLvl: 0, found: [], t: Date.now() };
 }
 
-export const isUnlocked = (s, k) => k === 0 || (TIERS[k].needs ? s.found.includes(TIERS[k].needs) : s.unlocked[k]);
+export const isUnlocked = (s, k) => {
+  if (k === 0) return true;
+  const t = TIERS[k];
+  if (t.needs) return s.found.includes(t.needs);
+  if (t.unlock) return s.unlocked[k];
+  // Like Swarm Simulator: the next unit appears once you have a few of the one below.
+  if (!s.unlocked[k] && isUnlocked(s, k - 1) && s.units[k - 1] >= t.prev / 10) s.unlocked[k] = true;
+  return s.unlocked[k];
+};
 // The next unit's unlock upgrade only shows once the previous tier is unlocked.
-export const canSeeUnlock = (s, k) => !!TIERS[k].unlock && !s.unlocked[k] && isUnlocked(s, k - 1);
+export const canSeeUnlock = (s, k) => !!TIERS[k].unlock && !s.unlocked[k];
 export const clickYield = s => 2 ** s.clickLvl * prodOf(s, 'click');
 export const clickCost = s => Math.ceil(20 * 6 ** s.clickLvl);
 export const buyYield = (s, k) => 2 ** s.twin[k];

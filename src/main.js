@@ -1,5 +1,5 @@
-import * as G from './game.js?v=4';
-const KEY = 'dirt-to-ai-v3';
+import * as G from './game.js?v=5';
+const KEY = 'dirt-to-ai-v4';
 let s = JSON.parse(localStorage.getItem(KEY) || 'null') || G.newState();
 G.catchUp(s);
 const fmt = n => n < 1e6 ? (n < 100 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString()) : n.toExponential(2);

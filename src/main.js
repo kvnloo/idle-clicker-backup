@@ -1,4 +1,4 @@
-import * as G from './game.js?v=12';
+import * as G from './game.js?v=13';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -28,8 +28,8 @@ $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab 
 G.TABS.forEach((t, i) => {
   const b = document.createElement('button'); b.className = 'tab'; b.id = 'tab' + i; b.onclick = () => { tab = i; render(); }; $('tabs').appendChild(b);
   const pane = document.createElement('div'); pane.id = 'pane' + i; $('panes').appendChild(pane);
-  pane.innerHTML = `<p class="muted" id="intro${i}"></p>` + t.units.map((u, k) => `
-    <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p>
+  pane.innerHTML = `<p class="muted" id="intro${i}"></p><div class="bonus" id="bonus${i}"></div>` + t.units.map((u, k) => `
+    <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p><p class="mult" id="m${i}_${k}"></p>
     <button id="b${i}_${k}"></button><button id="bm${i}_${k}"></button>
     <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span>
     <button id="pr${i}_${k}" class="wide"></button></div>`).join('');
@@ -47,7 +47,8 @@ function render() {
   G.TABS.forEach((t, i) => {
     const v = G.tabVisible(s, i), tb = $('tab' + i);
     tb.style.display = v ? '' : 'none';
-    tb.textContent = i === 0 ? `$${fmt(s.cur[i])}` : `${fmt(s.cur[i])} ${t.cur}`;
+    const tm = G.bonus(s).tab[i];
+    tb.textContent = (i === 0 ? `$${fmt(s.cur[i])}` : `${fmt(s.cur[i])} ${t.cur}`) + (tm > 1 ? ` ⚡x${fmt(tm)}` : '');
     tb.classList.toggle('on', tab === i);
     $('pane' + i).style.display = tab === i ? '' : 'none';
   });
@@ -61,6 +62,7 @@ function render() {
 
   // Land tab
   const dps = Math.max(0, G.curNet(s, 0));
+  $('landbonus').textContent = `Land multipliers: Expansion x${(1.1 ** s.expansion).toFixed(2)} · ⚡ Terraforming x${fmt(G.bonus(s).land)}`;
   $('officeinfo').textContent = `Land Office (${s.office}): +1 acre/s each. Land income ${fmt(G.landRate(s))}/s (x${(1.1 ** s.expansion).toFixed(2)} from Expansion). Every unit uses 1 acre.`;
   costBtn($('office'), `Build Land Office: $${fmt(G.officeCost(s))}`, G.officeCost(s), s.cur[0], dps);
   $('expandinfo').textContent = `Expansion (${s.expansion}): +10% land income each.`;
@@ -83,6 +85,9 @@ function render() {
     const g = G.unitGain(s, i, k), pc = G.payCur(i, k);
     $('n' + id).textContent = `${fmt(s.units[i][k])}${g ? `  (+${fmt(g)}/s)` : ''}`;
     const what = k === 0 ? (!G.isConverter(i) ? t.cur : `${t.cur} (eats ${fmt(G.RATIO * G.rate(s, i, k))} ${prev})`) : t.units[k - 1];
+    const P = G.rateParts(s, i, k), tot = P.output * P.unit * P.tab * P.all * P.legacy;
+    const parts = [P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${P.legacy.toFixed(1)}`].filter(Boolean);
+    $('m' + id).innerHTML = `Multiplier: <b>x${fmt(tot)}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}`;
     $('d' + id).textContent = `Each makes ${fmt(G.rate(s, i, k))} ${what}/s. Cost: $${fmt(G.unitCost(i, k))}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre.`;
     const mb = G.maxBuy(s, i, k);
     $('b' + id).textContent = mb ? 'Buy 1' : "Can't buy"; $('bm' + id).textContent = `Buy max (${fmt(mb)})`;

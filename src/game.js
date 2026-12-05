@@ -43,7 +43,7 @@ export function rollBreakthrough(s, rng = Math.random) {
   if (r < 0.92) return { kind: 'land', mult: 2, name: 'Terraforming', desc: 'Land income x2' };
   return { kind: 'all', mult: 1.5, name: 'Scaling law', desc: 'All production x1.5' };
 }
-const bonus = s => s.bonus || (s.bonus = { unit: grid(1), tab: Array(NT).fill(1), land: 1, all: 1 });
+export const bonus = s => s.bonus || (s.bonus = { unit: grid(1), tab: Array(NT).fill(1), land: 1, all: 1 });
 export function applyBreakthrough(s, b) {
   const B = bonus(s);
   if (b.kind === 'space') s.found.push('space');
@@ -53,6 +53,7 @@ export function applyBreakthrough(s, b) {
   if (b.kind === 'all') B.all *= b.mult;
   s.research++;
   (s.history || (s.history = [])).unshift(`${b.name}: ${b.desc}`);
+  (s.bt || (s.bt = [])).push({ kind: b.kind, i: b.i, k: b.k, mult: b.mult, text: b.desc, n: s.research });
   s.history.length = Math.min(s.history.length, 50);
 }
 
@@ -101,6 +102,12 @@ export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
 // ---- units ------------------------------------------------------------------------------------
 // Which currency pays for unit (i,k): tier-1 workers of tab i>0 are paid in the previous tab's currency.
 export const payCur = () => 0;
+// Breakdown of every multiplier on unit (i,k), for the UI.
+export function rateParts(s, i, k) {
+  const B = bonus(s);
+  return { base: baseRate(k), output: 2 ** s.prod[i][k], unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s) };
+}
+export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || b.kind === 'all');
 export const rate = (s, i, k) => { const B = bonus(s); return baseRate(k) * 2 ** s.prod[i][k] * B.unit[i][k] * B.tab[i] * B.all * prestigeMult(s); };
 export const amountOf = (s, i, k) => s.units[i][k];
 

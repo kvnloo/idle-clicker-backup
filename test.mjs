@@ -58,3 +58,6 @@ while (t < 4 * 3600 && s.research < 10) {
 const m = x => `${Math.floor(x / 60)}m`;
 console.log(Object.entries(ms).map(([k, v]) => `${k} ${m(v)}`).join(', '));
 console.log('end', m(t), 'research', s.research, 'prestige gain', G.prestigeGain(s), 'land', Math.round(s.land), 'office', s.office);
+const z = G.newState(); G.applyBreakthrough(z, { kind: 'unit', i: 2, k: 0, mult: 3, name: 'a', desc: 'Ore Miners output x3' });
+assert.equal(G.rateParts(z, 2, 0).unit, 3); assert.equal(G.breakthroughsFor(z, 2).length, 1); assert.equal(G.breakthroughsFor(z, 1).length, 0);
+console.log('bonus display ok');

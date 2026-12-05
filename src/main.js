@@ -1,6 +1,8 @@
 import * as G from './game.js?v=6';
 const KEY = 'dirt-to-ai-v5';
-let s = JSON.parse(localStorage.getItem(KEY) || 'null') || G.newState();
+const fresh = location.hash === '#reset';
+let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
+if (fresh) history.replaceState(null, '', location.pathname);
 G.catchUp(s);
 
 const fmt = n => { if (!isFinite(n)) return '∞'; if (n >= 1e6) return n.toExponential(2).replace('+', ''); if (n >= 100 || Number.isInteger(n)) return Math.floor(n).toLocaleString(); return n.toFixed(1); };

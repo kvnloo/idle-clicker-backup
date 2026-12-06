@@ -1,5 +1,5 @@
-import * as G from './game.js?v=44';
-import * as Ads from './ads.js?v=44';
+import * as G from './game.js?v=45';
+import * as Ads from './ads.js?v=45';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).

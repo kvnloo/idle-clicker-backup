@@ -42,14 +42,14 @@ G.tick(T, 0.5); eq(T.cur[E], 0); assert.ok(Math.abs(T.prog[E][0] - 0.5) < 1e-9, 
 G.tick(T, 0.5); eq(T.cur[E], 1, 'one cycle -> 1 ⚡');
 T.units[E][1] = D(2); G.tick(T, 2.9); eq(T.units[E][0], 1, 'Water Wheel not done (3s cycle)'); G.tick(T, 0.1); eq(T.units[E][0], 3, 'wheel builds 1 campfire each');
 assert.equal(G.cycleTime(T, E, 1), 3);
-T.bought[E][1] = 24; assert.equal(G.speedLevel(T, E, 1), 0); T.bought[E][1] = 25; assert.equal(G.speedLevel(T, E, 1), 1); assert.equal(G.cycleTime(T, E, 1), 1.5);
-T.bought[E][1] = 49; assert.equal(G.speedLevel(T, E, 1), 1); T.bought[E][1] = 50; assert.equal(G.speedLevel(T, E, 1), 2);
-T.bought[E][1] = 800; assert.equal(G.speedLevel(T, E, 1), 6); assert.equal(G.nextMilestone(T, E, 1), 1600); assert.equal(G.cycleTime(T, E, 1), 3 / 64);
+T.units[E][1] = D(24); assert.equal(G.speedLevel(T, E, 1), 0); T.units[E][1] = D(25); assert.equal(G.speedLevel(T, E, 1), 1); assert.equal(G.cycleTime(T, E, 1), 1.5);
+T.units[E][1] = D(249); assert.equal(G.speedLevel(T, E, 1), 1); T.units[E][1] = D(250); assert.equal(G.speedLevel(T, E, 1), 2);
+T.units[E][1] = D(25000); assert.equal(G.speedLevel(T, E, 1), 4); assert.equal(G.nextMilestone(T, E, 1), 250000); assert.equal(G.cycleTime(T, E, 1), 3 / 16);
 T.units[E][1] = D(0); T.units[E][0] = D(0); T.units[E][2] = D(0); assert.ok(!G.speedLevel(NS(), E, 0));
-T.units[E][1] = D(10); T.prog[E][1] = 0; const c0 = T.units[E][0]; G.tick(T, 3); eq(T.units[E][0].sub(c0), 640, '64 cycles of 10 wheels in 3s');
-T.tree = { speed20: 1 }; T.bought[E][1] = 20; assert.equal(G.speedLevel(T, E, 1), 1, 'tree: every 20'); T.bought[E][1] = 40; assert.equal(G.speedLevel(T, E, 1), 2);
+T.units[E][1] = D(10); T.prog[E][1] = 0; const c0 = T.units[E][0]; G.tick(T, 3); eq(T.units[E][0].sub(c0), 10, '1 cycle of 10 wheels in 3s (no milestone under 25)');
+T.tree = { speed20: 1 }; T.units[E][1] = D(20); assert.equal(G.speedLevel(T, E, 1), 1, 'tree: every 20'); T.units[E][1] = D(200); assert.equal(G.speedLevel(T, E, 1), 2);
 const R1 = NS(); R1.units[E][0] = D(25); R1.bought[E][0] = 25; eq(G.energyRate(R1), 50, 'milestone doubles rate');
-const big = NS(); big.units[E][0] = D(1); big.bought[E][0] = 1e6; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
+const big = NS(); big.units[E][0] = D(1e6); big.bought[E][0] = 1; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
 console.log('cycles ok');
 
 // ---- resources feed Energy: milestones + Energy upgrades ----

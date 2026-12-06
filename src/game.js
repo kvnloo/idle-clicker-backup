@@ -4,7 +4,7 @@
 //    tab's resource, deeper tiers build the tier above. EVERY unit costs only ⚡.
 //  - Price of the n-th unit = base x r^bought (r = 1.07 for tier 1, +0.01 per tier, cap 1.15). Units built by
 //    deeper tiers are free and don't raise the price.
-//  - Timed production: each unit type runs a cycle (1s, 3s, 8s, ...). Owning 25/50/100/200... halves the cycle.
+//  - Timed production: each unit type runs a cycle (1s, 3s, 8s, ...). Owning 25/250/2.5K... (bought or produced) halves the cycle.
 //  - Other tabs unlock better energy (Coal Plant needs 50 Diggers, ...) and feed back into ⚡ via milestone bonuses
 //    and per-tab Energy upgrades paid in that tab's resource.
 // All amounts are break_infinity Decimals (no Infinity past 1e308). Counters (bought, levels) are plain numbers.
@@ -70,15 +70,15 @@ export function buy(s, i, k, want = 1) {
 export const CYCLES = [1, 3, 8, 20, 45, 90, 150, 240, 360, 540, 800, 1200]; // base seconds per cycle
 // per cycle every unit makes 1 of its output (resource for tier 1, one unit of the tier above otherwise)
 export const perCycle = () => 1;
-// Speed milestones: owning 25, 50, 100, 200, ... (20, 40, ... with the tree node) each halve the cycle.
-// Counted on units you bought (AdCap's "owned"); units built by the tier below don't count, otherwise every
-// tier's growth would square the next one's and the chain explodes.
+// Speed milestones: owning 25, 250, 2500, ... (20, 200, ... with the tree node) each halve the cycle.
+// Counted on ALL units owned, bought or built by the tier below (AdVenture Ages style); capped.
 export const msStep = s => (treeLvl(s, 'speed20') ? 20 : 25);
+export const MS_CAP = 40;
 export function speedLevel(s, i, k) {
-  const u = s.bought[i][k], st = msStep(s); if (u < st) return 0;
-  return Math.floor(Math.log2(u / st) + 1e-9) + 1;
+  const u = s.units[i][k], st = msStep(s); if (u.lt(st)) return 0;
+  return Math.min(MS_CAP, Math.floor(u.div(st).log10() + 1e-9) + 1);
 }
-export const nextMilestone = (s, i, k) => msStep(s) * 2 ** speedLevel(s, i, k);
+export const nextMilestone = (s, i, k) => msStep(s) * 10 ** speedLevel(s, i, k);
 export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k); };
 
 // ---- unlocks --------------------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ export function prestige(s) {
 const c = v => () => new Decimal(v);
 export const TREE = [
   { id: 'head',     name: 'Head Start',      desc: 'Start every run with 1,000 ⚡',                       max: 1,  cost: c(2) },
-  { id: 'speed20',  name: 'Assembly Lines',  desc: 'Speed milestones every 20 owned instead of 25',       max: 1,  cost: c(8) },
+  { id: 'speed20',  name: 'Assembly Lines',  desc: 'Speed milestones start at 20 owned instead of 25',       max: 1,  cost: c(8) },
   { id: 'power',    name: 'Grid Capacity',   desc: '+50 max Power per level',                             max: 10, cost: l => pw(2, l).mul(2) },
   { id: 'cheapR',   name: 'Open Research',   desc: 'AI Research costs x0.5',                              max: 1,  cost: c(5) },
   { id: 'compound', name: 'Compound Interest', desc: 'All production x2 per level',                       max: Infinity, cost: l => pw(10, l).mul(10) },

@@ -265,6 +265,15 @@ const payUnit = (s, i, k, c) => { if (s.units[i][k] < c) return false; s.units[i
 export const upgradeOffice = s => payCurr(s, 0, officeCost(s)) && ++s.office > 0;
 export const upgradeExpansion = s => payCurr(s, 0, expansionCost(s)) && ++s.expansion > 0;
 export const upgradeProd = (s, i, k) => prodVisible(s, i, k) && payUnit(s, i, k, prodCost(s, i, k)) && ++s.prod[i][k] > 0;
+// Buy every affordable Output upgrade (cheapest first) — Swarm Sim's "buy all upgrades"
+export function buyAllUpgrades(s, only = null) {
+  let n = 0, again = true;
+  while (again) { again = false; let best = null;
+    for (let i = 0; i < NT; i++) { if (only != null && i !== only) continue;
+      for (let k = 0; k < TIERS; k++) if (prodVisible(s, i, k) && s.units[i][k] >= prodCost(s, i, k)) { const c = prodCost(s, i, k) / Math.max(1, s.units[i][k]); if (!best || c < best.c) best = { i, k, c }; } }
+    if (best && upgradeProd(s, best.i, best.k)) { n++; again = n < 500; } }
+  return n;
+}
 export function research(s, rng = Math.random) {
   if (!tabVisible(s, AI) || !payCurr(s, AI, researchCost(s))) return null;
   const b = rollBreakthrough(s, rng);

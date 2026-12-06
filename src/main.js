@@ -1,4 +1,4 @@
-import * as G from './game.js?v=27';
+import * as G from './game.js?v=28';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -59,11 +59,12 @@ $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab 
 G.TABS.forEach((t, i) => {
   const b = document.createElement('button'); b.className = 'tab'; b.id = 'tab' + i; b.onclick = () => { tab = i; render(); }; $('tabs').appendChild(b);
   const pane = document.createElement('div'); pane.id = 'pane' + i; $('panes').appendChild(pane);
-  pane.innerHTML = `<p class="muted" id="intro${i}"></p><div class="flow" id="flow${i}"></div><div class="econ" id="econ${i}"><button id="sell${i}"></button><button id="sellnow${i}"></button><button id="logi${i}" class="wide"></button><button id="planet${i}" class="wide"></button></div><div class="bonus" id="bonus${i}"></div>` + t.units.map((u, k) => `
+  pane.innerHTML = `<p class="muted" id="intro${i}"></p><div class="flow" id="flow${i}"></div><button id="upall${i}" class="wide">⬆ Buy all affordable upgrades in this tab</button><div class="econ" id="econ${i}"><button id="sell${i}"></button><button id="sellnow${i}"></button><button id="logi${i}" class="wide"></button><button id="planet${i}" class="wide"></button></div><div class="bonus" id="bonus${i}"></div>` + t.units.map((u, k) => `
     <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p><p class="mult" id="m${i}_${k}"></p>
     <button id="b${i}_${k}"></button><button id="bm${i}_${k}"></button>
     <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span>
     <button id="pr${i}_${k}" class="wide"></button></div>`).join('');
+  $(`upall${i}`).onclick = act(() => G.buyAllUpgrades(s, i));
   $(`sell${i}`).onclick = act(() => G.toggleSell(s, i));
   $(`sellnow${i}`).onclick = act(() => G.sellNow(s, i));
   $(`logi${i}`).onclick = act(() => G.upgradeLogistics(s, i));

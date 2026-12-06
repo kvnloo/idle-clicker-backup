@@ -6,7 +6,7 @@ const ROOT = path.dirname(new URL(import.meta.url).pathname), DATA = process.env
 const LOG = path.join(DATA, 'events.jsonl'), KEY = process.env.STATS_KEY || '';
 try { fs.mkdirSync(DATA, { recursive: true }); } catch {}
 const ECPM = 10; // assumed $ per 1,000 completed rewarded views
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 export function summarize(lines) {
   const ev = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -64,6 +64,6 @@ if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((re
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(summarize(lines), null, 2));
   }
   let f = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname));
-  if (!f.startsWith(ROOT) || !/\.(html|js|css)$/.test(f) || /server\.mjs|test\.mjs/.test(f) || !fs.existsSync(f)) return res.writeHead(404).end('not found');
+  if (!f.startsWith(ROOT) || !/\.(html|js|css|jpg|png|webp|mp3|wav)$/.test(f) || /server\.mjs|test\.mjs/.test(f) || !fs.existsSync(f)) return res.writeHead(404).end('not found');
   res.writeHead(200, { 'content-type': MIME[path.extname(f)], 'cache-control': 'no-cache' }).end(fs.readFileSync(f));
 }).listen(8080);

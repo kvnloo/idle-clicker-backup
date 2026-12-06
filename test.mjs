@@ -175,3 +175,5 @@ LB.cur[0] = G.officeCost(LB); assert.equal(G.buyMaxOffice(LB), 1, 'exactly one a
 LB.cur[0] = D('1e500'); const nOff = G.buyMaxOffice(LB); assert.ok(nOff > 500, 'many levels: ' + nOff); assert.ok(LB.cur[0].lt(G.officeCost(LB)) && LB.cur[0].gte(0));
 assert.ok(finite(G.landRate(LB)) && G.landRate(LB).gt(500));
 console.log('land buy-max ok', nOff);
+
+{ const LG = G.load ? G.newState() : G.newState(); LG.seen.forEach(a => a.fill(true)); LG.cur[2] = new (LG.cur[2].constructor)(1e6); const before = G.ratio(LG, 2); G.buyAllUpgrades(LG, 2); assert.ok(G.ratio(LG, 2) < before, 'buy-all buys logistics'); console.log('buyall logistics ok'); }

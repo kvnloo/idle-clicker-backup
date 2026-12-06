@@ -341,6 +341,8 @@ export function buyAllUpgrades(s, only = null) {
     for (let i = 0; i < NT; i++) { if (only != null && i !== only) continue;
       for (let k = 0; k < TIERS; k++) if (prodVisible(s, i, k) && s.units[i][k].gte(prodCost(s, i, k))) { const c = prodCost(s, i, k).div(Decimal.max(1, s.units[i][k])); if (!best || c.lt(best.c)) best = { i, k, c }; } }
     if (best && upgradeProd(s, best.i, best.k)) { n++; again = n < 500; } }
+  // also Logistics on each converter tab
+  for (let i = 0; i < NT; i++) { if (only != null && i !== only) continue; let g = 0; while (g++ < 200 && upgradeLogistics(s, i)) n++; }
   return n;
 }
 export function research(s, rng = Math.random) {

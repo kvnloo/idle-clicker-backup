@@ -95,3 +95,6 @@ const L = [
 ].map(x => JSON.stringify(x));
 const S = summarize(L); assert.equal(S.players, 2); assert.equal(S.sessions, 3); assert.equal(S.returned_another_day, 1); assert.equal(S.furthest_tab.Chips, 1); assert.equal(S.avg_minutes_per_player, 0.8);
 console.log('metrics ok');
+const AU = G.newState(); AU.tree = { auto: 1 }; AU.cur[0] = 1000; AU.land = 100; G.tick(AU, 1);
+assert.ok(AU.cur[0] > 850, 'auto-hire spends only ~10%'); G.toggleAuto(AU, 'auto'); const w0 = AU.units[0][0]; AU.cur[0] = 1e6; G.tick(AU, 1); assert.equal(AU.units[0][0], w0, 'toggle off');
+console.log('auto ok');

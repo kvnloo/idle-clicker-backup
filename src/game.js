@@ -94,8 +94,8 @@ export function prestige(s) {
 // ---- Legacy tree (permanent, bought with unspent Legacy) -----------------------------------------
 export const TREE = [
   { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: () => 2 },
-  { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires workers at your worst bottleneck (25% of Money budget; toggle)',                      max: 1,  cost: () => 4 },
-  { id: 'autoInf', name: 'Auto-Build',         desc: 'Builds infrastructure with 10% of your Money each second (toggle)', max: 1, cost: () => 10 },
+  { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires at your worst bottleneck using 25% of your Money/s and acres/s income (toggle)',                      max: 1,  cost: () => 4 },
+  { id: 'autoInf', name: 'Auto-Build',         desc: 'Builds infrastructure using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: () => 10 },
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => 3 * 2 ** l },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => 1 + l },
   { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => 2 * 2 ** l },
@@ -119,12 +119,20 @@ export function bottleneck(s) {
   }
   return null;
 }
+// How many of (i,k) fit in the remaining auto budget; spends from it.
+export function budgetN(s, i, k) {
+  const B = s.autoBudget || { money: Infinity, land: Infinity };
+  const n = Math.floor(Math.min(B.money / unitCost(i, k), B.land));
+  return Math.max(0, n);
+}
+const spendBudget = (s, i, k, n) => { if (s.autoBudget) { s.autoBudget.money -= n * unitCost(i, k); s.autoBudget.land -= n; } };
 export function autoBalance(s) {
   const b = bottleneck(s);
   // no bottleneck: grow the furthest tab you have
   let i = b ? b.i : [...Array(NT).keys()].filter(j => tabVisible(s, j) && !TABS[j].needs).pop();
-  const afford = Math.floor(Math.min(s.cur[0] * 0.25 / unitCost(i, 0), s.land * 0.5));
-  return buy(s, i, 0, b ? Math.min(b.need, afford) : Math.max(0, Math.min(afford, 1 + Math.floor(afford / 10))));
+  const afford = budgetN(s, i, 0);
+  const n = buy(s, i, 0, b ? Math.min(b.need, afford) : afford);
+  spendBudget(s, i, 0, n); return n;
 }
 export const toggleAuto = (s, id) => { (s.autoOff || (s.autoOff = {}))[id] = !s.autoOff[id]; return !s.autoOff[id]; };
 export function applyHeadStart(s) { if (treeLvl(s, 'head') && !s.headApplied) { s.cur[0] += 5e4; s.units[0][0] += 200; s.headApplied = true; } }
@@ -276,12 +284,16 @@ export function tick(s, dt, skipAuto = false) {
   s.clock = (s.clock || 0) + dt;
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
   if (!skipAuto) {
-    // Automation is toggleable and only spends a budget (10% of Money, 25% of land per second),
-    // so it never starves your manual purchases.
+    // Automation runs once per second and spends at most 25% of your per-second INCOME of both
+    // Money and acres — whichever is tighter limits it — so it never eats your stockpile.
     const on = id => treeLvl(s, id) && !(s.autoOff && s.autoOff[id]);
-    const budget = n => Math.floor(n);
-    if (on('autoInf')) for (let i = 0; i < NT; i++) for (let k = TIERS - 1; k >= 1; k--) buy(s, i, k, budget(Math.min(s.cur[0] * 0.1 / unitCost(i, k), s.land * 0.25)));
+    s.autoAcc = (s.autoAcc || 0) + dt;
+    if (s.autoAcc >= 1 && (on('auto') || on('autoInf'))) {
+      const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;
+      s.autoBudget = { money: 0.25 * Math.max(0, (s.net && s.net[0]) || 0) * secs, land: 0.25 * landRate(s) * secs };
+      if (on('autoInf')) for (let i = 0; i < NT; i++) for (let k = TIERS - 1; k >= 1; k--) spendBudget(s, i, k, buy(s, i, k, budgetN(s, i, k)));
     if (on('auto')) autoBalance(s);
+    }
   }
   s.land += landRate(s) * dt;
   const before = [...s.cur];

@@ -301,7 +301,7 @@ export function research(s, rng = Math.random) {
 // Desired currency output per second of tab i (before any input shortage).
 export const workerOut = (s, i) => s.units[i][0] * rate(s, i, 0);
 // Net currency change per second, measured over the last tick.
-export const curNet = (s, i) => (s.net ? s.net[i] : 0);
+export const curNet = (s, i) => (s.netS ? s.netS[i] : s.net ? s.net[i] : 0);
 export const unitGain = (s, i, k) => (k + 1 < TIERS && unitVisible(s, i, k + 1) ? s.units[i][k + 1] * rate(s, i, k + 1) : 0);
 
 // ---- time -------------------------------------------------------------------------------------
@@ -336,7 +336,7 @@ export function tick(s, dt, skipAuto = false) {
     // workers produce the currency
     let out = workerOut(s, i) * dt;
     if (isConverter(i)) { // convert previous currency; limited by what's available
-      const R = ratio(s, i), need = out * R, have = s.cur[i - 1];
+      const R = ratio(s, i), need = out * R, have = Math.max(0, s.cur[i - 1]);
       s.starved[i] = need > have && need > 0;
       (s.eff || (s.eff = Array(NT).fill(1)))[i] = need > 0 ? Math.min(1, have / need) : 1;
       if (s.starved[i]) out = have / R;
@@ -349,7 +349,17 @@ export function tick(s, dt, skipAuto = false) {
   if (s.sell) for (let i = 1; i < NT; i++) if (s.sell[i] && s.cur[i] > 0) {
     const q = s.cur[i] * Math.min(1, SELL_RATE * dt); s.cur[i] -= q; s.cur[0] += q * price(i); if (dt > 0) s.soldPerSec[i] = q / dt;
   }
-  if (dt > 0) s.net = s.cur.map((v, j) => (v - before[j]) / dt);
+  // never let anything go negative (float error at huge magnitudes used to leak negatives down the chain)
+  for (let j = 0; j < NT; j++) if (!(s.cur[j] > 0)) s.cur[j] = 0;
+  for (const row of s.units) for (let k = 0; k < row.length; k++) if (!(row[k] > 0)) row[k] = 0;
+  if (s.land < 0) s.land = 0;
+  if (dt > 0) {
+    s.net = s.cur.map((v, j) => (v - before[j]) / dt);
+    // smoothed rates for display (~2s time constant) so numbers don't flicker
+    const a = Math.min(1, dt / 2);
+    s.netS = s.net.map((v, j) => (s.netS && isFinite(s.netS[j]) ? s.netS[j] + a * (v - s.netS[j]) : v));
+    s.effS = (s.eff || []).map((v, j) => (s.effS && isFinite(s.effS[j]) ? s.effS[j] + a * (v - s.effS[j]) : v));
+  }
   checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {

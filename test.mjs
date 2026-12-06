@@ -110,3 +110,6 @@ const UA = G.newState(); UA.units[0][0] = 1e4; assert.ok(G.buyAllUpgrades(UA, 0)
 
 const TT = G.newState(); TT.legacy = 1e6; const nb = G.buyAllTree(TT); assert.ok(nb > 20, 'buys many'); assert.ok(G.treeMult(TT, 0) > 100); assert.ok(TT.legacy >= 0);
 assert.ok(G.TREE.filter(t => t.max === Infinity).length >= 10, 'endless nodes'); console.log('tree ok', nb);
+
+const NG = G.newState(); NG.seen.forEach(a => a.fill(true)); NG.cur[1] = -1e40; NG.units[2][0] = 1e140; for (let n = 0; n < 200; n++) G.tick(NG, 0.1);
+assert.ok(NG.cur.every(v => v >= 0), 'no negative currencies'); console.log('nonneg ok');

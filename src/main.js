@@ -1,4 +1,4 @@
-import * as G from './game.js?v=31';
+import * as G from './game.js?v=32';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -131,7 +131,7 @@ function render() {
   const mine = G.breakthroughsFor(s, i);
   $('bonus' + i).style.display = 'none'; // breakthroughs live in the collapsible history only
   $('bonus' + i).innerHTML = `<ul>${mine.slice(-8).reverse().map(b => `<li>⚡ Breakthrough #${b.n}: ${b.text}</li>`).join('')}</ul>`;
-  const eff = j => (s.eff && s.eff[j] != null ? s.eff[j] : 1);
+  const eff = j => (s.effS && s.effS[j] != null ? s.effS[j] : s.eff && s.eff[j] != null ? s.eff[j] : 1);
   const make = G.workerOut(s, i) * (G.isConverter(i) ? eff(i) : 1);
   const nx = i + 1 < G.NT && G.tabVisible(s, i + 1) && G.isConverter(i + 1) ? i + 1 : -1;
   const want = nx >= 0 ? G.workerOut(s, nx) * G.ratio(s, nx) : 0, got = nx >= 0 ? want * eff(nx) : 0;
@@ -141,6 +141,11 @@ function render() {
   if (G.isConverter(i) && eff(i) < 0.999) f = `<span class="warn">⚠ Starved: running at ${Math.floor(100 * eff(i))}%, need more ${prev}</span>`;
   else if (nx >= 0 && want > make * 1.0001) f = `<span class="warn">⚠ Bottleneck for ${G.TABS[nx].cur}: +${fmt(need)} ${t.units[0]}</span>`;
   else f = `<span class="ok">✓ Healthy</span>${nx >= 0 ? ` <span class="muted">· surplus ${fmt(make - want)}/s</span>` : ''}`;
+  const st = f.slice(0, 40); window.__flow = window.__flow || {};
+  const fl = window.__flow[i] || (window.__flow[i] = { st, html: f, since: Date.now() });
+  if (st !== fl.pending) { fl.pending = st; fl.since = Date.now(); }
+  if (fl.pending !== fl.st && Date.now() - fl.since > 1500) { fl.st = fl.pending; }
+  if (fl.st === st) fl.html = f; f = fl.html;
   $('flow' + i).title = detail;
   $('flow' + i).innerHTML = f + (s.sell && s.sell[i] && s.soldPerSec ? ` · <span class="ok">selling ${fmt(s.soldPerSec[i])}/s → +$${fmt(s.soldPerSec[i] * G.price(i))}/s</span>` : '');
   $('econ' + i).style.display = i === 0 ? 'none' : '';

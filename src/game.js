@@ -120,7 +120,7 @@ const c = v => () => new Decimal(v);
 export const TREE = [
   { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: c(2) },
   { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires at your worst bottleneck using 25% of your Money/s and acres/s income (toggle)',                      max: 1,  cost: c(4) },
-  { id: 'autoInf', name: 'Auto-Build',         desc: 'Buys units in every tab (lowest tiers first) using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: c(10) },
+  { id: 'autoInf', name: 'Auto-Build',         desc: 'Buys units in every tab (highest tiers first) using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: c(10) },
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => pw(2, l).mul(3) },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => new Decimal(1 + l) },
   { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => pw(2, l).mul(2) },
@@ -435,12 +435,12 @@ function tickInner(s, dt, skipAuto) {
       const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;
       const budget = () => ({ money: workerOut(s, 0).mul(0.25 * secs), land: landRate(s).mul(0.25 * secs) }); // gross income, not net
       if (on('autoInf')) {
-        // split the budget evenly across visible tabs; in each, buy the lowest two tiers first, then upward
+        // split the budget evenly across visible tabs; in each, spend it on the HIGHEST affordable tier first
+        // (most compounding), then let leftovers flow down to lower tiers
         const tabs = [...Array(NT).keys()].filter(i => tabVisible(s, i)), B = budget(), M = B.money.div(tabs.length), L = B.land.div(tabs.length);
         for (const i of tabs) { s.autoBudget = { money: M, land: L };
-          for (let k = 0; k < TIERS; k++) { if (!unitVisible(s, i, k)) break;
-            const bn = budgetN(s, i, k), part = bn.div(k < 2 ? 2 : 4).floor();
-            spendBudget(s, i, k, buy(s, i, k, part.gt(0) ? part : bn)); } }
+          for (let k = TIERS - 1; k >= 0; k--) { if (!unitVisible(s, i, k)) continue;
+            spendBudget(s, i, k, buy(s, i, k, budgetN(s, i, k))); } }
       }
       s.autoBudget = budget();
       if (on('auto')) autoBalance(s);

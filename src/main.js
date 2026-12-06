@@ -1,4 +1,4 @@
-import * as G from './game.js?v=40';
+import * as G from './game.js?v=41';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // G.load migrates old saves (plain numbers / nulls, 3-tier layouts, runaway Legacy) into Decimal state.

@@ -13,7 +13,8 @@ jobs:
       - run: DATA=/tmp/d node test.mjs
       - name: smoke-check page files
         run: |
-          test -s index.html && grep -q 'src/main.js' index.html
+          test -s index.html
+          grep -q 'src/main.js' index.html
           for f in src/*.js; do node --input-type=module --check < "$f"; done
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - run: flyctl deploy --remote-only --ha=false

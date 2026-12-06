@@ -1,12 +1,13 @@
-// From Dirt to AI — Swarm Simulator-style incremental with one tab per AI-supply-chain component.
-// Each tab has a currency (Dirt, Ore, Silicon, Chips, Compute, Intelligence, then Stars after Space Travel).
-//  - Tier 1 of each tab are WORKERS. In the Dirt tab they dig dirt from nothing. In every later tab they
-//    CONVERT the previous tab's currency into this one (e.g. Ore Miners turn 5 Dirt into 1 Ore per second).
-//  - Tiers 2+ are INFRASTRUCTURE: each builds the tier below every second (Swarm Sim queen/nest chain).
-// Every unit also uses 1 acre of Land (Swarm Sim larvae). Numbers mirror Swarm Sim's table:
-//  tier1 1/s; tier2 costs 810 currency + 100 tier1, makes 2/s (shows at 10 tier1); tier3 72,900 + 1,000 tier2, 3/s.
-// All amounts (currencies, units, land, costs, rates, multipliers, Legacy) are break_infinity Decimals, so numbers
-// grow past 1e308 without hitting Infinity. Levels/counters (office, prod levels, research count...) stay plain numbers.
+// From Dirt to AI — single-currency (Energy ⚡) incremental, AdVenture Capitalist pricing + Antimatter-style chains.
+//  - Energy is the root tab: 12 generators. Campfires make ⚡; every deeper generator builds the one above it.
+//  - Resource tabs (Dirt, Ore, Silicon, Chips, Compute, Intelligence, Space): 12 tiers each, tier 1 makes the
+//    tab's resource, deeper tiers build the tier above. EVERY unit costs only ⚡.
+//  - Price of the n-th unit = base x r^bought (r = 1.07 for tier 1, +0.01 per tier, cap 1.15). Units built by
+//    deeper tiers are free and don't raise the price.
+//  - Timed production: each unit type runs a cycle (1s, 3s, 8s, ...). Owning 25/250/2.5K... (bought or produced) halves the cycle.
+//  - Other tabs unlock better energy (Coal Plant needs 50 Diggers, ...) and feed back into ⚡ via milestone bonuses
+//    and per-tab Energy upgrades paid in that tab's resource.
+// All amounts are break_infinity Decimals (no Infinity past 1e308). Counters (bought, levels) are plain numbers.
 import Decimal from './vendor/break_infinity.esm.js';
 export { Decimal };
 const ZERO = new Decimal(0), ONE = new Decimal(1);
@@ -14,225 +15,309 @@ const ZERO = new Decimal(0), ONE = new Decimal(1);
 export const D = x => {
   if (x instanceof Decimal) return x;
   if (x == null || x === '' || (typeof x === 'number' && !isFinite(x))) return ZERO;
-  const v = new Decimal(x);
+  let v; try { v = new Decimal(x); } catch { return ZERO; } // unparseable strings
   return isFinite(v.mantissa) && isFinite(v.exponent) ? v : ZERO;
 };
 const pw = (b, e) => Decimal.pow(b, e);
 const finite = v => v instanceof Decimal && isFinite(v.mantissa) && isFinite(v.exponent);
-// floor(a / b) for purchase counts. break_infinity's div is a x (1/b), so 810/810 = 0.9999999999999999 -> nudge up.
-const fdiv = (a, b) => { const f = a.div(b).floor(); return b.mul(f.add(1)).lte(a) ? f.add(1) : f; };
+const fix = v => { const x = D(v); return x.lt(0) ? ZERO : x; };
+const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : d);
 
-export const RATIO = 2; // base input units consumed per output unit by converters
-// Logistics upgrades (per converter tab): ratio x0.9 per level, floor 0.5. Paid in that tab's own currency.
-export const ratio = (s, i) => Math.max(0.25, Math.max(0.5, RATIO * 0.9 ** ((s.logi && s.logi[i]) || 0)) * 0.9 ** treeLvl(s, 'logi') * (buffLeft(s, 'distill') > 0 ? 0.5 : 1));
-export const logiCost = (s, i) => pw(4, (s.logi && s.logi[i]) || 0).mul(100).mul(pw(5, i - 2));
-export const logiMaxed = (s, i) => ratio(s, i) <= 0.5;
-export function upgradeLogistics(s, i) {
-  if (!isConverter(i) || logiMaxed(s, i) || s.cur[i].lt(logiCost(s, i))) return false;
-  s.cur[i] = s.cur[i].sub(logiCost(s, i)); (s.logi || (s.logi = Array(NT).fill(0)))[i]++; return true;
-}
-// Selling: each component has a market price (x4 per tab up the chain). With Sell on, 20% of the
-// stock left over after consumers have eaten is sold every second.
-export const price = i => pw(4, i - 1).mul(0.5);
-export const SELL_RATE = 0.2;
-export const toggleSell = (s, i) => { (s.sell || (s.sell = Array(NT).fill(false)))[i] = !s.sell[i]; return s.sell[i]; };
-export function sellNow(s, i) { if (i < 1) return ZERO; const v = s.cur[i].mul(price(i)); s.cur[0] = s.cur[0].add(v); s.cur[i] = ZERO; return v; }
-// Off-world land: Planets bought with Stars. Each planet adds +100% land income. Cost 1,000 x6 per planet.
-export const planetCost = s => pw(6, s.planets || 0).mul(1e3);
-export function colonize(s) { const si = TABS.findIndex(t => t.id === 'space'); if (!tabVisible(s, si) || s.cur[si].lt(planetCost(s))) return false; s.cur[si] = s.cur[si].sub(planetCost(s)); s.planets = (s.planets || 0) + 1; return true; }
 export const TABS = [
-  { id: 'money', cur: 'Money',        units: ['Workers', 'Managers', 'Companies', 'Conglomerates', 'Banks', 'Hedge Funds', 'Stock Exchanges', 'Central Banks', 'Trade Blocs', 'World Bank', 'Global Treasury', 'Galactic Reserve'] },
-  { id: 'dirt',  cur: 'Dirt',         units: ['Diggers', 'Dig Crews', 'Excavation Firms', 'Bulldozers', 'Strip Mines', 'Quarries', 'Tunnel Borers', 'Mountain Movers', 'Crust Drills', 'Mantle Taps', 'Planet Shapers', 'Core Extractors'] },
-  { id: 'ore',   cur: 'Ore',          units: ['Ore Miners', 'Mine Shafts', 'Mining Towns', 'Smelters', 'Ore Trains', 'Mega Mines', 'Ore Ports', 'Deep Mines', 'Asteroid Tugs', 'Belt Miners', 'Moon Mines', 'Planet Crackers'] },
-  { id: 'si',    cur: 'Silicon',      units: ['Refiners', 'Refineries', 'Industrial Parks', 'Crystal Growers', 'Wafer Plants', 'Purity Labs', 'Silicon Valleys', 'Clean Rooms', 'Isotope Sorters', 'Zero-G Refineries', 'Orbital Furnaces', 'Stellar Forges'] },
-  { id: 'chip',  cur: 'Chips',        units: ['Fab Techs', 'Chip Fabs', 'Foundry Cities', 'EUV Lines', 'Mega Fabs', 'Fab Clusters', 'Chiplet Hubs', 'Photonics Fabs', 'Atomic Printers', 'Quantum Fabs', 'Orbital Fabs', 'Dyson Fabs'] },
-  { id: 'comp',  cur: 'Compute',      units: ['Sysadmins', 'Server Racks', 'Data Centers', 'Hyperscalers', 'Supercomputers', 'Compute Grids', 'Undersea DCs', 'Arctic DCs', 'Orbital DCs', 'Lunar DCs', 'Matrioshka Shells', 'Planet Computers'] },
-  { id: 'ai',    cur: 'Intelligence', units: ['Researchers', 'AI Labs', 'Frontier Models', 'Agent Swarms', 'AGI Prototypes', 'AGI', 'ASI Seeds', 'ASI', 'Mind Clusters', 'Hive Minds', 'World Minds', 'Godlike AI'] },
-  { id: 'space', cur: 'Stars',        units: ['Astronauts', 'Starships', 'Dyson Swarms', 'Space Stations', 'Colony Ships', 'Star Lifters', 'Wormhole Gates', 'Galactic Hubs', 'Star Clusters', 'Galaxies', 'Superclusters', 'Universes'], needs: 'space' },
+  { id: 'energy', cur: 'Energy', icon: '⚡', units: ['Campfire', 'Water Wheel', 'Coal Plant', 'Gas Turbine', 'Hydro Dam', 'Geothermal', 'Nuclear Reactor', 'Solar Farm', 'Fusion Reactor', 'Antimatter Plant', 'Dyson Swarm', 'Stellar Engine'] },
+  { id: 'dirt',  cur: 'Dirt',         icon: '🪏', units: ['Diggers', 'Dig Crews', 'Excavation Firms', 'Bulldozers', 'Strip Mines', 'Quarries', 'Tunnel Borers', 'Mountain Movers', 'Crust Drills', 'Mantle Taps', 'Planet Shapers', 'Core Extractors'] },
+  { id: 'ore',   cur: 'Ore',          icon: '⛏️', units: ['Ore Miners', 'Mine Shafts', 'Mining Towns', 'Smelters', 'Ore Trains', 'Mega Mines', 'Ore Ports', 'Deep Mines', 'Asteroid Tugs', 'Belt Miners', 'Moon Mines', 'Planet Crackers'] },
+  { id: 'si',    cur: 'Silicon',      icon: '🧪', units: ['Refiners', 'Refineries', 'Industrial Parks', 'Crystal Growers', 'Wafer Plants', 'Purity Labs', 'Silicon Valleys', 'Clean Rooms', 'Isotope Sorters', 'Zero-G Refineries', 'Orbital Furnaces', 'Stellar Forges'] },
+  { id: 'chip',  cur: 'Chips',        icon: '🔲', units: ['Fab Techs', 'Chip Fabs', 'Foundry Cities', 'EUV Lines', 'Mega Fabs', 'Fab Clusters', 'Chiplet Hubs', 'Photonics Fabs', 'Atomic Printers', 'Quantum Fabs', 'Orbital Fabs', 'Dyson Fabs'] },
+  { id: 'comp',  cur: 'Compute',      icon: '🖥️', units: ['Sysadmins', 'Server Racks', 'Data Centers', 'Hyperscalers', 'Supercomputers', 'Compute Grids', 'Undersea DCs', 'Arctic DCs', 'Orbital DCs', 'Lunar DCs', 'Matrioshka Shells', 'Planet Computers'] },
+  { id: 'ai',    cur: 'Intelligence', icon: '🧠', units: ['Researchers', 'AI Labs', 'Frontier Models', 'Agent Swarms', 'AGI Prototypes', 'AGI', 'ASI Seeds', 'ASI', 'Mind Clusters', 'Hive Minds', 'World Minds', 'Godlike AI'] },
+  { id: 'space', cur: 'Stars',        icon: '🚀', units: ['Astronauts', 'Starships', 'Dyson Swarms', 'Space Stations', 'Colony Ships', 'Star Lifters', 'Wormhole Gates', 'Galactic Hubs', 'Star Clusters', 'Galaxies', 'Superclusters', 'Universes'] },
 ];
-export const NT = TABS.length, TIERS = 12; // 12 tiers per tab, each builds the one below
-export const AI = TABS.findIndex(t => t.id === 'ai');
-export const isConverter = i => i >= 2; // Ore and up eat the previous component; Money and Dirt come from nothing
-// Money is the base currency (Swarm Sim's meat): EVERY unit is paid in Money + 1 acre (+ tier-below units).
-// Money tab = Swarm Sim drone/queen/nest numbers exactly. Each later tab's prices scale by 5x per tab.
-export const scale = i => pw(5, i);
-export const workerCost = i => scale(i).mul(10);
-export const unitCost = (i, k) => (k === 0 ? new Decimal(10) : pw(90, k - 1).mul(810)).mul(scale(i)); // money: 10, 810, 72,900
-export const prevCost = k => (k === 0 ? ZERO : pw(10, k + 1));                                         // 0, 100, 1000
-export const showAt = k => (k === 1 ? 10 : 5); // next tier appears at this many of the one below
-export const baseRate = k => k + 1;            // 1, 2, 3
+export const NT = TABS.length, TIERS = 12;
+const idx = id => TABS.findIndex(t => t.id === id);
+export const ENERGY = 0, DIRT = idx('dirt'), ORE = idx('ore'), SI = idx('si'), CHIP = idx('chip'), COMP = idx('comp'), AI = idx('ai'), SPACE = idx('space');
+const grid = v => Array.from({ length: NT }, () => Array(TIERS).fill(v));
 
-// AI Research: every purchase rolls a random breakthrough, forever. Cost x3 each time.
-// Kinds: boost one unit's output, boost a whole tab, boost land, boost everything; Space Travel can roll once after 3 finds.
-const TAB_FLAVOR = ['Automation', 'Excavation', 'Metallurgy', 'Purification', 'Lithography', 'Cooling', 'Alignment', 'Warp'];
+// ---- pricing (AdVenture Capitalist) ---------------------------------------------------------------
+export const costR = k => Math.min(1.15, 1.07 + 0.01 * k);
+export const TAB_BASE = [4, 200, 3e7, 1e15, 1e23, 1e33, 1e44, 1e52]; // tier-1 price per tab
+export const TIER_STEP = 12;                                       // each tier costs 12x the one above it
+export const baseCost = (s, i, k) => pw(TIER_STEP, k).mul(TAB_BASE[i]).mul(costMult(s));
+// price of the next unit
+export const unitCost = (s, i, k) => baseCost(s, i, k).mul(pw(costR(k), s.bought[i][k]));
+// total price of the next n units: first x (r^n - 1)/(r - 1)
+export const costN = (s, i, k, n) => { if (n <= 0) return ZERO; const r = costR(k); return unitCost(s, i, k).mul(pw(r, n).sub(1)).div(r - 1); };
+// how many units `money` buys (closed form, nudged to absorb float error)
+export function maxAfford(s, i, k, money = s.cur[ENERGY]) {
+  money = D(money); const first = unitCost(s, i, k), r = costR(k);
+  if (money.lt(first)) return 0;
+  let n = Math.max(0, Math.floor(money.mul(r - 1).div(first).add(1).log10() / Math.log10(r)));
+  while (n > 0 && costN(s, i, k, n).gt(money)) n--;
+  while (costN(s, i, k, n + 1).lte(money)) n++;
+  return n;
+}
+// want: count (number) or Infinity for max. Returns how many were bought.
+export function buy(s, i, k, want = 1) {
+  if (!canBuy(s, i, k)) return 0;
+  const mx = maxAfford(s, i, k), n = want === Infinity ? mx : Math.min(Math.floor(+want || 0), mx);
+  if (n <= 0) return 0;
+  s.cur[ENERGY] = fix(s.cur[ENERGY].sub(costN(s, i, k, n)));
+  s.bought[i][k] += n; s.units[i][k] = s.units[i][k].add(n);
+  return n;
+}
+
+// ---- timed production ---------------------------------------------------------------------------------
+export const CYCLES = [1, 3, 8, 20, 45, 90, 150, 240, 360, 540, 800, 1200]; // base seconds per cycle
+// per cycle every unit makes 1 of its output (resource for tier 1, one unit of the tier above otherwise)
+export const perCycle = () => 1;
+// Speed milestones: owning 25, 250, 2500, ... (20, 200, ... with the tree node) each halve the cycle.
+// Counted on ALL units owned, bought or built by the tier below (AdVenture Ages style); capped.
+export const msStep = s => (treeLvl(s, 'speed20') ? 20 : 25);
+export const MS_CAP = 40;
+export function speedLevel(s, i, k) {
+  const u = s.units[i][k], st = msStep(s); if (u.lt(st)) return 0;
+  return Math.min(MS_CAP, Math.floor(u.div(st).log10() + 1e-9) + 1);
+}
+export const nextMilestone = (s, i, k) => msStep(s) * 10 ** speedLevel(s, i, k);
+export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k); };
+
+// ---- unlocks --------------------------------------------------------------------------------------------
+// Energy generators beyond the first two need progress in another tab.
+const R = (i, k, n) => ({ i, k, n });
+export const ENERGY_REQ = [null, null, R(DIRT, 0, 50), R(DIRT, 1, 25), R(DIRT, 2, 10), R(ORE, 0, 50), R(ORE, 1, 25),
+  R(SI, 0, 50), R(COMP, 0, 50), R(AI, 0, 50), R(SPACE, 0, 25), R(SPACE, 1, 10)];
+// Resource tabs: deep tiers need Intelligence unlocked, the last two need Space.
+export function unitReq(i, k) {
+  if (i === ENERGY) return ENERGY_REQ[k];
+  if (i === SPACE) return null;
+  if (SPACEY.test(TABS[i].units[k]) || k >= 10) return { tab: SPACE };
+  if (k >= 8 && i < AI) return { tab: AI };
+  return null;
+}
+// Space-flavoured units need Space (not Intelligence), whatever their tier.
+const SPACEY = /Orbital|Lunar|Moon|Asteroid|Belt|Zero-G|Dyson|Stellar|Planet|Matrioshka|Galactic/;
+// The first locked tab is the only one whose existence/requirement is revealed.
+export const nextTab = s => { for (let j = 0; j < NT; j++) if (!tabUnlocked(s, j)) return j; return -1; };
+// Is a requirement something the player can already see? Otherwise just show "Locked".
+export const reqKnown = (s, r) => !r || (r.tab != null ? (tabUnlocked(s, r.tab) || nextTab(s) === r.tab) : tabUnlocked(s, r.i) && unitVisible(s, r.i, r.k));
+export function reqMet(s, r) { if (!r) return true; return r.tab != null ? tabUnlocked(s, r.tab) : s.units[r.i][r.k].gte(r.n); }
+export const unitUnlocked = (s, i, k) => reqMet(s, unitReq(i, k));
+// Resource tabs open in order once Energy production reaches these ⚡/s. Space comes from research or Intelligence.
+export const TAB_AT = [0, 20, 3e6, 1e14, 1e22, 1e32, 1e43];
+export const SPACE_INTEL = 1e6;
+export function tabUnlocked(s, i) {
+  if (i === ENERGY || s.tabSeen[i]) return true;
+  let ok;
+  if (i === SPACE) ok = s.found.includes('space') || s.earned[AI].gte(SPACE_INTEL);
+  else ok = tabUnlocked(s, i - 1) && energyRate(s).gte(TAB_AT[i]);
+  if (ok) s.tabSeen[i] = true;
+  return !!ok;
+}
+// card shown: tier 1 always; tier k once you own some of tier k-1 (sticky)
+export function unitVisible(s, i, k) {
+  if (!tabUnlocked(s, i)) return false;
+  if (k === 0 || s.seen[i][k]) return true;
+  if (s.units[i][k - 1].gt(0)) s.seen[i][k] = true;
+  return s.seen[i][k];
+}
+export const canBuy = (s, i, k) => unitVisible(s, i, k) && unitUnlocked(s, i, k);
+
+// ---- feedback into Energy ------------------------------------------------------------------------------
+// (a) Milestone bonuses: reached when this run's total output of a tab's resource hits `at`.
+const MS = (i, at, name, kind, mult, k) => ({ i, at, name, kind, mult, k });
+const G2 = k => TABS[ENERGY].units[k];
+export const MILESTONES = [
+  MS(DIRT, 1e3, 'Biofuel', 'energy', 1.5), MS(DIRT, 1e6, 'Peat Bricks', 'energy', 2), MS(DIRT, 1e9, 'Coal Seams', 'gen', 5, 2),
+  MS(ORE, 1e3, 'Steel Pipes', 'gen', 3, 3), MS(ORE, 1e6, 'Uranium', 'energy', 2), MS(ORE, 1e9, 'Enrichment', 'gen', 5, 6),
+  MS(SI, 1e3, 'PV Cells', 'energy', 1.5), MS(SI, 1e6, 'Mono Panels', 'gen', 3, 7), MS(SI, 1e9, 'Thin Film', 'energy', 3),
+  MS(CHIP, 1e3, 'Smart Grid', 'energy', 2), MS(CHIP, 1e6, 'Power Electronics', 'gen', 10, 4), MS(CHIP, 1e9, 'Plasma Control', 'gen', 3, 8),
+  MS(COMP, 1e3, 'Grid Optimizer', 'cost', 0.9), MS(COMP, 1e6, 'Load Balancer', 'energy', 3), MS(COMP, 1e9, 'Digital Twin', 'cost', 0.9),
+  MS(AI, 1e3, 'AI Dispatcher', 'energy', 10), MS(AI, 1e6, 'Antimatter Traps', 'gen', 5, 9), MS(AI, 1e9, 'Self-Designing Grid', 'energy', 10),
+  MS(SPACE, 1e3, 'Orbital Mirrors', 'gen', 5, 10), MS(SPACE, 1e6, 'Star Tap', 'energy', 100), MS(SPACE, 1e9, 'Stellar Lever', 'gen', 10, 11),
+].map(m => ({ ...m, desc: m.kind === 'energy' ? `⚡ production x${m.mult}` : m.kind === 'cost' ? `All costs -${Math.round(100 * (1 - m.mult))}%` : `${G2(m.k)} output x${m.mult}` }));
+export const msReached = (s, m) => s.earned[m.i].gte(m.at);
+const msProd = (s, f) => MILESTONES.reduce((a, m) => (f(m) && msReached(s, m) ? a.mul(m.mult) : a), ONE);
+export const costMult = s => msProd(s, m => m.kind === 'cost').mul(brickMult(s));
+export const genMult = (s, k) => msProd(s, m => m.kind === 'gen' && m.k === k);
+// (b) Energy upgrades: the n-th (from 0) costs 5 x 10^(3n) of the tab's own resource, each ⚡ x2.
+export const eupCost = (s, i) => { const n = s.eup[i]; return pw(10, 3 * n + n * (n - 1)).mul(5); }; // 5, 5K, 5e8, 5e15, 5e24... (quadratic so polynomial growth cannot keep up)
+export function buyEup(s, i) {
+  if (i === ENERGY || !tabUnlocked(s, i) || s.cur[i].lt(eupCost(s, i))) return false;
+  s.cur[i] = fix(s.cur[i].sub(eupCost(s, i))); s.eup[i]++; return true;
+}
+export const eupMult = s => pw(2, s.eup.reduce((a, b) => a + b, 0));
+// Everything multiplying ⚡ output of Campfires (the only ⚡ source).
+export function energyParts(s) {
+  return { milestones: msProd(s, m => m.kind === 'energy'), upgrades: eupMult(s), research: bonus(s).energy,
+    surge: new Decimal(buffLeft(s, 'surge') > 0 ? 5 : 1) };
+}
+export const energyMult = s => { const P = energyParts(s); return P.milestones.mul(P.upgrades).mul(P.research).mul(P.surge); };
+
+// ---- multipliers & rates ----------------------------------------------------------------------------
+export const bonus = s => s.bonus || (s.bonus = { unit: grid(ONE), tab: Array(NT).fill(ONE), all: ONE, energy: ONE });
+export const treeMult = (s, i) => pw(2, treeLvl(s, 'compound')).mul(pw(3, treeLvl(s, 'm_' + TABS[i].id)));
+export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
+export function rateParts(s, i, k) {
+  const B = bonus(s);
+  return { unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s), tree: s.research ? treeMult(s, i).mul(eurekaMult(s)) : treeMult(s, i),
+    ach: achMult(s), ad: adMult(s), lucky: luckyMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
+    gen: i === ENERGY ? genMult(s, k) : ONE, energy: i === ENERGY && k === 0 ? energyMult(s) : ONE };
+}
+export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a, b) => a.mul(b), ONE);
+// What one unit type produces per second in total (resource for tier 1, units of the tier above otherwise).
+export const ratePerSec = (s, i, k, m = unitMult(s, i, k)) =>
+  s.units[i][k].floor().mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).div(CYCLES[k]);
+export const energyRate = s => ratePerSec(s, ENERGY, 0);
+export const resRate = (s, i) => ratePerSec(s, i, 0);
+
+// ---- AI Research: random breakthroughs paid in Intelligence -------------------------------------------
+const TAB_FLAVOR = ['Grid', 'Excavation', 'Metallurgy', 'Purification', 'Lithography', 'Cooling', 'Alignment', 'Warp'];
 export function rollBreakthrough(s, rng = Math.random) {
   const r = rng();
-  const visTabs = TABS.map((_, i) => i).filter(i => tabVisible(s, i));
+  const vis = TABS.map((_, i) => i).filter(i => tabUnlocked(s, i));
   const pick = arr => arr[Math.floor(rng() * arr.length)];
-  if (!s.found.includes('space') && s.research >= 3 && r < 0.25) return { kind: 'space', name: 'Space Travel', desc: 'Unlocks the Stars tab' };
-  if (r < 0.55) { const i = pick(visTabs), k = Math.floor(rng() * TIERS), m = pick([2, 2, 3, 5]);
+  if (!s.found.includes('space') && s.research >= 3 && r < 0.25) return { kind: 'space', name: 'Space Travel', desc: 'Unlocks the Space tab' };
+  if (r < 0.55) { const i = pick(vis), k = Math.floor(rng() * TIERS), m = pick([2, 2, 3, 5]);
     return { kind: 'unit', i, k, mult: m, name: `${TAB_FLAVOR[i]} breakthrough`, desc: `${TABS[i].units[k]} output x${m}` }; }
-  if (r < 0.8) { const i = pick(visTabs), m = pick([1.5, 2, 2]);
+  if (r < 0.8) { const i = pick(vis), m = pick([1.5, 2, 2]);
     return { kind: 'tab', i, mult: m, name: `${TABS[i].cur} paradigm shift`, desc: `Everything in the ${TABS[i].cur} tab x${m}` }; }
-  if (r < 0.92) return { kind: 'land', mult: 2, name: 'Terraforming', desc: 'Land income x2' };
+  if (r < 0.92) return { kind: 'energy', mult: 2, name: 'Room-temp superconductor', desc: '⚡ production x2' };
   return { kind: 'all', mult: 1.5, name: 'Scaling law', desc: 'All production x1.5' };
 }
-export const bonus = s => s.bonus || (s.bonus = { unit: grid(ONE), tab: Array(NT).fill(ONE), land: ONE, all: ONE });
 export function applyBreakthrough(s, b) {
   const B = bonus(s);
-  if (b.kind === 'space') s.found.push('space');
+  if (b.kind === 'space' && !s.found.includes('space')) s.found.push('space');
   if (b.kind === 'unit') B.unit[b.i][b.k] = B.unit[b.i][b.k].mul(b.mult);
   if (b.kind === 'tab') B.tab[b.i] = B.tab[b.i].mul(b.mult);
-  if (b.kind === 'land') B.land = B.land.mul(b.mult);
+  if (b.kind === 'energy') B.energy = B.energy.mul(b.mult);
   if (b.kind === 'all') B.all = B.all.mul(b.mult);
   s.research++;
   (s.history || (s.history = [])).unshift(`${b.name}: ${b.desc}`);
   (s.bt || (s.bt = [])).push({ kind: b.kind, i: b.i, k: b.k, mult: b.mult, text: b.desc, n: s.research });
   s.history.length = Math.min(s.history.length, 50);
 }
+export const researchCost = s => pw(3, s.research).mul(1e3).mul(treeLvl(s, 'cheapR') ? 0.5 : 1).mul(pw(0.7, treeLvl(s, 'fastR')));
+export function research(s, rng = Math.random) {
+  if (!tabUnlocked(s, AI) || s.cur[AI].lt(researchCost(s))) return null;
+  s.cur[AI] = fix(s.cur[AI].sub(researchCost(s)));
+  const b = rollBreakthrough(s, rng); applyBreakthrough(s, b); return b;
+}
+export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || b.kind === 'all' || (i === ENERGY && b.kind === 'energy'));
 
-// Prestige ("Singularity"): reset everything except prestige for Legacy points.
-// Points = floor(10 x log10(1 + Intelligence earned this run / 10,000)) — logarithmic, so it can't explode.
-export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.intelEarned).div(1e4).add(1).log10()));
-// All-production multiplier = 1.05^effective Legacy. Effective Legacy is all-time Legacy up to LEGACY_SOFT, then only
-// grows logarithmically (S x (1 + ln(L/S))), so the multiplier is ~(L/100)^4.9 past the knee: the first few
-// prestiges feel strong (100 Legacy = x131) but 10x more Legacy is "only" ~x80 more production, not x10^20.
+// ---- prestige ("Singularity") -----------------------------------------------------------------------
+// Legacy = floor(10 x log10(1 + Intelligence made this run / 10,000)).
+export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.earned && s.earned[AI]).div(1e4).add(1).log10()));
+// Multiplier 1.05^effective Legacy; past LEGACY_SOFT it only grows logarithmically (soft cap).
 export const LEGACY_SOFT = 100;
 export const legacyEff = L => (L <= LEGACY_SOFT ? L : LEGACY_SOFT * (1 + Math.log(L / LEGACY_SOFT)));
-const legacyEffInv = E => (E <= LEGACY_SOFT ? E : LEGACY_SOFT * Math.exp(E / LEGACY_SOFT - 1));
-const legacyTotal = s => D(s.legacyTotal != null ? s.legacyTotal : s.legacy);
-export const prestigeMult = s => pw(1.05, legacyEff(Math.max(0, legacyTotal(s).toNumber())));
+export const prestigeMult = s => pw(1.05, legacyEff(Math.max(0, D(s.legacyTotal).toNumber())));
 export function prestige(s) {
   const gain = prestigeGain(s);
   if (gain.lt(1)) return false;
   const fresh = newState();
-  fresh.legacy = D(s.legacy).add(gain);            // unspent, for the Legacy tree
-  fresh.legacyTotal = legacyTotal(s).add(gain);    // all-time, drives the multiplier
+  fresh.legacy = D(s.legacy).add(gain); fresh.legacyTotal = D(s.legacyTotal).add(gain);
   fresh.prestiges = (s.prestiges || 0) + 1;
-  fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) }; // permanent
+  fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) };
+  // ad rewards were paid for with real attention: they survive a Singularity
+  fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
+  fresh.lastAd = s.lastAd || 0; fresh.freeResearchAt = s.freeResearchAt || 0;
   applyHeadStart(fresh);
   Object.keys(s).forEach(k => delete s[k]);
   Object.assign(s, fresh);
   return true;
 }
-// ---- Legacy tree (permanent, bought with unspent Legacy) -----------------------------------------
+
+// ---- Legacy tree -------------------------------------------------------------------------------------
 const c = v => () => new Decimal(v);
 export const TREE = [
-  { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: c(2) },
-  { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires at your worst bottleneck using 25% of your Money/s and acres/s income (toggle)',                      max: 1,  cost: c(4) },
-  { id: 'autoInf', name: 'Auto-Build',         desc: 'Buys units in every tab (highest tiers first) using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: c(10) },
-  { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => pw(2, l).mul(3) },
-  { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => new Decimal(1 + l) },
-  { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => pw(2, l).mul(2) },
-  { id: 'autoUp',  name: 'Auto-Upgrade',       desc: 'Every 5s, buys all affordable Output + Logistics upgrades in every tab, plus Land Offices/Expansions costing under 10% of your Money (toggle)', max: 1, cost: c(15) },
-  { id: 'cheapR',  name: 'Open Research',      desc: 'AI Research costs x0.5',                             max: 1,  cost: c(5) },
-  // ---- endless upgrades (Idle Slayer-style: always something to buy) ----
-  { id: 'compound', name: 'Compound Interest',  desc: 'All production x2 per level',                        max: Infinity, cost: l => pw(10, l).mul(10) },
+  { id: 'head',     name: 'Head Start',      desc: 'Start every run with 1,000 ⚡',                       max: 1,  cost: c(2) },
+  { id: 'speed20',  name: 'Assembly Lines',  desc: 'Speed milestones start at 20 owned instead of 25',       max: 1,  cost: c(8) },
+  { id: 'power',    name: 'Grid Capacity',   desc: '+50 max Power per level',                             max: 10, cost: l => pw(2, l).mul(2) },
+  { id: 'cheapR',   name: 'Open Research',   desc: 'AI Research costs x0.5',                              max: 1,  cost: c(5) },
+  { id: 'compound', name: 'Compound Interest', desc: 'All production x2 per level',                       max: Infinity, cost: l => pw(10, l).mul(10) },
   ...TABS.map((t, i) => ({ id: 'm_' + t.id, name: `${t.cur} Mastery`, desc: `Everything in the ${t.cur} tab x3 per level`, max: Infinity, cost: l => pw(6, l).mul(5 * 2 ** i) })),
-  { id: 'terra',    name: 'Terraforming Corps', desc: 'Land income x1.5 per level',                         max: Infinity, cost: l => pw(5, l).mul(8) },
-  { id: 'eureka',   name: 'Eureka Moments',     desc: 'Every breakthrough multiplier x1.25 per level',      max: Infinity, cost: l => pw(12, l).mul(50) },
-  { id: 'grid2',    name: 'Fusion Grid',        desc: 'Power regen x1.5 per level',                         max: Infinity, cost: l => pw(7, l).mul(20) },
-  { id: 'offline',  name: 'Night Shift',        desc: '+4h offline progress cap per level (base 8h)',       max: 10,       cost: l => pw(4, l).mul(15) },
-  { id: 'fastR',    name: 'Peer Review',        desc: 'AI Research costs x0.7 per level',                   max: 20,       cost: l => pw(5, l).mul(30) },
-  { id: 'seed',     name: 'Seed Round',         desc: 'Start each run with x10 more Money per level',       max: Infinity, cost: l => pw(8, l).mul(6) },
+  { id: 'eureka',   name: 'Eureka Moments',  desc: 'Production x1.25 per level once you make a breakthrough', max: Infinity, cost: l => pw(12, l).mul(50) },
+  { id: 'grid2',    name: 'Fusion Grid',     desc: 'Power regen x1.5 per level',                          max: Infinity, cost: l => pw(7, l).mul(20) },
+  { id: 'offline',  name: 'Night Shift',     desc: '+4h offline progress cap per level (base 8h)',        max: 10,       cost: l => pw(4, l).mul(15) },
+  { id: 'fastR',    name: 'Peer Review',     desc: 'AI Research costs x0.7 per level',                    max: 20,       cost: l => pw(5, l).mul(30) },
+  { id: 'seed',     name: 'Seed Round',      desc: 'Start each run with x10 more ⚡ per level',            max: Infinity, cost: l => pw(8, l).mul(6) },
 ];
-// production multiplier from the Legacy tree for tab i
-export const treeMult = (s, i) => pw(2, treeLvl(s, 'compound')).mul(pw(3, treeLvl(s, 'm_' + TABS[i].id)));
-export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
-const isToggle = id => ['auto', 'autoInf', 'autoUp'].includes(id);
-// buy the cheapest affordable tree node repeatedly
-export function buyAllTree(s) { let n = 0; for (;;) { let best = null;
-  for (const t of TREE) if (isToggle(t.id) ? !treeLvl(s, t.id) : treeLvl(s, t.id) < t.max) { const c = treeCost(s, t.id); if (c.lte(D(s.legacy)) && (!best || c.lt(best.c))) best = { id: t.id, c }; }
-  if (!best || !buyTree(s, best.id) || ++n > 5000) return n; } }
 export const treeLvl = (s, id) => (s.tree && s.tree[id]) || 0;
 export const treeCost = (s, id) => TREE.find(t => t.id === id).cost(treeLvl(s, id));
 export function buyTree(s, id) {
   const n = TREE.find(t => t.id === id); if (!n || treeLvl(s, id) >= n.max) return false;
-  const c = treeCost(s, id); if (D(s.legacy).lt(c)) return false;
-  s.legacy = D(s.legacy).sub(c); (s.tree || (s.tree = {}))[id] = treeLvl(s, id) + 1;
-  if (id === 'head') applyHeadStart(s);
+  const cst = treeCost(s, id); if (D(s.legacy).lt(cst)) return false;
+  s.legacy = D(s.legacy).sub(cst); (s.tree || (s.tree = {}))[id] = treeLvl(s, id) + 1;
+  if (id === 'head' || id === 'seed') { s.headApplied = false; applyHeadStart(s); }
   return true;
 }
-// Find the most upstream bottleneck: a tab making less than the next tab's workers want.
-export function bottleneck(s) {
-  for (let i = 1; i < NT - 1; i++) {
-    if (!tabVisible(s, i) || !tabVisible(s, i + 1) || !isConverter(i + 1)) continue;
-    const want = workerOut(s, i + 1).mul(ratio(s, i + 1)), make = workerOut(s, i);
-    if (want.gt(make.mul(1.0001))) return { i, need: want.sub(make).div(rate(s, i, 0)).ceil() };
-  }
-  return null;
-}
-// How many of (i,k) fit in the remaining auto budget (no budget = whatever you can afford).
-export function budgetN(s, i, k) {
-  const B = s.autoBudget; if (!B) return maxBuy(s, i, k);
-  return Decimal.max(0, Decimal.min(fdiv(B.money, unitCost(i, k)), B.land.floor()));
-}
-const spendBudget = (s, i, k, n) => { if (s.autoBudget) { s.autoBudget.money = s.autoBudget.money.sub(unitCost(i, k).mul(n)); s.autoBudget.land = s.autoBudget.land.sub(n); } };
-export function autoBalance(s) {
-  const b = bottleneck(s);
-  // no bottleneck: grow the furthest tab you have
-  let i = b ? b.i : [...Array(NT).keys()].filter(j => tabVisible(s, j) && !TABS[j].needs).pop();
-  const afford = budgetN(s, i, 0);
-  const n = buy(s, i, 0, b ? Decimal.min(b.need, afford) : afford);
-  spendBudget(s, i, 0, n); return n;
-}
-export const toggleAuto = (s, id) => { (s.autoOff || (s.autoOff = {}))[id] = !s.autoOff[id]; return !s.autoOff[id]; };
-export function applyHeadStart(s) { if (treeLvl(s, 'head') && !s.headApplied) { s.cur[0] = s.cur[0].add(pw(10, treeLvl(s, 'seed')).mul(5e4)); s.units[0][0] = s.units[0][0].add(200); s.headApplied = true; } }
+export function buyAllTree(s) { let n = 0; for (;;) { let best = null;
+  for (const t of TREE) if (treeLvl(s, t.id) < t.max) { const cst = treeCost(s, t.id); if (cst.lte(D(s.legacy)) && (!best || cst.lt(best.c))) best = { id: t.id, c: cst }; }
+  if (!best || !buyTree(s, best.id) || ++n > 5000) return n; } }
+export const startEnergy = s => pw(10, treeLvl(s, 'seed')).mul(treeLvl(s, 'head') ? 1000 : 10);
+export function applyHeadStart(s) { if (!s.headApplied) { s.cur[ENERGY] = Decimal.max(s.cur[ENERGY], startEnergy(s)); s.headApplied = true; } }
 
-// ---- Power & abilities (Swarm Sim energy) ------------------------------------------------------------
-// Power comes from Compute you hold: 0.2 x log10(1 + Compute) per second, capped. Power itself is a small number.
-export const COMP = TABS.findIndex(t => t.id === 'comp');
-export const powerCap = s => 100 + 50 * treeLvl(s, 'power');
-export const powerRate = s => (tabVisible(s, COMP) ? 0.2 * s.cur[COMP].add(1).log10() * 1.5 ** treeLvl(s, 'grid2') : 0);
+// ---- Power & abilities ----------------------------------------------------------------------------
+// Power regenerates from Compute you hold: 0.2 x log10(1 + Compute) per second, capped.
+export const powerCap = s => Math.floor((100 + 50 * treeLvl(s, 'power')) * dcMult(s));
+export const powerRate = s => (tabUnlocked(s, COMP) ? 0.2 * s.cur[COMP].add(1).log10() * 1.5 ** treeLvl(s, 'grid2') * dcMult(s) : 0);
 export const ABILITIES = [
   { id: 'overclock', name: 'Overclock',   desc: 'Instantly gain 5 minutes of production (5 min cooldown)', cost: 60, cd: 300 },
-  { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes',    cost: 40, dur: 120, cd: 180 },
-  { id: 'distill',   name: 'Distill',     desc: 'All conversion ratios halved for 2 minutes', cost: 30, dur: 120, cd: 180 },
+  { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes', cost: 40, dur: 120, cd: 180 },
+  { id: 'surge',     name: 'Power Surge', desc: '⚡ production x5 for 2 minutes',        cost: 30, dur: 120, cd: 180 },
 ];
 export const buffLeft = (s, id) => Math.max(0, ((s.buffs && s.buffs[id]) || 0) - (s.clock || 0));
 export const cooldownLeft = (s, id) => Math.max(0, ((s.cd && s.cd[id]) || 0) - (s.clock || 0));
 export function useAbility(s, id) {
   const a = ABILITIES.find(x => x.id === id); if (!a || (s.power || 0) < a.cost || cooldownLeft(s, id) > 0) return false;
   s.power -= a.cost; s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
-  if (id === 'overclock') { const c0 = s.clock || 0; for (let n = 0; n < 60; n++) tick(s, 5, true); s.clock = c0; } // 5 minutes, doesn't skip cooldowns
+  if (id === 'overclock') { const c0 = s.clock || 0; for (let n = 0; n < 60; n++) tick(s, 5); s.clock = c0; } // doesn't skip cooldowns
   else (s.buffs || (s.buffs = {}))[id] = (s.clock || 0) + a.dur;
   (s.cd || (s.cd = {}))[id] = (s.clock || 0) + a.cd;
   return true;
 }
 
-// ---- Achievements: each = +2% all production, permanent ---------------------------------------------
+// ---- achievements: each = +2% all production, permanent -------------------------------------------
 const tot = s => s.units.flat().reduce((a, b) => a.add(b), ZERO);
+const own = (i, k, n = 1) => s => s.units[i][k].gte(n);
 export const ACHIEVEMENTS = [
-  ['first_worker', '👷 First Hire', 'Hire a Worker', s => s.units[0][0].gte(1)],
-  ['manager', '📋 Middle Management', 'Get a Manager', s => s.units[0][1].gte(1)],
-  ['company', '🏢 Incorporated', 'Found a Company', s => s.units[0][2].gte(1)],
-  ['m1', '💰 Millionaire', 'Hold $1M', s => s.cur[0].gte(1e6)],
-  ['b1', '💎 Billionaire', 'Hold $1B', s => s.cur[0].gte(1e9)],
-  ['t1', '🏦 Trillionaire', 'Hold $1T', s => s.cur[0].gte(1e12)],
-  ['dirt', '🪏 Ground Breaking', 'Dig your first Dirt', s => s.cur[1].gte(1)],
-  ['ore', '⛏️ Strike Ore', 'Produce Ore', s => s.cur[2].gte(1)],
-  ['si', '🧪 Pure Silicon', 'Produce Silicon', s => s.cur[3].gte(1)],
-  ['chip', '🔲 Tape-Out', 'Produce your first Chip', s => s.cur[4].gte(1)],
-  ['comp', '🖥️ Online', 'Produce Compute', s => s.cur[5].gte(1)],
-  ['intel', '🧠 It Thinks', 'Produce Intelligence', s => s.cur[6].gte(1)],
-  ['comp1m', '⚡ Megawatt', 'Hold 1M Compute', s => s.cur[5].gte(1e6)],
+  ['campfire', '🔥 First Flame', 'Build a Campfire', own(ENERGY, 0)],
+  ['wheel', '🌊 Going With the Flow', 'Build a Water Wheel', own(ENERGY, 1)],
+  ['coal', '🏭 Industrial Revolution', 'Build a Coal Plant', own(ENERGY, 2)],
+  ['nuclear', '☢️ Split the Atom', 'Build a Nuclear Reactor', own(ENERGY, 6)],
+  ['solar', '☀️ Here Comes the Sun', 'Build a Solar Farm', own(ENERGY, 7)],
+  ['fusion', '💫 Star in a Jar', 'Build a Fusion Reactor', own(ENERGY, 8)],
+  ['antimatter', '🌑 Mirror Matter', 'Build an Antimatter Plant', own(ENERGY, 9)],
+  ['dyson', '🌞 Dyson Sphere', 'Build a Dyson Swarm', own(ENERGY, 10)],
+  ['stellar', '🌠 Move the Sun', 'Build a Stellar Engine', own(ENERGY, 11)],
+  ['e1m', '⚡ Megawatt', 'Hold 1M ⚡', s => s.cur[ENERGY].gte(1e6)],
+  ['e1b', '⚡ Gigawatt', 'Hold 1B ⚡', s => s.cur[ENERGY].gte(1e9)],
+  ['e1t', '⚡ Terawatt', 'Hold 1T ⚡', s => s.cur[ENERGY].gte(1e12)],
+  ['e1qi', '⚡ Kardashev I', 'Hold 1Qi ⚡', s => s.cur[ENERGY].gte(1e18)],
+  ['dirt', '🪏 Ground Breaking', 'Dig your first Dirt', s => s.earned[DIRT].gte(1)],
+  ['ore', '⛏️ Strike Ore', 'Produce Ore', s => s.earned[ORE].gte(1)],
+  ['si', '🧪 Pure Silicon', 'Produce Silicon', s => s.earned[SI].gte(1)],
+  ['chip', '🔲 Tape-Out', 'Produce your first Chip', s => s.earned[CHIP].gte(1)],
+  ['comp', '🖥️ Online', 'Produce Compute', s => s.earned[COMP].gte(1)],
+  ['intel', '🧠 It Thinks', 'Produce Intelligence', s => s.earned[AI].gte(1)],
+  ['comp1m', '💾 Big Iron', 'Make 1M Compute in one run', s => s.earned[COMP].gte(1e6)],
+  ['speed', '⏩ Faster!', 'Reach a speed milestone', s => s.units.some((r, i) => r.some((_, k) => speedLevel(s, i, k) >= 1))],
+  ['speed8', '🏎️ Blur', 'Reach 8 speed milestones on one unit', s => s.units.some((r, i) => r.some((_, k) => speedLevel(s, i, k) >= 8))],
+  ['eup', '🔌 Plugged In', 'Buy an Energy upgrade', s => s.eup.some(x => x > 0)],
+  ['eup10', '🔋 Overcharged', 'Own 10 Energy upgrades', s => s.eup.reduce((a, b) => a + b, 0) >= 10],
+  ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses', s => MILESTONES.filter(m => msReached(s, m)).length >= 5],
   ['research1', '🔬 Eureka', 'Make an AI breakthrough', s => s.research >= 1],
   ['research10', '📚 Research Lab', '10 breakthroughs in one run', s => s.research >= 10],
   ['research25', '🧬 Singularity Near', '25 breakthroughs in one run', s => s.research >= 25],
-  ['space', '🚀 Liftoff', 'Discover Space Travel', s => s.found.includes('space')],
-  ['planet', '🪐 Colonist', 'Colonize a planet', s => (s.planets || 0) >= 1],
-  ['planet5', '🌌 Galactic', 'Colonize 5 planets', s => (s.planets || 0) >= 5],
-  ['acres1k', '🗺️ Landlord', 'Hold 1,000 acres', s => s.land.gte(1e3)],
+  ['space', '🚀 Liftoff', 'Unlock Space', s => tabUnlocked(s, SPACE)],
   ['units1m', '🐜 Swarm', 'Own 1M units total', s => tot(s).gte(1e6)],
-  ['logi', '🚚 Just In Time', 'Buy a Logistics upgrade', s => (s.logi || []).some(x => x > 0)],
-  ['seller', '🛒 Open for Business', 'Turn on Auto-sell', s => (s.sell || []).some(Boolean)],
   ['ability', '🔋 Power User', 'Use an ability', s => (s.abilitiesUsed || 0) >= 1],
   ['ability25', '⚙️ Overclocker', 'Use 25 abilities', s => (s.abilitiesUsed || 0) >= 25],
   ['prestige', '♾️ Singularity', 'Prestige once', s => (s.prestiges || 0) >= 1],
   ['prestige5', '🌀 Eternal Return', 'Prestige 5 times', s => (s.prestiges || 0) >= 5],
   ['tree', '🌳 Roots', 'Buy a Legacy upgrade', s => Object.keys(s.tree || {}).length >= 1],
 ].map(([id, name, desc, test]) => ({ id, name, desc, test }));
-export const achMult = s => new Decimal(1 + 0.02 * Object.keys(s.ach || {}).length);
+export const achMult = s => new Decimal(1 + 0.02 * Object.keys(s.ach || {}).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length);
 export function checkAchievements(s) {
   if (s.noAch) return [];
   const fresh = [];
@@ -241,253 +326,196 @@ export function checkAchievements(s) {
   return fresh;
 }
 
-const grid = v => Array.from({ length: NT }, () => Array(TIERS).fill(v));
-
+// ---- state ------------------------------------------------------------------------------------------
 export function newState() {
-  const cur = Array(NT).fill(ZERO); cur[0] = new Decimal(35); // Swarm Sim: 35 meat ($35), 10 larvae
-  return { cur, land: new Decimal(10), units: grid(ZERO), seen: grid(false), prod: grid(0),
-    office: 0, expansion: 0, clickLvl: 0, found: [], research: 0, intelEarned: ZERO, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
-    starved: Array(NT).fill(false), t: Date.now(), rebalanced1: true, rebalanced2: true };
+  const cur = Array(NT).fill(ZERO); cur[ENERGY] = new Decimal(10);
+  return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), prog: grid(0), seen: grid(false),
+    tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
+    power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0,
+    pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0 };
+}
+// Soft-lock guard: nothing making ⚡ and can't afford a Campfire -> top up to one Campfire.
+export function unstick(s) {
+  if (!s.units.some(r => r.some(v => v.gt(0))) && s.cur[ENERGY].lt(unitCost(s, ENERGY, 0))) s.cur[ENERGY] = unitCost(s, ENERGY, 0);
 }
 
-// ---- visibility -------------------------------------------------------------------------------
-export function tabVisible(s, i) {
-  if (i === 0) return true;
-  if (TABS[i].needs) return s.found.includes(TABS[i].needs);
-  // Next component appears once you could afford a few of its workers.
-  if (!s.seen[i][0] && tabVisible(s, i - 1) && (i === 1 ? s.cur[0].gte(workerCost(1).div(2)) : s.cur[i - 1].gte(50))) s.seen[i][0] = true;
-  return s.seen[i][0];
-}
-export function unitVisible(s, i, k) {
-  if (!tabVisible(s, i)) return false;
-  if (k === 0) return true;
-  if (!s.seen[i][k] && unitVisible(s, i, k - 1) && s.units[i][k - 1].gte(showAt(k))) s.seen[i][k] = true;
-  return s.seen[i][k];
-}
-
-// ---- land -------------------------------------------------------------------------------------
-export const landRate = s => new Decimal(1 + s.office + 2 * treeLvl(s, 'land')).mul(pw(1.1, s.expansion)).mul(bonus(s).land).mul(1 + (s.planets || 0)).mul(pw(1.5, treeLvl(s, 'terra')));
-export const OFFICE = { base: 300, r: 4 }, EXPANSION = { base: 1e4, r: 2.45 };
-export const officeCost = s => pw(OFFICE.r, s.office).mul(OFFICE.base);
-export const expansionCost = s => pw(EXPANSION.r, s.expansion).mul(EXPANSION.base).ceil();
-// Total price of the next n levels of a geometric cost (base x r^level), rounded up like single purchases.
-const geoSum = (g, lvl, n) => (n <= 0 ? ZERO : n === 1 ? pw(g.r, lvl).mul(g.base).ceil() : pw(g.r, lvl).mul(g.base).mul(pw(g.r, n).sub(1)).div(g.r - 1).ceil());
-// How many levels `money` buys, starting at level `lvl` (closed form, then nudged to absorb float error).
-export function geoAfford(g, lvl, money) {
-  money = D(money);
-  const first = pw(g.r, lvl).mul(g.base); if (money.lt(first)) return 0;
-  let n = Math.max(0, Math.floor(money.mul(g.r - 1).div(first).add(1).log10() / Math.log10(g.r)));
-  while (n > 0 && geoSum(g, lvl, n).gt(money)) n--;
-  while (geoSum(g, lvl, n + 1).lte(money)) n++;
-  return n;
-}
-export const officeMax = s => geoAfford(OFFICE, s.office, s.cur[0]);
-export const expansionMax = s => geoAfford(EXPANSION, s.expansion, s.cur[0]);
-const buyGeo = (s, g, key) => { const n = geoAfford(g, s[key], s.cur[0]); if (!n) return 0;
-  s.cur[0] = Decimal.max(0, s.cur[0].sub(geoSum(g, s[key], n))); s[key] += n; return n; };
-export const buyMaxOffice = s => buyGeo(s, OFFICE, 'office');
-export const buyMaxExpansion = s => buyGeo(s, EXPANSION, 'expansion');
-// Auto-Upgrade for land: keep buying a level while it costs <= 10% of current Money
-export function autoLand(s) { let n = 0;
-  while (n < 1000 && officeCost(s).lte(s.cur[0].mul(0.1)) && upgradeOffice(s)) n++;
-  while (n < 2000 && expansionCost(s).lte(s.cur[0].mul(0.1)) && upgradeExpansion(s)) n++;
-  return n; }
-export function buyMaxProd(s, i, k) { let n = 0; while (n < 1000 && upgradeProd(s, i, k)) n++; return n; }
-
-// ---- units ------------------------------------------------------------------------------------
-// Which currency pays for unit (i,k): everything is paid in Money.
-export const payCur = () => 0;
-// Breakdown of every multiplier on unit (i,k), for the UI.
-export function rateParts(s, i, k) {
-  const B = bonus(s);
-  return { base: new Decimal(baseRate(k)), output: pw(2, s.prod[i][k]), unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s),
-    tree: s.research ? treeMult(s, i).mul(eurekaMult(s)) : treeMult(s, i), ach: achMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1) };
-}
-export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || b.kind === 'all');
-// Everything except base/output/unit is shared by the whole tab; tick() caches it (it can't change mid-tick).
-const tabMult = (s, i) => { const P = rateParts(s, i, 0); return P.tab.mul(P.all).mul(P.tree).mul(P.legacy).mul(P.ach).mul(P.fork); };
-let RC = null; // { s, m: [] } while a tick is running
-export const rate = (s, i, k) => {
-  const m = RC && RC.s === s ? RC.m[i] || (RC.m[i] = tabMult(s, i)) : tabMult(s, i);
-  return pw(2, s.prod[i][k]).mul(baseRate(k)).mul(bonus(s).unit[i][k]).mul(m);
-};
-export const amountOf = (s, i, k) => s.units[i][k];
-
-export function maxBuy(s, i, k) {
-  if (!unitVisible(s, i, k)) return ZERO;
-  let n = Decimal.min(fdiv(s.cur[payCur(i, k)], unitCost(i, k)), s.land.floor());
-  if (k > 0) n = Decimal.min(n, fdiv(s.units[i][k - 1], prevCost(k)));
-  return Decimal.max(0, n);
-}
-// want: a count (number or Decimal); Infinity = buy max.
-export function buy(s, i, k, want = 1) {
-  const mb = maxBuy(s, i, k);
-  const n = want === Infinity ? mb : Decimal.min(D(want).floor(), mb);
-  if (n.lte(0)) return ZERO;
-  s.cur[payCur(i, k)] = Decimal.max(0, s.cur[payCur(i, k)].sub(unitCost(i, k).mul(n)));
-  s.land = Decimal.max(0, s.land.sub(n));
-  if (k > 0) s.units[i][k - 1] = Decimal.max(0, s.units[i][k - 1].sub(prevCost(k).mul(n)));
-  s.units[i][k] = s.units[i][k].add(n);
-  return n;
-}
-
-// ---- upgrades --------------------------------------------------------------------------------
-// Output x2: paid in the unit itself. Cheaper than Swarm Sim (66 x666/level) so higher levels stay reachable:
-// 25 x8 per level, shows at 25 owned.
-// AdCap-style spacing: each level's cost multiplier itself grows (exponent is quadratic), so levels get
-// rarer as you go: L1 25, L5 ~2.5e10, L10 ~2.5e35, L20 ~2.5e120.
-export const prodCost = (s, i, k) => { const l = s.prod[i][k]; return pw(10, l + 0.5 * l * l).mul(25); };
-export const prodVisible = (s, i, k) => unitVisible(s, i, k) && (s.prod[i][k] > 0 || s.units[i][k].gte(25));
-export const researchCost = s => pw(3, s.research).mul(1e3).mul(treeLvl(s, 'cheapR') ? 0.5 : 1).mul(pw(0.7, treeLvl(s, 'fastR'))); // Intelligence
-
-const payCurr = (s, i, c) => { if (s.cur[i].lt(c)) return false; s.cur[i] = s.cur[i].sub(c); return true; };
-const payUnit = (s, i, k, c) => { if (s.units[i][k].lt(c)) return false; s.units[i][k] = s.units[i][k].sub(c); return true; };
-export const upgradeOffice = s => payCurr(s, 0, officeCost(s)) && ++s.office > 0;
-export const upgradeExpansion = s => payCurr(s, 0, expansionCost(s)) && ++s.expansion > 0;
-export const upgradeProd = (s, i, k) => prodVisible(s, i, k) && payUnit(s, i, k, prodCost(s, i, k)) && ++s.prod[i][k] > 0;
-// Buy every affordable Output upgrade (cheapest first) — Swarm Sim's "buy all upgrades"
-export function buyAllUpgrades(s, only = null) {
-  let n = 0, again = true;
-  while (again) { again = false; let best = null;
-    for (let i = 0; i < NT; i++) { if (only != null && i !== only) continue;
-      for (let k = 0; k < TIERS; k++) if (prodVisible(s, i, k) && s.units[i][k].gte(prodCost(s, i, k))) { const c = prodCost(s, i, k).div(Decimal.max(1, s.units[i][k])); if (!best || c.lt(best.c)) best = { i, k, c }; } }
-    if (best && upgradeProd(s, best.i, best.k)) { n++; again = n < 500; } }
-  // also Logistics on each converter tab
-  for (let i = 0; i < NT; i++) { if (only != null && i !== only) continue; let g = 0; while (g++ < 200 && upgradeLogistics(s, i)) n++; }
-  return n;
-}
-export function research(s, rng = Math.random) {
-  if (!tabVisible(s, AI) || !payCurr(s, AI, researchCost(s))) return null;
-  const b = rollBreakthrough(s, rng);
-  applyBreakthrough(s, b);
-  return b;
-}
-
-// ---- rates shown in the UI -------------------------------------------------------------------
-// Desired currency output per second of tab i (before any input shortage).
-export const workerOut = (s, i) => s.units[i][0].mul(rate(s, i, 0));
-// Net currency change per second, measured over the last tick.
-export const curNet = (s, i) => (s.netS ? s.netS[i] : s.net ? s.net[i] : ZERO);
-export const unitGain = (s, i, k) => (k + 1 < TIERS && unitVisible(s, i, k + 1) ? s.units[i][k + 1].mul(rate(s, i, k + 1)) : ZERO);
-
-// ---- save / load ------------------------------------------------------------------------------
-// No upper cap any more (Decimals don't overflow) — only non-negative, finite clamping.
-const fix = v => { const x = D(v); return x.lt(0) ? ZERO : x; };
-const fixMult = v => Decimal.max(1, fix(v));
-export function sanitize(s) {
-  s.cur = s.cur.map(fix); s.land = fix(s.land); s.power = Math.min(Math.max(0, +s.power || 0), powerCap(s));
-  s.units = s.units.map(r => r.map(fix));
-  if (s.bonus) { s.bonus.unit = s.bonus.unit.map(r => r.map(fixMult)); s.bonus.tab = s.bonus.tab.map(fixMult); for (const k of ['land', 'all']) s.bonus[k] = fixMult(s.bonus[k]); }
-  s.legacy = fix(s.legacy); s.intelEarned = fix(s.intelEarned);
-  s.legacyTotal = s.legacyTotal != null ? fix(s.legacyTotal) : s.legacy;
-  s.netS = null; s.effS = null; s.net = null; s.soldPerSec = null; s.autoBudget = null;
-  unstick(s);
-}
-// Decimals serialize as strings via their toJSON.
-export const serialize = s => JSON.stringify(s);
-// Parsed save (old numeric saves, or string-Decimal saves) -> playable state.
-export function load(raw) {
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.cur)) return newState();
-  const s = raw;
-  // saves from 3-tier versions
-  for (const key of ['units', 'seen', 'prod']) if (s[key]) s[key] = s[key].map(row => { const r = [...row]; while (r.length < TIERS) r.push(key === 'seen' ? false : 0); return r; });
-  if (s.bonus && s.bonus.unit) s.bonus.unit = s.bonus.unit.map(row => { const r = [...row]; while (r.length < TIERS) r.push(1); return r; });
-  // rebalance 1: Legacy from the old uncapped formula could be ~1e300; squash it and reset the run.
-  const L0 = D(s.legacyTotal != null ? s.legacyTotal : s.legacy).toNumber();
-  if (!s.rebalanced1 && L0 > 1e4) {
-    s.legacyTotal = Math.round(100 * Math.log10(L0)); s.legacy = s.legacyTotal; s.tree = { ...(s.tree || {}) };
-    for (const k of Object.keys(s.tree)) if (!['head', 'auto', 'autoInf', 'logi', 'land', 'power', 'cheapR'].includes(k)) delete s.tree[k];
-    s.cur = s.cur.map(() => 0); s.cur[0] = 1e4; s.units = s.units.map(r => r.map(() => 0)); s.units[0][0] = 200; s.bonus = null; s.research = 0; s.history = []; s.bt = [];
-  }
-  s.rebalanced1 = true;
-  sanitize(s);
-  // rebalance 2: Legacy used to be +10% each (linear). Convert to the 1.05^effective curve keeping the SAME
-  // production multiplier the player had, and scale unspent Legacy by the same factor.
-  if (!s.rebalanced2) {
-    const L = s.legacyTotal.toNumber();
-    if (L > 0) {
-      const nL = Math.max(1, Math.round(legacyEffInv(Math.log(1 + 0.1 * L) / Math.log(1.05))));
-      s.legacy = s.legacy.mul(nL / L).floor(); s.legacyTotal = new Decimal(nL);
-    }
-    s.rebalanced2 = true;
-  }
-  return s;
-}
-// Soft-lock guard: no income source and can't afford a Worker -> restore starting cash.
-export function unstick(s) { if (s.units[0].every(v => !v.gt(0)) && !s.cur[0].gte(unitCost(0, 0))) s.cur[0] = new Decimal(35); }
-
-// ---- time -------------------------------------------------------------------------------------
-export function tick(s, dt, skipAuto = false) {
-  const outer = RC; RC = { s, m: [] };
-  try { tickInner(s, dt, skipAuto); } finally { RC = outer; }
-}
-function tickInner(s, dt, skipAuto) {
-  s.clock = (s.clock || 0) + dt;
+// ---- time -------------------------------------------------------------------------------------------
+export function tick(s, dt) {
+  dt = Math.max(0, +dt || 0);
+  // split the step where an ad boost runs out, so a boost never pays for time past its end (offline catch-up too)
+  const edge = Math.min(...[adBoostLeft(s), droneLeft(s)].filter(x => x > 1e-3 && x < dt));
+  if (edge < dt) { tick(s, edge); tick(s, dt - edge); return; }
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
-  if (!skipAuto) {
-    // Automation runs once per second and spends at most 25% of your per-second INCOME of both
-    // Money and acres — whichever is tighter limits it — so it never eats your stockpile.
-    const on = id => treeLvl(s, id) && !(s.autoOff && s.autoOff[id]);
-    s.upAcc = (s.upAcc || 0) + dt;
-    if (s.upAcc >= 5) { s.upAcc = 0; if (on('autoUp')) { buyAllUpgrades(s); autoLand(s); } }
-    s.autoAcc = (s.autoAcc || 0) + dt;
-    if (s.autoAcc >= 1 && (on('auto') || on('autoInf'))) {
-      const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;
-      const budget = () => ({ money: workerOut(s, 0).mul(0.25 * secs), land: landRate(s).mul(0.25 * secs) }); // gross income, not net
-      if (on('autoInf')) {
-        // split the budget evenly across visible tabs; in each, spend it on the HIGHEST affordable tier first
-        // (most compounding), then let leftovers flow down to lower tiers
-        const tabs = [...Array(NT).keys()].filter(i => tabVisible(s, i)), B = budget(), M = B.money.div(tabs.length), L = B.land.div(tabs.length);
-        for (const i of tabs) { s.autoBudget = { money: M, land: L };
-          for (let k = TIERS - 1; k >= 0; k--) { if (!unitVisible(s, i, k)) continue;
-            spendBudget(s, i, k, buy(s, i, k, budgetN(s, i, k))); } }
-      }
-      s.autoBudget = budget();
-      if (on('auto')) autoBalance(s);
-      s.autoBudget = null;
-    }
+  for (let i = 0; i < NT; i++) if (tabUnlocked(s, i)) produce(s, i, dt);
+  s.clock = (s.clock || 0) + dt; // after production: buffs active at the start of the step apply to all of it
+  autoBuy(s, dt);
+  settle(s);
+}
+// One tab's production for dt seconds (no clock, Power or buff bookkeeping).
+function produce(s, i, dt) {
+  const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.lucky).mul(base.fork);
+  // top tier first so cascades move in one tick
+  for (let k = TIERS - 1; k >= 0; k--) {
+    const u = s.units[i][k].floor(); // only whole units work; fractions are a unit still being built
+    if (!u.gt(0)) { s.prog[i][k] = 0; continue; }
+    const cyc = pw(2, speedLevel(s, i, k)).mul(dt).div(CYCLES[k]).add(s.prog[i][k]);
+    let whole;
+    if (cyc.lt(1e15)) { const cn = cyc.toNumber(), w = Math.floor(cn); s.prog[i][k] = cn - w; whole = w; }
+    else { whole = cyc.floor(); s.prog[i][k] = 0; }
+    if (!D(whole).gt(0)) continue;
+    let m = shared.mul(bonus(s).unit[i][k]);
+    if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
+    const out = u.mul(perCycle(k)).mul(m).mul(whole);
+    if (k === 0) { s.cur[i] = s.cur[i].add(out); s.earned[i] = s.earned[i].add(out); }
+    else s.units[i][k - 1] = s.units[i][k - 1].add(out);
   }
-  s.land = s.land.add(landRate(s).mul(dt));
-  const before = [...s.cur];
-  if (!s.eff) s.eff = Array(NT).fill(1);
-  for (let i = 0; i < NT; i++) {
-    if (!tabVisible(s, i)) continue;
-    // infrastructure builds the tier below (top first so cascades move in one tick)
-    for (let k = TIERS - 1; k >= 1; k--) if (unitVisible(s, i, k)) s.units[i][k - 1] = s.units[i][k - 1].add(s.units[i][k].mul(rate(s, i, k)).mul(dt));
-    // workers produce the currency
-    let out = workerOut(s, i).mul(dt);
-    if (isConverter(i)) { // convert previous currency; limited by what's available
-      const R = ratio(s, i), need = out.mul(R), have = Decimal.max(0, s.cur[i - 1]);
-      s.starved[i] = need.gt(have) && need.gt(0);
-      s.eff[i] = need.gt(0) ? Math.min(1, have.div(need).toNumber()) : 1;
-      if (s.starved[i]) out = have.div(R);
-      s.cur[i - 1] = s.cur[i - 1].sub(out.mul(R));
-    }
-    s.cur[i] = s.cur[i].add(out);
-    if (i === AI) s.intelEarned = s.intelEarned.add(out);
-  }
-  s.soldPerSec = Array(NT).fill(ZERO);
-  if (s.sell) for (let i = 1; i < NT; i++) if (s.sell[i] && s.cur[i].gt(0)) {
-    const q = s.cur[i].mul(Math.min(1, SELL_RATE * dt)); s.cur[i] = s.cur[i].sub(q); s.cur[0] = s.cur[0].add(q.mul(price(i))); if (dt > 0) s.soldPerSec[i] = q.div(dt);
-  }
-  // never let anything go negative (float error at huge magnitudes used to leak negatives down the chain)
-  for (let j = 0; j < NT; j++) s.cur[j] = fix(s.cur[j]);
+}
+function settle(s) {
+  for (let j = 0; j < NT; j++) { s.cur[j] = fix(s.cur[j]); s.earned[j] = fix(s.earned[j]); }
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
-  s.land = fix(s.land);
-  if (dt > 0) {
-    s.net = s.cur.map((v, j) => v.sub(before[j]).div(dt));
-    // smoothed rates for display (~2s time constant) so numbers don't flicker
-    const a = Math.min(1, dt / 2);
-    s.netS = s.net.map((v, j) => (s.netS && finite(s.netS[j]) ? s.netS[j].add(v.sub(s.netS[j]).mul(a)) : v));
-    s.effS = s.eff.map((v, j) => (s.effS && isFinite(s.effS[j]) ? s.effS[j] + a * (v - s.effS[j]) : v));
-  }
+  for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
   unstick(s);
   checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {
-  let dt = Math.max(0, Math.min((now - s.t) / 1000, (8 + 4 * treeLvl(s, 'offline')) * 3600));
-  // 1s steps, but at most ~5,000 ticks so a long absence (8-48h) doesn't freeze page load with Decimal math.
-  const max = Math.max(1, dt / 5000);
+  let dt = Math.max(0, Math.min((now - (+s.t || now)) / 1000, (8 + 4 * treeLvl(s, 'offline')) * 3600));
+  const max = Math.max(1, dt / 5000); // at most ~5,000 steps so a long absence doesn't freeze page load
+  const sec = dt, e0 = s.earned[ENERGY];
   while (dt > 0) { const step = Math.min(dt, max); tick(s, step); dt -= step; }
   s.t = now;
+  const gain = fix(s.earned[ENERGY].sub(e0));
+  s.offline = sec >= OFFLINE_AD_MIN && gain.gt(0) ? { sec, gain } : null; // welcome-back offer (not saved)
+  return { sec, gain };
+}
+
+// ---- rewarded ads: rewards + limits only (the ad SDK adapter is src/ads.js) -------------------------
+// Boost timers run on the game clock (s.clock), so offline catch-up uses them up. Rate limits use wall time.
+export const AD_GAP_MS = 60e3, AD_BOOST_SEC = 4 * 3600, AD_BOOST_CAP = 12 * 3600, FREE_RESEARCH_MS = 30 * 60e3, OFFLINE_AD_MIN = 120;
+export const DRONE = { ad: { mult: 5, sec: 600 }, free: { mult: 2, sec: 60 } };
+export const adBoostLeft = s => Math.max(0, (s.adEnd || 0) - (s.clock || 0));
+export const droneLeft = s => Math.max(0, (s.droneEnd || 0) - (s.clock || 0));
+export const adMult = s => new Decimal((adBoostLeft(s) > 0 ? 2 : 1) * (droneLeft(s) > 0 ? s.droneMult || 1 : 1));
+// 📺 Boost: x2 all production for 4h; stacks up to 12h remaining.
+export function addAdBoost(s) {
+  const left = adBoostLeft(s); if (left >= AD_BOOST_CAP) return false;
+  s.adEnd = (s.clock || 0) + Math.min(AD_BOOST_CAP, left + AD_BOOST_SEC); return true;
+}
+// Drone: kind 'ad' (x5 for 10 min) or 'free' (x2 for 1 min). Overlap keeps the bigger multiplier and the longer time.
+export function droneReward(s, kind) {
+  const d = DRONE[kind]; if (!d) return false; const left = droneLeft(s);
+  s.droneMult = left > 0 ? Math.max(s.droneMult || 1, d.mult) : d.mult; s.droneEnd = (s.clock || 0) + Math.max(left, d.sec); return true;
+}
+// Global limit: at most one ad per AD_GAP_MS. Clamped so a clock that moved backwards can't lock ads out.
+export const adCooldown = (s, now = Date.now()) => Math.max(0, Math.min(AD_GAP_MS, (s.lastAd || 0) + AD_GAP_MS - now));
+export const adReady = (s, now = Date.now()) => adCooldown(s, now) === 0;
+export function markAd(s, now = Date.now()) { if (!adReady(s, now)) return false; s.lastAd = now; return true; }
+// Welcome back: watching an ad adds 2x the offline ⚡ gain (x3 total). Either choice clears the offer.
+export function claimOffline(s, watched) {
+  const o = s.offline; s.offline = null; if (!o || !watched) return ZERO;
+  const extra = o.gain.mul(2); s.cur[ENERGY] = s.cur[ENERGY].add(extra); s.earned[ENERGY] = s.earned[ENERGY].add(extra); return extra;
+}
+// AI Research card: one free breakthrough per FREE_RESEARCH_MS.
+export const freeResearchLeft = (s, now = Date.now()) => Math.max(0, Math.min(FREE_RESEARCH_MS, (s.freeResearchAt || 0) + FREE_RESEARCH_MS - now));
+export function freeResearch(s, now = Date.now(), rng = Math.random) {
+  if (!tabUnlocked(s, AI) || freeResearchLeft(s, now) > 0) return null;
+  s.freeResearchAt = now; const b = rollBreakthrough(s, rng); applyBreakthrough(s, b); return b;
+}
+
+// ---- tab powers: each resource tab's own sink besides its Energy upgrade -----------------------------
+// Leveled powers cost base x 10^level of the tab's resource. Reset on Singularity like everything bought in a run.
+export const POWERS = {
+  brick: { tab: DIRT, icon: '🧱', name: 'Brickworks',       base: 1e3, max: 45, desc: 'All unit ⚡ costs x0.95 per level (floor x0.1)' },
+  drill: { tab: ORE,  icon: '🔩', name: 'Steel Drill',      base: 1e4, max: Infinity, desc: '+10 min Steel Drill warp per level' },
+  micro: { tab: CHIP, icon: '🎲', name: 'Microcontrollers', base: 1e3, max: 25, desc: '+2% lucky-cycle chance (x10 output) per level, cap 50%' },
+  dc:    { tab: COMP, icon: '🏢', name: 'Data Centers',     base: 1e4, max: Infinity, desc: '+25% Power cap and Power regen per level' },
+};
+export const powerLvl = (s, id) => (s.pw && s.pw[id]) || 0;
+export const powerCost = (s, id) => pw(10, powerLvl(s, id)).mul(POWERS[id].base);
+export function buyPower(s, id) {
+  const p = POWERS[id]; if (!p || !tabUnlocked(s, p.tab) || powerLvl(s, id) >= p.max) return false;
+  const c = powerCost(s, id); if (s.cur[p.tab].lt(c)) return false;
+  s.cur[p.tab] = fix(s.cur[p.tab].sub(c)); (s.pw || (s.pw = {}))[id] = powerLvl(s, id) + 1; return true;
+}
+// Dirt — Brickworks
+export const brickMult = s => new Decimal(Math.max(0.1, 0.95 ** powerLvl(s, 'brick')));
+// Chips — Microcontrollers: chance p that a cycle pays x10, taken as its expected value 1 + 9p (deterministic)
+export const luckyChance = s => Math.min(0.5, 0.02 * powerLvl(s, 'micro'));
+export const luckyMult = s => new Decimal(1 + 9 * luckyChance(s));
+// Compute — Data Centers
+export const dcMult = s => 1 + 0.25 * powerLvl(s, 'dc');
+// Ore — Steel Drill: pay 60s of Ore income (min 100 Ore) to warp one tab 30 min (+10/level) ahead; 10 min cooldown.
+export const DRILL_CD = 600;
+export const drillCost = s => Decimal.max(100, resRate(s, ORE).mul(60));
+export const drillSec = s => 1800 + 600 * powerLvl(s, 'drill');
+export function useDrill(s, i) {
+  if (!tabUnlocked(s, ORE) || !tabUnlocked(s, i) || cooldownLeft(s, 'drill') > 0) return false;
+  const c = drillCost(s); if (s.cur[ORE].lt(c)) return false;
+  s.cur[ORE] = fix(s.cur[ORE].sub(c));
+  const sec = drillSec(s); for (let n = 0; n < 60; n++) produce(s, i, sec / 60);
+  (s.cd || (s.cd = {})).drill = (s.clock || 0) + DRILL_CD;
+  settle(s); return true;
+}
+// Silicon — Sensors: auto-buyer per tab. The n-th costs 1K x 100^n Silicon. Once per second each active one buys
+// the cheapest unit of its tab that costs at most 10% of current ⚡.
+export const sensorCount = s => (s.sensor || []).filter(Boolean).length;
+export const sensorCost = s => pw(100, sensorCount(s)).mul(1e3);
+export function buySensor(s, i) {
+  if (!tabUnlocked(s, SI) || !tabUnlocked(s, i) || (s.sensor && s.sensor[i])) return false;
+  const c = sensorCost(s); if (s.cur[SI].lt(c)) return false;
+  s.cur[SI] = fix(s.cur[SI].sub(c)); s.sensor[i] = true; s.sensorOn[i] = true; return true;
+}
+export function toggleSensor(s, i) { if (!(s.sensor && s.sensor[i])) return false; s.sensorOn[i] = !s.sensorOn[i]; return true; }
+export function autoBuyOnce(s, i) {
+  let best = null; const budget = s.cur[ENERGY].mul(0.1);
+  for (let k = 0; k < TIERS; k++) if (canBuy(s, i, k)) { const c = unitCost(s, i, k); if (c.lte(budget) && (!best || c.lt(best.c))) best = { k, c }; }
+  return best ? buy(s, i, best.k, 1) : 0;
+}
+function autoBuy(s, dt) {
+  if (!s.sensor || !s.sensor.some(Boolean)) { s.sensorAcc = 0; return; }
+  s.sensorAcc = (s.sensorAcc || 0) + dt; const n = Math.min(60, Math.floor(s.sensorAcc)); s.sensorAcc -= Math.floor(s.sensorAcc);
+  for (let r = 0; r < n; r++) for (let i = 0; i < NT; i++) if (s.sensor[i] && s.sensorOn[i] && tabUnlocked(s, i)) autoBuyOnce(s, i);
+}
+
+// ---- save / load ------------------------------------------------------------------------------------
+export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' || k === 'offline' ? undefined : v)); // Decimals -> strings
+const fixMult = v => Decimal.max(1, fix(v));
+const rows = (a, f, d) => Array.from({ length: NT }, (_, i) => Array.from({ length: TIERS }, (_, k) => f(a && a[i] ? a[i][k] : d)));
+// Keep only what the current version knows; everything else falls back to a fresh state.
+export function load(raw) {
+  const s = newState();
+  if (!raw || typeof raw !== 'object' || raw.v !== 9) return s;
+  const arr = (a, f) => Array.from({ length: NT }, (_, i) => f(Array.isArray(a) ? a[i] : undefined));
+  s.cur = arr(raw.cur, fix); s.earned = arr(raw.earned, fix);
+  s.units = rows(raw.units, fix, 0); s.bought = rows(raw.bought, x => Math.floor(num(x)), 0);
+  s.prog = rows(raw.prog, x => Math.min(0.999999, num(x)), 0); s.seen = rows(raw.seen, Boolean, false);
+  s.tabSeen = arr(raw.tabSeen, Boolean); s.eup = arr(raw.eup, x => Math.floor(num(x)));
+  s.found = Array.isArray(raw.found) ? raw.found.filter(x => x === 'space') : [];
+  s.research = Math.floor(num(raw.research));
+  s.legacy = fix(raw.legacy); s.legacyTotal = Decimal.max(fix(raw.legacyTotal), s.legacy); s.prestiges = Math.floor(num(raw.prestiges));
+  s.tree = cleanTree(raw.tree); s.ach = cleanAch(raw.ach);
+  s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
+  s.sensorAcc = Math.min(1, num(raw.sensorAcc));
+  s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
+  s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
+  s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
+  s.history = Array.isArray(raw.history) ? raw.history.filter(x => typeof x === 'string').slice(0, 50) : [];
+  s.bt = Array.isArray(raw.bt) ? raw.bt : [];
+  s.adEnd = Math.min(num(raw.adEnd), s.clock + AD_BOOST_CAP); s.droneEnd = Math.min(num(raw.droneEnd), s.clock + DRONE.ad.sec);
+  s.droneMult = [2, 5].includes(raw.droneMult) ? raw.droneMult : 1; s.lastAd = num(raw.lastAd); s.freeResearchAt = num(raw.freeResearchAt);
+  if (raw.bonus) s.bonus = { unit: rows(raw.bonus.unit, fixMult, 1), tab: arr(raw.bonus.tab, fixMult), all: fixMult(raw.bonus.all), energy: fixMult(raw.bonus.energy) };
+  unstick(s);
+  return s;
+}
+const cleanTree = t => { const o = {}; if (t && typeof t === 'object') for (const n of TREE) { const l = Math.floor(num(t[n.id])); if (l > 0) o[n.id] = Math.min(l, n.max); } return o; };
+const cleanPw = p => { const o = {}; if (p && typeof p === 'object') for (const [id, P] of Object.entries(POWERS)) { const l = Math.floor(num(p[id])); if (l > 0) o[id] = Math.min(l, P.max); } return o; };
+const cleanAch = a => { const o = {}; if (a && typeof a === 'object') for (const x of ACHIEVEMENTS) if (a[x.id]) o[x.id] = a[x.id]; return o; };
+// Old (Money/Land) saves: fresh run, keeping only achievements, Legacy, prestige count and the Legacy tree.
+export function migrate(old) {
+  const s = newState();
+  if (!old || typeof old !== 'object') return s;
+  s.ach = cleanAch(old.ach); s.tree = cleanTree(old.tree);
+  s.legacy = fix(old.legacy); s.legacyTotal = Decimal.max(fix(old.legacyTotal != null ? old.legacyTotal : old.legacy), s.legacy);
+  s.prestiges = Math.floor(num(old.prestiges));
+  applyHeadStart(s);
+  return s;
 }

@@ -95,7 +95,7 @@ export function prestige(s) {
 export const TREE = [
   { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: () => 2 },
   { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires at your worst bottleneck using 25% of your Money/s and acres/s income (toggle)',                      max: 1,  cost: () => 4 },
-  { id: 'autoInf', name: 'Auto-Build',         desc: 'Builds infrastructure using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: () => 10 },
+  { id: 'autoInf', name: 'Auto-Build',         desc: 'Buys units in every tab (lowest tiers first) using 25% of your Money/s and acres/s income (toggle)', max: 1, cost: () => 10 },
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => 3 * 2 ** l },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => 1 + l },
   { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => 2 * 2 ** l },
@@ -290,8 +290,15 @@ export function tick(s, dt, skipAuto = false) {
     s.autoAcc = (s.autoAcc || 0) + dt;
     if (s.autoAcc >= 1 && (on('auto') || on('autoInf'))) {
       const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;
-      s.autoBudget = { money: 0.25 * Math.max(0, (s.net && s.net[0]) || 0) * secs, land: 0.25 * landRate(s) * secs };
-      if (on('autoInf')) for (let i = 0; i < NT; i++) for (let k = TIERS - 1; k >= 1; k--) spendBudget(s, i, k, buy(s, i, k, budgetN(s, i, k)));
+      s.autoBudget = { money: 0.25 * workerOut(s, 0) * secs, land: 0.25 * landRate(s) * secs }; // gross income, not net
+      if (on('autoInf')) {
+        // split the budget evenly across visible tabs; in each, buy the lowest two tiers first, then upward
+        const tabs = [...Array(NT).keys()].filter(i => tabVisible(s, i)), M = s.autoBudget.money / tabs.length, L = s.autoBudget.land / tabs.length;
+        for (const i of tabs) { s.autoBudget.money = M; s.autoBudget.land = L;
+          for (let k = 0; k < TIERS; k++) { if (!unitVisible(s, i, k)) break; spendBudget(s, i, k, buy(s, i, k, budgetN(s, i, k) / (k < 2 ? 2 : 4) | 0 || budgetN(s, i, k))); } }
+        s.autoBudget = { money: M * tabs.length * 0, land: 0 };
+        s.autoBudget = { money: 0.25 * workerOut(s, 0) * secs, land: 0.25 * landRate(s) * secs };
+      }
     if (on('auto')) autoBalance(s);
     }
   }

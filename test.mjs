@@ -101,3 +101,7 @@ console.log('auto ok');
 const BB = G.newState(); BB.seen.forEach(a => a.fill(true)); BB.units[3][0] = 100; BB.units[2][0] = 10; BB.units[1][0] = 1e4; BB.cur[0] = 1e9; BB.land = 1e6;
 assert.equal(G.bottleneck(BB).i, 2, 'ore is the bottleneck for silicon'); G.autoBalance(BB); assert.equal(G.bottleneck(BB)?.i === 2, false, 'auto-balance fixed ore');
 console.log('balance ok');
+
+const AB = G.newState(); AB.tree = { autoInf: 1 }; AB.units[0][0] = 1000; AB.units[0][1] = 0; AB.seen[0][1] = true; AB.land = 0; AB.office = 39;
+const c0 = AB.units[0][0]; for (let n = 0; n < 5; n++) G.tick(AB, 1); assert.ok(AB.units[0][0] > c0 + 20, 'auto-build buys lowest tier');
+console.log('autobuild ok');

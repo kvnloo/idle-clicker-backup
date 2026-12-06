@@ -1,4 +1,4 @@
-import * as G from './game.js?v=22';
+import * as G from './game.js?v=23';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -6,7 +6,7 @@ if (fresh) history.replaceState(null, '', location.pathname);
 G.catchUp(s);
 let tab = 0;
 // remember which panels are collapsed
-for (const id of ['powerbox', 'legacybox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
+for (const id of ['powerbox', 'legacybox', 'achbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
 const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
 const sid = crypto.randomUUID();
@@ -44,7 +44,6 @@ $('research').onclick = act(() => G.research(s));
 $('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
 for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => { if (['auto', 'autoInf'].includes(n.id) && G.treeLvl(s, n.id)) G.toggleAuto(s, n.id); else G.buyTree(s, n.id); }); $('tree').appendChild(b); }
-$('achbtn').onclick = () => { $('achpanel').style.display = $('achpanel').style.display === 'none' ? '' : 'none'; render(); };
 function toast(a) {
   const d = document.createElement('div'); d.className = 'toast';
   d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
@@ -93,8 +92,8 @@ function render() {
     if (tog) { const off = s.autoOff && s.autoOff[n.id]; b.textContent = `${n.name}: ${off ? 'OFF' : 'ON'} (click to toggle) — ${n.desc}`; b.disabled = false; b.classList.toggle('off', !!off); continue; }
     b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${G.treeCost(s, n.id)} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
   const achGot = Object.keys(s.ach || {}).length;
-  $('achbtn').textContent = `🏆 ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
-  if ($('achpanel').style.display !== 'none') $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
+  $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
+  if ($('achbox').open) $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
   G.TABS.forEach((t, i) => {
     const v = G.tabVisible(s, i), tb = $('tab' + i);
     tb.style.display = v ? '' : 'none';

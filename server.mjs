@@ -56,5 +56,5 @@ if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((re
   }
   let f = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname));
   if (!f.startsWith(ROOT) || !/\.(html|js|css)$/.test(f) || /server\.mjs|test\.mjs/.test(f) || !fs.existsSync(f)) return res.writeHead(404).end('not found');
-  res.writeHead(200, { 'content-type': MIME[path.extname(f)] }).end(fs.readFileSync(f));
+  res.writeHead(200, { 'content-type': MIME[path.extname(f)], 'cache-control': 'no-cache' }).end(fs.readFileSync(f));
 }).listen(8080);

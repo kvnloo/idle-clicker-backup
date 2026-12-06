@@ -1,4 +1,5 @@
-import * as G from './game.js?v=42';
+import * as G from './game.js?v=43';
+import * as Ads from './ads.js?v=43';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -26,6 +27,7 @@ const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', 
 const sid = crypto.randomUUID();
 const track = (type, extra = {}) => { try { navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra })); } catch {} };
 track('start');
+Ads.setTracker(track);
 let lastInput = Date.now(); ['click', 'keydown', 'mousemove'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
 // counts as active if the tab is visible and the player did something in the last 5 minutes
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastInput < 300000) track('hb', { sec: 30 }); }, 30000);
@@ -109,6 +111,13 @@ function renderInner() {
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }
   const eRate = G.energyRate(s);
   $('status').textContent = `⚡ ${fmt(s.cur[G.ENERGY])} (+${fmt(eRate)}/s)`;
+  // rewarded ads: 📺 Boost button + active drone buff
+  const now = Date.now(), avail = Ads.isAvailable(), adCd = G.adCooldown(s, now), bl = G.adBoostLeft(s), dl = G.droneLeft(s);
+  const ab = $('adboost'); ab.style.display = Ads.provider === 'off' ? 'none' : '';
+  ab.innerHTML = `📺 Boost: x2 all production +4h` + (bl > 0 ? ` <small>· ${clock(bl)} left (max 12h)</small>` : '') + (avail && adCd ? ` <small>· next ad in ${Math.ceil(adCd / 1000)}s</small>` : '');
+  ab.disabled = !avail || adCd > 0 || bl > G.AD_BOOST_CAP - 60;
+  if (!ab.disabled) offerOnce('boost');
+  $('dronebuff').textContent = dl > 0 ? `🛸 Drone x${s.droneMult} production · ${clock(dl)}` : '';
   const pv = G.tabUnlocked(s, G.COMP);
   $('powerbox').style.display = pv ? '' : 'none';
   if (pv) {
@@ -168,6 +177,10 @@ function renderInner() {
   $('rbox').style.display = i === G.AI ? '' : 'none';
   if (i === G.AI) {
     costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], G.resRate(s, i));
+    const fl = G.freeResearchLeft(s, now), fb = $('freeresearch'); fb.style.display = Ads.provider === 'off' ? 'none' : '';
+    fb.textContent = fl > 0 ? `📺 Free research again in ${clock(fl / 1000)}` : avail && adCd ? `📺 Free research (watch ad) · next ad in ${Math.ceil(adCd / 1000)}s` : '📺 Free research (watch ad)';
+    fb.disabled = fl > 0 || adCd > 0 || !avail;
+    if (!fb.disabled) offerOnce('research');
     $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join('');
   }
 
@@ -188,7 +201,7 @@ function renderInner() {
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
       $('d' + id).textContent = `Each makes ${fmt(mult)} ${what} per cycle. Cycle ${secs(G.CYCLES[k])}${lvl ? ` → ${secs(cyc)} (x${fmt(G.Decimal.pow(2, lvl))} speed)` : ''} · next x2 speed at ${fmt(G.nextMilestone(s, i, k))} bought (${s.bought[i][k]})`;
       const P = G.rateParts(s, i, k);
-      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
+      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).innerHTML = parts.length ? `Multiplier: <b>x${fmt(mult)}</b> = ${parts.join(' · ')}` : '';
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
@@ -207,9 +220,66 @@ function renderInner() {
     bq.disabled = !open || !(q > 0) || have.lt(G.costN(s, i, k, q));
   });
 }
+// ---- rewarded ads: every placement is opt-in. Rewards/limits are game.js; the ad itself is ads.js. ----
+const DEV = new URLSearchParams(location.search).get('dev') === '1';
+const offered = new Set(); // persistent buttons count one offer per session
+function offerOnce(pl) { if (!offered.has(pl)) { offered.add(pl); track('ad_offer', { pl }); } }
+const adOk = () => Ads.isAvailable() && G.adReady(s);
+async function watchAd(pl, reward) {
+  if (!adOk() || !G.markAd(s)) return false; // global limit: 1 ad per minute
+  save();
+  const { rewarded } = await Ads.showRewarded(pl);
+  if (rewarded) reward();
+  render(); save(); return rewarded;
+}
+$('adboost').onclick = () => watchAd('boost', () => G.addAdBoost(s));
+$('freeresearch').onclick = () => watchAd('research', () => G.freeResearch(s));
+// small modal; resolves with the clicked button's key, or null for ✕ / Escape
+function dialog(html, buttons) {
+  return new Promise(resolve => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><button class="modal-x off" aria-label="Close">✕</button>${html}<div class="modal-btns"></div></div>`;
+    const esc = e => { if (e.key === 'Escape') done(null); };
+    const done = k => { removeEventListener('keydown', esc); bg.remove(); resolve(k); };
+    for (const b of buttons) { const el = document.createElement('button'); el.textContent = b.label; el.disabled = !!b.disabled; el.onclick = () => done(b.key); bg.querySelector('.modal-btns').appendChild(el); }
+    bg.querySelector('.modal-x').onclick = () => done(null);
+    addEventListener('keydown', esc); document.body.appendChild(bg);
+  });
+}
+// (a) welcome back after >= 2 min away: Collect, or watch an ad for x3
+async function welcomeBack() {
+  const o = s.offline; if (!o) return;
+  const can = adOk(); if (can) track('ad_offer', { pl: 'offline' });
+  const k = await dialog(`<h2>Welcome back!</h2><p>While you were away (${clock(o.sec)}) you produced <b>${fmt(o.gain)} ⚡</b>.</p>`,
+    [{ key: 'collect', label: 'Collect' }, ...(can ? [{ key: 'ad', label: `📺 Watch ad: collect x3 (+${fmt(o.gain.mul(2))} ⚡)` }] : [])]);
+  if (!(k === 'ad' && await watchAd('offline', () => G.claimOffline(s, true)))) G.claimOffline(s, false);
+  render(); save();
+}
+// (b) energy drone: drifts across every 3–5 min (10–20s with ?dev=1), stays ~15s
+const scheduleDrone = () => setTimeout(spawnDrone, (DEV ? 10 + Math.random() * 10 : 180 + Math.random() * 120) * 1000);
+function spawnDrone() {
+  if (document.querySelector('.modal-bg') || document.visibilityState !== 'visible') return scheduleDrone();
+  const d = document.createElement('button'); d.className = 'drone'; d.title = 'Catch the energy drone!'; d.innerHTML = '<span>⚡</span>';
+  d.style.top = (12 + Math.random() * 50) + 'vh';
+  d.onclick = () => { d.remove(); droneChoice(); };
+  d.addEventListener('animationend', e => { if (e.animationName === 'drone-fly') { d.remove(); scheduleDrone(); } });
+  document.body.appendChild(d);
+}
+async function droneChoice() {
+  const can = adOk(); if (can) track('ad_offer', { pl: 'drone' });
+  const cd = Math.ceil(G.adCooldown(s) / 1000);
+  const k = await dialog(`<h2>⚡ Energy drone caught!</h2><p>Pick a boost for all production.</p>`, [
+    { key: 'ad', label: can ? '📺 Watch ad: x5 production for 10 min' : `📺 Ad not ready${cd ? ` (${cd}s)` : ''}`, disabled: !can },
+    { key: 'free', label: 'Free: x2 for 1 min' }]);
+  if (k === 'ad') { if (!await watchAd('drone', () => G.droneReward(s, 'ad'))) G.droneReward(s, 'free'); } // skipped ad still gets the free one
+  else if (k === 'free') G.droneReward(s, 'free');
+  render(); save(); scheduleDrone();
+}
+
 let last = performance.now();
 setInterval(() => { const n = performance.now(); try { G.tick(s, (n - last) / 1000); } catch (e) { console.error(e); } last = n; render(); }, 100);
 setInterval(save, 5000);
 window.addEventListener('beforeunload', save);
-window.__game = { G, get s() { return s; }, setTab: x => { tab = x; render(); } };
+window.__game = { G, Ads, get s() { return s; }, setTab: x => { tab = x; render(); } };
 render();
+welcomeBack(); scheduleDrone();

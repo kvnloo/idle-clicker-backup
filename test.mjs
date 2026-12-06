@@ -156,11 +156,54 @@ const O = NS(); O.units[E][0] = D(1); O.cur[E] = D(0); O.t = Date.now() - 100e3;
 O.t = Date.now() - 48 * 3600e3; const before = O.cur[E]; G.catchUp(O); eq(O.cur[E].sub(before), 8 * 3600, 'capped at 8h');
 console.log('offline ok');
 
+// ---- rewarded ads: boost timer + stacking cap, drone, offline x3, research freebie, global rate limit ----
+const AB = NS(); AB.units[E][0] = D(10); const r0 = G.energyRate(AB);
+assert.ok(G.addAdBoost(AB)); assert.equal(G.adBoostLeft(AB), 4 * 3600); eq(G.energyRate(AB), r0.mul(2), 'boost x2');
+AB.units[DIRT][0] = D(1); AB.tabSeen[DIRT] = true; eq(G.unitMult(AB, DIRT, 0), 2, 'boost hits every tab');
+assert.ok(G.addAdBoost(AB)); assert.ok(G.addAdBoost(AB)); assert.equal(G.adBoostLeft(AB), 12 * 3600, 'stacks to 12h');
+assert.ok(!G.addAdBoost(AB), 'capped at 12h'); assert.equal(G.adBoostLeft(AB), 12 * 3600);
+G.tick(AB, 3600); assert.equal(G.adBoostLeft(AB), 11 * 3600); assert.ok(G.addAdBoost(AB)); assert.equal(G.adBoostLeft(AB), 12 * 3600, 'tops up only to 12h');
+const AT = NS(); AT.units[E][0] = D(1); AT.cur[E] = D(0); AT.adEnd = 2.5; G.tick(AT, 5); eq(AT.cur[E], 2 * 2 + 3, 'boost ends mid-tick: 2 boosted cycles + 3 normal');
+assert.equal(G.adBoostLeft(AT), 0); eq(G.energyRate(AT), 1, 'expired');
+const ST = G.load(JSON.parse(G.serialize(AB))); assert.equal(G.adBoostLeft(ST), 12 * 3600, 'boost saved'); eq(G.unitMult(ST, DIRT, 0), 2);
+assert.equal(G.adBoostLeft(G.load({ ...JSON.parse(G.serialize(AB)), adEnd: 1e12 })), 12 * 3600, 'tampered save clamped to 12h');
+const DR = NS(); DR.units[E][0] = D(1); assert.ok(G.droneReward(DR, 'free')); eq(G.energyRate(DR), 2); G.tick(DR, 61); eq(G.energyRate(DR), 1, 'free drone: 1 min');
+G.droneReward(DR, 'ad'); eq(G.energyRate(DR), 5); G.droneReward(DR, 'free'); eq(G.energyRate(DR), 5, 'free does not downgrade'); assert.equal(G.droneLeft(DR), 600);
+G.addAdBoost(DR); eq(G.energyRate(DR), 10, 'drone x boost stack'); assert.ok(!G.droneReward(DR, 'bogus'));
+// offline: x3 total when watched; offline catch-up uses up the boost
+const OF = NS(); OF.units[E][0] = D(1); OF.cur[E] = D(0); OF.t = Date.now() - 100e3; G.catchUp(OF); assert.equal(OF.offline, null, 'under 2 min: no offer');
+OF.cur[E] = D(0); OF.t = Date.now() - 600e3; const res = G.catchUp(OF); assert.ok(OF.offline && Math.abs(OF.offline.sec - 600) < 2); eq(res.gain, 600, 'offline gain', 0.01);
+const c1 = OF.cur[E]; eq(G.claimOffline(OF, true), res.gain.mul(2)); eq(OF.cur[E], c1.add(res.gain.mul(2)), 'collect x3 = +2x on top'); eq(OF.cur[E], 1800, 'x3 total', 0.01);
+eq(G.claimOffline(OF, true), 0, 'cannot claim twice'); assert.ok(!G.serialize({ ...OF, offline: { sec: 1, gain: D(1) } }).includes('"offline"'), 'offer not saved');
+const OF2 = NS(); OF2.units[E][0] = D(1); OF2.cur[E] = D(0); OF2.t = Date.now() - 600e3; G.catchUp(OF2); eq(G.claimOffline(OF2, false), 0); eq(OF2.cur[E], 600, 'plain collect', 0.01); assert.equal(OF2.offline, null);
+const OB = NS(); OB.units[E][0] = D(1); OB.cur[E] = D(0); OB.adEnd = 1000; OB.t = Date.now() - 3000e3; G.catchUp(OB); eq(OB.cur[E], 1000 * 2 + 2000, 'offline respects remaining boost', 0.01); assert.equal(G.adBoostLeft(OB), 0);
+// research freebie: needs Intelligence, once per 30 min (wall clock)
+const FR = NS(); const t0 = 1e12; assert.equal(G.freeResearch(FR, t0), null, 'needs Intelligence tab'); FR.tabSeen.fill(true);
+assert.ok(G.freeResearch(FR, t0)); assert.equal(FR.research, 1); eq(FR.cur[AI], 0, 'free = no Intelligence spent');
+assert.equal(G.freeResearch(FR, t0 + 29 * 60e3), null, 'cooldown'); assert.equal(G.freeResearchLeft(FR, t0 + 29 * 60e3), 60e3);
+assert.ok(G.freeResearch(FR, t0 + 30 * 60e3)); assert.equal(FR.research, 2); assert.equal(G.freeResearchLeft(FR, t0 - 1e9), 30 * 60e3, 'clock moved back: capped');
+// global rate limit: 1 ad per 60s
+const RL = NS(); assert.ok(G.adReady(RL, t0)); assert.ok(G.markAd(RL, t0)); assert.ok(!G.adReady(RL, t0 + 59e3)); assert.ok(!G.markAd(RL, t0 + 59e3));
+assert.equal(G.adCooldown(RL, t0 + 30e3), 30e3); assert.ok(G.markAd(RL, t0 + 60e3)); assert.equal(G.adCooldown(RL, t0 - 1e9), 60e3, 'clock moved back: capped');
+assert.equal(G.load(JSON.parse(G.serialize(RL))).lastAd, t0 + 60e3, 'rate limit survives reload');
+// prestige keeps ad rewards + limits
+const PA = NS(); PA.earned[AI] = D(1e5); PA.clock = 50; G.addAdBoost(PA); G.markAd(PA, t0); PA.freeResearchAt = t0; assert.ok(G.prestige(PA));
+assert.equal(G.adBoostLeft(PA), 4 * 3600); assert.equal(PA.lastAd, t0); assert.equal(PA.freeResearchAt, t0);
+console.log('ads ok');
+
 const { summarize } = await import('./server.mjs');
 const L = [
   { ts: '2026-12-05T01:00:00Z', pid: 'a', sid: 's1', type: 'hb', sec: 30 }, { ts: '2026-12-05T01:01:00Z', pid: 'a', sid: 's1', type: 'hb', sec: 30 },
   { ts: '2026-12-06T01:00:00Z', pid: 'a', sid: 's2', type: 'tab', tab: 4 }, { ts: '2026-12-05T01:00:00Z', pid: 'b', sid: 's3', type: 'hb', sec: 30 },
 ].map(x => JSON.stringify(x));
 const S = summarize(L); assert.equal(S.players, 2); assert.equal(S.sessions, 3); assert.equal(S.returned_another_day, 1); assert.equal(S.furthest_tab.Chips, 1); assert.equal(S.avg_minutes_per_player, 0.8);
+const AL = [['ad_offer', 'boost'], ['ad_offer', 'boost'], ['ad_start', 'boost'], ['ad_complete', 'boost'], ['ad_start', 'boost'], ['ad_skip', 'boost'],
+  ['ad_offer', 'drone'], ['ad_start', 'drone'], ['ad_complete', 'drone'], ['ad_offer', 'offline']]
+  .map(([type, pl]) => JSON.stringify({ ts: '2026-12-06T01:00:00Z', pid: 'a', sid: 's1', type, pl }));
+const SA = summarize([...L, ...AL]).ads;
+assert.deepEqual(SA.boost, { offers: 2, starts: 2, completes: 1, skips: 1, completion_rate: 0.5, est_revenue_usd_at_10_ecpm: 0.01 });
+assert.equal(SA.drone.completion_rate, 1); assert.equal(SA.offline.starts, 0); assert.equal(SA.offline.completion_rate, 0);
+assert.deepEqual(SA.total, { offers: 4, starts: 3, completes: 2, skips: 1, completion_rate: 0.667, est_revenue_usd_at_10_ecpm: 0.02 });
+assert.deepEqual(summarize(L).ads, {}); assert.equal(summarize([JSON.stringify({ ts: '2026-12-06T01:00:00Z', pid: 'z', sid: 'q', type: 'tab', tab: 0 })]).furthest_tab.Energy, 1, 'tab 0 = Energy');
 console.log('metrics ok');
 console.log('ALL TESTS PASSED');

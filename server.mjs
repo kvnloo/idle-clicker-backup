@@ -1,15 +1,17 @@
 // Tiny static server + anonymous play metrics. No dependencies.
 // POST /e {pid, sid, type, ...}  -> appended to $DATA/events.jsonl
-// GET  /stats?key=STATS_KEY      -> JSON summary (players, sessions, active time, progress)
+// GET  /stats?key=STATS_KEY      -> JSON summary (players, sessions, active time, progress, rewarded ads)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.dirname(new URL(import.meta.url).pathname), DATA = process.env.DATA || '/data';
 const LOG = path.join(DATA, 'events.jsonl'), KEY = process.env.STATS_KEY || '';
 try { fs.mkdirSync(DATA, { recursive: true }); } catch {}
+const ECPM = 10; // assumed $ per 1,000 completed rewarded views
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 
 export function summarize(lines) {
   const ev = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-  const players = {}, sessions = {};
+  const players = {}, sessions = {}, ads = {};
+  const AD = { ad_offer: 'offers', ad_start: 'starts', ad_complete: 'completes', ad_skip: 'skips' };
   for (const e of ev) {
     const p = players[e.pid] ||= { days: new Set(), active: 0, maxTab: 0, prestiges: 0, ach: 0, first: e.ts };
     p.days.add(e.ts.slice(0, 10));
@@ -18,11 +20,16 @@ export function summarize(lines) {
     if (e.type === 'tab') p.maxTab = Math.max(p.maxTab, e.tab);
     if (e.type === 'prestige') p.prestiges++;
     if (e.type === 'ach') p.ach++;
+    if (AD[e.type]) for (const k of [e.pl || 'unknown', 'total']) (ads[k] ||= { offers: 0, starts: 0, completes: 0, skips: 0 })[AD[e.type]]++;
+  }
+  for (const a of Object.values(ads)) { // completion = completes / starts; revenue at $10 per 1,000 completed views
+    a.completion_rate = a.starts ? +(a.completes / a.starts).toFixed(3) : 0;
+    a.est_revenue_usd_at_10_ecpm = +(a.completes * ECPM / 1000).toFixed(2);
   }
   const P = Object.values(players), S = Object.values(sessions);
   const med = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
   const min = x => +(x / 60).toFixed(1);
-  const tabNames = ['Money', 'Dirt', 'Ore', 'Silicon', 'Chips', 'Compute', 'Intelligence', 'Stars'];
+  const tabNames = ['Energy', 'Dirt', 'Ore', 'Silicon', 'Chips', 'Compute', 'Intelligence', 'Stars'];
   const reached = {}; for (const p of P) { const n = tabNames[p.maxTab] || p.maxTab; reached[n] = (reached[n] || 0) + 1; }
   return {
     players: P.length, sessions: S.length,
@@ -33,6 +40,7 @@ export function summarize(lines) {
     played_over_10min: P.filter(p => p.active >= 600).length,
     furthest_tab: reached, prestiged: P.filter(p => p.prestiges).length,
     avg_achievements: +(P.reduce((a, p) => a + p.ach, 0) / (P.length || 1)).toFixed(1),
+    ads,
   };
 }
 
@@ -45,6 +53,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((re
         const clean = { ts: new Date().toISOString(), pid: e.pid.slice(0, 40), sid: String(e.sid).slice(0, 40), type: e.type.slice(0, 20) };
         for (const k of ['sec', 'tab', 'n']) if (typeof e[k] === 'number') clean[k] = e[k];
         if (typeof e.id === 'string') clean.id = e.id.slice(0, 40);
+        if (typeof e.pl === 'string') clean.pl = e.pl.slice(0, 20); // ad placement
         fs.appendFileSync(LOG, JSON.stringify(clean) + '\n'); } } catch {}
       res.writeHead(204).end();
     }); return;

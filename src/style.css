@@ -44,3 +44,17 @@ summary{cursor:pointer;padding:.3rem 0;list-style:revert}details.card>summary{fo
 .ms{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:.4rem;font-size:.9rem}.ms.got{border-color:#e8c547}.ms small{color:#999}
 .ms .pb span{background:#e8c547}
 .bonus details summary{font-size:.9rem}
+
+/* rewarded ads: boost bar, modals, simulated ad, energy drone */
+#adbar{margin:.2rem 0 .6rem}#adbar small{opacity:.85}button.ad,#adboost{background:#7b4fd5}button.ad:disabled,#adboost:disabled{background:#444}
+.modal-bg{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:200}
+.modal{position:relative;background:#1a1a1a;border:1px solid #444;border-radius:12px;padding:1.2rem 1.5rem;max-width:440px;width:90%;text-align:center;box-shadow:0 0 40px #000}
+.modal h2{margin:.2rem 0 .6rem}.modal-btns{display:flex;flex-direction:column;gap:.4rem;margin-top:1rem}.modal-btns button{margin:0;width:100%}
+.modal-x{position:absolute;top:.4rem;right:.4rem;min-width:0!important;padding:.2rem .5rem}
+.ad-bg{background:#000e}.ad-box{max-width:520px}.ad-tag{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:#e8c547}
+.ad-art{font-size:5rem;margin:1rem 0;animation:drone-bob 1.2s ease-in-out infinite alternate}.ad-pb{height:18px}.ad-pb em{line-height:18px}
+.drone{position:fixed;left:0;z-index:150;min-width:0!important;width:54px;height:54px;padding:0;border-radius:50%;font-size:1.8rem;
+  background:radial-gradient(circle,#ffe98a,#e8a317 60%,#b8650a);box-shadow:0 0 22px #ffd34d;animation:drone-fly 15s linear forwards}
+.drone span{display:block;animation:drone-bob .8s ease-in-out infinite alternate}
+@keyframes drone-fly{from{transform:translateX(-70px)}to{transform:translateX(calc(100vw + 70px))}}
+@keyframes drone-bob{from{transform:translateY(-6px)}to{transform:translateY(6px)}}

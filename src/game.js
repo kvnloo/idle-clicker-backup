@@ -154,7 +154,7 @@ export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
 export function rateParts(s, i, k) {
   const B = bonus(s);
   return { unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s), tree: s.research ? treeMult(s, i).mul(eurekaMult(s)) : treeMult(s, i),
-    ach: achMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
+    ach: achMult(s), ad: adMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
     gen: i === ENERGY ? genMult(s, k) : ONE, energy: i === ENERGY && k === 0 ? energyMult(s) : ONE };
 }
 export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a, b) => a.mul(b), ONE);
@@ -212,6 +212,9 @@ export function prestige(s) {
   fresh.legacy = D(s.legacy).add(gain); fresh.legacyTotal = D(s.legacyTotal).add(gain);
   fresh.prestiges = (s.prestiges || 0) + 1;
   fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) };
+  // ad rewards were paid for with real attention: they survive a Singularity
+  fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
+  fresh.lastAd = s.lastAd || 0; fresh.freeResearchAt = s.freeResearchAt || 0;
   applyHeadStart(fresh);
   Object.keys(s).forEach(k => delete s[k]);
   Object.assign(s, fresh);
@@ -322,7 +325,7 @@ export function newState() {
   const cur = Array(NT).fill(ZERO); cur[ENERGY] = new Decimal(10);
   return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), prog: grid(0), seen: grid(false),
     tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
-    power: 0, clock: 0, t: Date.now() };
+    power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0 };
 }
 // Soft-lock guard: nothing making ⚡ and can't afford a Campfire -> top up to one Campfire.
 export function unstick(s) {
@@ -332,11 +335,13 @@ export function unstick(s) {
 // ---- time -------------------------------------------------------------------------------------------
 export function tick(s, dt) {
   dt = Math.max(0, +dt || 0);
-  s.clock = (s.clock || 0) + dt;
+  // split the step where an ad boost runs out, so a boost never pays for time past its end (offline catch-up too)
+  const edge = Math.min(...[adBoostLeft(s), droneLeft(s)].filter(x => x > 1e-3 && x < dt));
+  if (edge < dt) { tick(s, edge); tick(s, dt - edge); return; }
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
   for (let i = 0; i < NT; i++) {
     if (!tabUnlocked(s, i)) continue;
-    const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.fork);
+    const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.fork);
     // top tier first so cascades move in one tick
     for (let k = TIERS - 1; k >= 0; k--) {
       const u = s.units[i][k];
@@ -353,6 +358,7 @@ export function tick(s, dt) {
       else s.units[i][k - 1] = s.units[i][k - 1].add(out);
     }
   }
+  s.clock = (s.clock || 0) + dt; // after production: buffs active at the start of the step apply to all of it
   for (let j = 0; j < NT; j++) { s.cur[j] = fix(s.cur[j]); s.earned[j] = fix(s.earned[j]); }
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
@@ -362,12 +368,49 @@ export function tick(s, dt) {
 export function catchUp(s, now = Date.now()) {
   let dt = Math.max(0, Math.min((now - (+s.t || now)) / 1000, (8 + 4 * treeLvl(s, 'offline')) * 3600));
   const max = Math.max(1, dt / 5000); // at most ~5,000 steps so a long absence doesn't freeze page load
+  const sec = dt, e0 = s.earned[ENERGY];
   while (dt > 0) { const step = Math.min(dt, max); tick(s, step); dt -= step; }
   s.t = now;
+  const gain = fix(s.earned[ENERGY].sub(e0));
+  s.offline = sec >= OFFLINE_AD_MIN && gain.gt(0) ? { sec, gain } : null; // welcome-back offer (not saved)
+  return { sec, gain };
+}
+
+// ---- rewarded ads: rewards + limits only (the ad SDK adapter is src/ads.js) -------------------------
+// Boost timers run on the game clock (s.clock), so offline catch-up uses them up. Rate limits use wall time.
+export const AD_GAP_MS = 60e3, AD_BOOST_SEC = 4 * 3600, AD_BOOST_CAP = 12 * 3600, FREE_RESEARCH_MS = 30 * 60e3, OFFLINE_AD_MIN = 120;
+export const DRONE = { ad: { mult: 5, sec: 600 }, free: { mult: 2, sec: 60 } };
+export const adBoostLeft = s => Math.max(0, (s.adEnd || 0) - (s.clock || 0));
+export const droneLeft = s => Math.max(0, (s.droneEnd || 0) - (s.clock || 0));
+export const adMult = s => new Decimal((adBoostLeft(s) > 0 ? 2 : 1) * (droneLeft(s) > 0 ? s.droneMult || 1 : 1));
+// 📺 Boost: x2 all production for 4h; stacks up to 12h remaining.
+export function addAdBoost(s) {
+  const left = adBoostLeft(s); if (left >= AD_BOOST_CAP) return false;
+  s.adEnd = (s.clock || 0) + Math.min(AD_BOOST_CAP, left + AD_BOOST_SEC); return true;
+}
+// Drone: kind 'ad' (x5 for 10 min) or 'free' (x2 for 1 min). Overlap keeps the bigger multiplier and the longer time.
+export function droneReward(s, kind) {
+  const d = DRONE[kind]; if (!d) return false; const left = droneLeft(s);
+  s.droneMult = left > 0 ? Math.max(s.droneMult || 1, d.mult) : d.mult; s.droneEnd = (s.clock || 0) + Math.max(left, d.sec); return true;
+}
+// Global limit: at most one ad per AD_GAP_MS. Clamped so a clock that moved backwards can't lock ads out.
+export const adCooldown = (s, now = Date.now()) => Math.max(0, Math.min(AD_GAP_MS, (s.lastAd || 0) + AD_GAP_MS - now));
+export const adReady = (s, now = Date.now()) => adCooldown(s, now) === 0;
+export function markAd(s, now = Date.now()) { if (!adReady(s, now)) return false; s.lastAd = now; return true; }
+// Welcome back: watching an ad adds 2x the offline ⚡ gain (x3 total). Either choice clears the offer.
+export function claimOffline(s, watched) {
+  const o = s.offline; s.offline = null; if (!o || !watched) return ZERO;
+  const extra = o.gain.mul(2); s.cur[ENERGY] = s.cur[ENERGY].add(extra); s.earned[ENERGY] = s.earned[ENERGY].add(extra); return extra;
+}
+// AI Research card: one free breakthrough per FREE_RESEARCH_MS.
+export const freeResearchLeft = (s, now = Date.now()) => Math.max(0, Math.min(FREE_RESEARCH_MS, (s.freeResearchAt || 0) + FREE_RESEARCH_MS - now));
+export function freeResearch(s, now = Date.now(), rng = Math.random) {
+  if (!tabUnlocked(s, AI) || freeResearchLeft(s, now) > 0) return null;
+  s.freeResearchAt = now; const b = rollBreakthrough(s, rng); applyBreakthrough(s, b); return b;
 }
 
 // ---- save / load ------------------------------------------------------------------------------------
-export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' ? undefined : v)); // Decimals -> strings
+export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' || k === 'offline' ? undefined : v)); // Decimals -> strings
 const fixMult = v => Decimal.max(1, fix(v));
 const rows = (a, f, d) => Array.from({ length: NT }, (_, i) => Array.from({ length: TIERS }, (_, k) => f(a && a[i] ? a[i][k] : d)));
 // Keep only what the current version knows; everything else falls back to a fresh state.
@@ -388,6 +431,8 @@ export function load(raw) {
   s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
   s.history = Array.isArray(raw.history) ? raw.history.filter(x => typeof x === 'string').slice(0, 50) : [];
   s.bt = Array.isArray(raw.bt) ? raw.bt : [];
+  s.adEnd = Math.min(num(raw.adEnd), s.clock + AD_BOOST_CAP); s.droneEnd = Math.min(num(raw.droneEnd), s.clock + DRONE.ad.sec);
+  s.droneMult = [2, 5].includes(raw.droneMult) ? raw.droneMult : 1; s.lastAd = num(raw.lastAd); s.freeResearchAt = num(raw.freeResearchAt);
   if (raw.bonus) s.bonus = { unit: rows(raw.bonus.unit, fixMult, 1), tab: arr(raw.bonus.tab, fixMult), all: fixMult(raw.bonus.all), energy: fixMult(raw.bonus.energy) };
   unstick(s);
   return s;

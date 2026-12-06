@@ -1,4 +1,4 @@
-import * as G from './game.js?v=16';
+import * as G from './game.js?v=17';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -69,8 +69,8 @@ function render() {
   $('legacytxt').textContent = `🌳 Legacy: ${s.legacy || 0} to spend (all-time ${s.legacyTotal ?? s.legacy ?? 0} = x${G.prestigeMult(s).toFixed(1)} production)`;
   for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
     b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${G.treeCost(s, n.id)} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
-  const got = Object.keys(s.ach || {}).length;
-  $('achbtn').textContent = `🏆 ${got}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
+  const achGot = Object.keys(s.ach || {}).length;
+  $('achbtn').textContent = `🏆 ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
   if ($('achpanel').style.display !== 'none') $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
   G.TABS.forEach((t, i) => {
     const v = G.tabVisible(s, i), tb = $('tab' + i);

@@ -162,7 +162,7 @@ function reveal(gain, m0, m1) {
 let tour = null;
 function startTour() {
   if (localStorage.getItem('dta-tut') || tour) return;
-  const steps = [[() => hero, 'Tap the crew', 'Tapping cheers them on. The real work happens in the store below.'], [() => panes[0].rows[0].b, 'Buy your first unit', 'Units earn ⚡ on their own, even when you look away.'], [() => tabsEl, 'Eras unlock as you grow', 'Each tab is a bigger era. Tap 🗺️ any time to see the path.']];
+  const steps = [[() => hero, 'Tap the crew', 'Tapping cheers them on. The real work happens in the store.'], [() => panes[0].rows[0].b, 'Buy your first unit', 'Units earn ⚡ on their own, even when you look away.'], [() => tabsEl, 'Eras unlock as you grow', 'Each tab is a bigger era. Tap 🗺️ any time to see the path.']];
   const ring = h('div', 'ring'), card = h('div', 'coach', '<b></b><p></p><button type="button" class="btn gold"><span class="l1"></span></button>'); root.append(ring, card); tour = { ring, card }; let n = 0;
   const show = () => { const [get, t, d] = steps[n], r = get().getBoundingClientRect(), rr = root.getBoundingClientRect(); Object.assign(ring.style, { left: r.left - rr.left - 6 + 'px', top: r.top - rr.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
     card.querySelector('b').textContent = t; card.querySelector('p').textContent = d; card.querySelector('.l1').textContent = n < steps.length - 1 ? 'Next' : 'Got it'; card.classList.toggle('top', r.top - rr.top > rr.height * .55); };

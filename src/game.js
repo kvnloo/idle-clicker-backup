@@ -334,7 +334,9 @@ export function buy(s, i, k, want = 1) {
 // ---- upgrades --------------------------------------------------------------------------------
 // Output x2: paid in the unit itself. Cheaper than Swarm Sim (66 x666/level) so higher levels stay reachable:
 // 25 x8 per level, shows at 25 owned.
-export const prodCost = (s, i, k) => pw(8, s.prod[i][k]).mul(25);
+// AdCap-style spacing: each level's cost multiplier itself grows (exponent is quadratic), so levels get
+// rarer as you go: L1 25, L5 ~2.5e10, L10 ~2.5e35, L20 ~2.5e120.
+export const prodCost = (s, i, k) => { const l = s.prod[i][k]; return pw(10, l + 0.5 * l * l).mul(25); };
 export const prodVisible = (s, i, k) => unitVisible(s, i, k) && (s.prod[i][k] > 0 || s.units[i][k].gte(25));
 export const researchCost = s => pw(3, s.research).mul(1e3).mul(treeLvl(s, 'cheapR') ? 0.5 : 1).mul(pw(0.7, treeLvl(s, 'fastR'))); // Intelligence
 

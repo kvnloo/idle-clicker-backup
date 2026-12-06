@@ -33,7 +33,7 @@ const p = NS(); assert.equal(G.prestige(p), false);
 p.intelEarned = D(8e4); p.units[0][0] = D(99); eq(G.prestigeGain(p), 9); assert.ok(G.prestige(p));
 eq(p.legacy, 9); eq(p.units[0][0], 0); eq(p.cur[0], 35); eq(G.rate(p, 0, 0), 1.05 ** 9);
 // Output upgrade: 25 units, x8
-const q = NS(); q.units[0][0] = D(25); assert.ok(G.upgradeProd(q, 0, 0)); eq(G.prodCost(q, 0, 0), 200); eq(G.rate(q, 0, 0), 2);
+const q = NS(); q.units[0][0] = D(25); assert.ok(G.upgradeProd(q, 0, 0)); eq(G.prodCost(q, 0, 0), 25 * 10 ** 1.5); eq(G.rate(q, 0, 0), 2);
 // custom quantity
 const c = NS(); c.cur[0] = D(1e6); c.land = D(100); eq(G.buy(c, 0, 0, 37), 37); eq(c.units[0][0], 37);
 console.log('unit tests ok');

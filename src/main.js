@@ -1,4 +1,4 @@
-import * as G from './game.js?v=35';
+import * as G from './game.js?v=36';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -15,6 +15,15 @@ s.rebalanced1 = true;
 G.sanitize(s);
 G.catchUp(s);
 let tab = 0;
+// Buttons get redrawn 10x/s; if a redraw lands mid-click the browser drops the click.
+// Track press/release on the button itself and fire the click ourselves when that happens.
+{ let pressed = null, fired = false;
+  document.addEventListener('pointerdown', e => { pressed = e.target.closest('button'); fired = false; }, true);
+  document.addEventListener('click', () => { fired = true; }, true);
+  document.addEventListener('pointerup', e => { const b = pressed; pressed = null;
+    if (!b || b.disabled) return; const r = b.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    setTimeout(() => { if (!fired) b.click(); }, 0); }, true); }
 // remember which panels are collapsed
 for (const id of ['powerbox', 'legacybox', 'achbox', 'logbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----

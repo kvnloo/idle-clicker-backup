@@ -26,7 +26,8 @@ css(`
 @keyframes fpop{0%{opacity:0;transform:translate(-50%,-120%) scale(.9)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}
 @keyframes bob{50%{transform:translateY(-3%) scaleY(1.03) scaleX(.985)}}
 .clay .hero{position:absolute;left:50%;bottom:2%;height:46%;aspect-ratio:1;transform:translateX(-50%);z-index:6;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.clay .hero img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 14px 10px rgba(20,8,0,.55));transform-origin:50% 100%;pointer-events:none;animation:idle 9s var(--m-inout) infinite}
+.clay .hero img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 14px 10px rgba(20,8,0,.55));transform-origin:50% 100%;pointer-events:none}
+@media (min-width:821px){.clay .hero img{animation:idle 9s var(--m-inout) infinite}}
 @keyframes idle{50%{transform:scale(1.008,.994)}}
 .clay .hero:hover img{filter:drop-shadow(0 16px 12px rgba(20,8,0,.55)) brightness(1.06)}
 .clay .hero .ring{position:absolute;inset:-6%;border-radius:50%;border:3px solid rgba(255,230,160,.0);pointer-events:none}
@@ -125,7 +126,7 @@ export function mount(E, root) {
   const left = h('div', 'left'); const read = h('div', 'read slab', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="eras"></div>`); left.appendChild(read); deck.appendChild(left);
   const eras = $('.eras', read); const eraB = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', `<img alt="${n}" src="${ASSET}hd/clay_${HERO[i]}.webp">`, { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; eras.appendChild(b); return b; });
   const mid = h('div', 'mid'); deck.appendChild(mid);
-  const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}clay_${k % 3 === 0 ? FOLK[i] : k % 3 === 1 ? HERO[i] : FOLK[i]}.png` });
+  const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}hd/clay_${k % 3 === 1 ? HERO[i] : FOLK[i]}@1x.webp` });
   const rail = h('div', 'rail'); deck.appendChild(rail); const nav = h('div', 'nav'); rail.appendChild(nav);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; nav.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id)));

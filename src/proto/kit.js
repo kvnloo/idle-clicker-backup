@@ -84,7 +84,7 @@ css(`.demo-pill{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 u
 .demo-pill button{font:inherit;cursor:pointer;border:0;color:inherit;background:transparent}
 .dp-main{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:99px}
 .dp-dot{width:8px;height:8px;border-radius:50%;background:#9a8f7a}
-.live .dp-dot{background:#ff5a3c;box-shadow:0 0 0 0 rgba(255,90,60,.6);animation:dpp 1.4s infinite}
+.live .dp-dot{background:#ff5a3c;box-shadow:0 0 0 0 rgba(255,90,60,.6)}@media (min-width:821px){.live .dp-dot{animation:dpp 2.4s var(--m-inout) infinite}}
 @keyframes dpp{70%{box-shadow:0 0 0 8px rgba(255,90,60,0)}100%{box-shadow:0 0 0 0 rgba(255,90,60,0)}}
 .dp-speed{display:inline-flex;gap:2px}.dp-s{padding:6px 7px;border-radius:99px;opacity:.6}.dp-s.on{opacity:1}`);
 

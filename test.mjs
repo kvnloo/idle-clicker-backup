@@ -1,3 +1,4 @@
+const T0 = performance.now();
 import * as G from './src/game.js'; import assert from 'node:assert';
 const { Decimal, D, ENERGY: E, DIRT, ORE, SI, COMP, AI, SPACE } = G;
 const NS = () => ({ ...G.newState(), noAch: true });
@@ -81,6 +82,49 @@ W.power = 100; W.units[AI][0] = D(1); const f0 = G.ratePerSec(W, AI, 0); G.useAb
 W.power = 600; for (let n = 0; n < 301; n++) G.tick(W, 1); assert.ok(G.useAbility(W, 'overclock'), 'cooldown over');
 console.log('abilities ok');
 
+// ---- tab powers ----
+const { CHIP } = G;
+// Dirt: Brickworks — 1K x10 per level, every unit's ⚡ cost x0.95^L, floor x0.1
+const BW = NS(); BW.tabSeen[DIRT] = true; const bw0 = G.unitCost(BW, E, 3);
+eq(G.powerCost(BW, 'brick'), 1e3); assert.ok(!G.buyPower(BW, 'brick'), 'needs Dirt');
+BW.cur[DIRT] = D(11e3); assert.ok(G.buyPower(BW, 'brick')); eq(BW.cur[DIRT], 1e4); eq(G.powerCost(BW, 'brick'), 1e4); assert.ok(G.buyPower(BW, 'brick')); eq(BW.cur[DIRT], 0);
+eq(G.unitCost(BW, E, 3), bw0.mul(0.95 ** 2), 'brick x0.95^2'); eq(G.unitCost(BW, DIRT, 0).div(G.baseCost(NS(), DIRT, 0)), 0.9025, 'all tabs');
+BW.pw.brick = 44; eq(G.brickMult(BW), 0.95 ** 44); BW.cur[DIRT] = D('1e100'); assert.ok(G.buyPower(BW, 'brick')); eq(G.brickMult(BW), 0.1, 'floor x0.1'); assert.ok(!G.buyPower(BW, 'brick'), 'maxed');
+BW.earned[COMP] = D(1e3); eq(G.costMult(BW), 0.09, 'stacks with milestone cost cut');
+const OT = NS(); OT.tabSeen[ORE] = true; assert.ok(!G.buyPower(OT, 'brick'), 'Dirt tab locked'); assert.ok(!G.buyPower(OT, 'bogus'));
+// Ore: Steel Drill — costs 60s of Ore income (min 100), warps one tab 30 min (+10/level), 10 min cooldown
+const DL = NS(); DL.tabSeen[DIRT] = DL.tabSeen[ORE] = true; DL.cur[E] = D(0); DL.units[DIRT][0] = D(2); DL.units[E][0] = D(1);
+eq(G.drillCost(DL), 100, 'min 100 Ore'); DL.units[ORE][0] = D(10); eq(G.drillCost(DL), 600, '60s of 10 Ore/s'); DL.units[ORE][0] = D(0);
+assert.ok(!G.useDrill(DL, DIRT), 'cannot afford'); DL.cur[ORE] = D(150);
+assert.ok(G.useDrill(DL, DIRT)); eq(DL.cur[ORE], 50); eq(DL.cur[DIRT], 2 * 1800, '30 min of Dirt'); eq(DL.cur[E], 0, 'other tabs frozen'); assert.equal(DL.clock, 0, 'clock untouched');
+assert.equal(G.cooldownLeft(DL, 'drill'), 600); DL.cur[ORE] = D(1e9); assert.ok(!G.useDrill(DL, DIRT), 'cooldown'); G.tick(DL, 600); assert.ok(G.useDrill(DL, E), 'off cooldown; any unlocked tab');
+assert.ok(!G.useDrill(DL, SI), 'locked tab'); eq(G.powerCost(DL, 'drill'), 1e4); DL.cur[ORE] = D(1e4); assert.ok(G.buyPower(DL, 'drill')); assert.equal(G.drillSec(DL), 2400, '+10 min per level');
+// Silicon: Sensors — n-th costs 1K x 100^n, buys cheapest unit <= 10% ⚡ once per second, toggleable
+const SN = NS(); SN.tabSeen[DIRT] = SN.tabSeen[ORE] = SN.tabSeen[SI] = true; eq(G.sensorCost(SN), 1e3);
+assert.ok(!G.buySensor(SN, E), 'needs Silicon'); SN.cur[SI] = D(1e3 + 1e5); assert.ok(G.buySensor(SN, E)); eq(G.sensorCost(SN), 1e5); assert.ok(!G.buySensor(SN, E), 'owned');
+assert.ok(G.buySensor(SN, DIRT)); eq(SN.cur[SI], 0); eq(G.sensorCost(SN), 1e7); assert.ok(!G.buySensor(SN, AI), 'locked tab');
+SN.cur[E] = D(100); G.tick(SN, 0.5); assert.equal(SN.bought[E][0], 0, 'not a full second yet'); G.tick(SN, 0.5);
+assert.equal(SN.bought[E][0], 1, 'bought 1 Campfire (4 <= 10% of 100)'); assert.equal(SN.bought[DIRT][0], 0, 'Digger (200) over 10% budget'); eq(SN.cur[E], 96);
+SN.cur[E] = D(1e4); G.tick(SN, 3); assert.equal(SN.bought[DIRT][0], 3, 'one per second'); assert.ok(SN.cur[E].gte(1e4 * 0.9 ** 6 - 1), 'spends at most 10% per buy');
+assert.ok(G.toggleSensor(SN, DIRT)); const nb = SN.bought[DIRT][0]; G.tick(SN, 5); assert.equal(SN.bought[DIRT][0], nb, 'toggled off'); assert.ok(!G.toggleSensor(SN, ORE), 'not owned');
+// Chips: Microcontrollers — x10 per level, +2% lucky chance per level (cap 50%), output x(1 + 9p)
+const MC = NS(); MC.tabSeen[CHIP] = true; MC.units[E][0] = D(10); const mr = G.energyRate(MC); eq(G.powerCost(MC, 'micro'), 1e3);
+MC.cur[CHIP] = D(1e3); assert.ok(G.buyPower(MC, 'micro')); assert.equal(G.luckyChance(MC), 0.02); eq(G.energyRate(MC), mr.mul(1.18), '1 + 9 x 2%');
+MC.pw.micro = 25; assert.equal(G.luckyChance(MC), 0.5); eq(G.unitMult(MC, ORE, 4), 5.5, 'cap 50% -> x5.5'); MC.cur[CHIP] = D('1e100'); assert.ok(!G.buyPower(MC, 'micro'), 'capped');
+const MT = NS(); MT.units[E][0] = D(1); MT.cur[E] = D(0); MT.pw = { micro: 5 }; G.tick(MT, 10); eq(MT.cur[E], 10 * 1.9, 'tick uses expected value');
+// Compute: Data Centers — x10 per level, Power cap and regen +25% per level
+const DC = NS(); DC.tabSeen.fill(true); DC.cur[COMP] = D(1e9); const pr = G.powerRate(DC); assert.equal(G.powerCap(DC), 100); eq(G.powerCost(DC, 'dc'), 1e4);
+assert.ok(G.buyPower(DC, 'dc')); DC.cur[COMP] = D(1e9); assert.equal(G.powerCap(DC), 125); assert.ok(Math.abs(G.powerRate(DC) - pr * 1.25) < 1e-9); eq(G.powerCost(DC, 'dc'), 1e5);
+DC.pw.dc = 4; assert.equal(G.powerCap(DC), 200);
+// save/load + Singularity reset
+const PS = NS(); PS.pw = { brick: 3, drill: 2, micro: 99, dc: 1, bogus: 4 }; PS.sensor[DIRT] = true; PS.sensorOn[DIRT] = true; PS.sensorOn[ORE] = true; PS.cd = { drill: 123 }; PS.power = 120;
+const PL = G.load(JSON.parse(G.serialize(PS)));
+assert.deepEqual(PL.pw, { brick: 3, drill: 2, micro: 25, dc: 1 }, 'levels saved, clamped, junk dropped'); assert.ok(PL.sensor[DIRT] && PL.sensorOn[DIRT]); assert.ok(!PL.sensorOn[ORE], 'cannot run an unowned sensor');
+assert.equal(G.cooldownLeft(PL, 'drill'), 123); assert.equal(PL.power, 120, 'power over base cap kept with Data Centers');
+const OLDS = G.load({ v: 9, cur: [10] }); assert.deepEqual(OLDS.pw, {}); assert.equal(OLDS.sensor.length, G.NT); assert.ok(!OLDS.sensor.some(Boolean), 'pre-powers save loads');
+PS.earned[AI] = D(1e5); assert.ok(G.prestige(PS)); assert.deepEqual(PS.pw, {}); assert.ok(!PS.sensor.some(Boolean), 'powers reset on Singularity');
+console.log('powers ok');
+
 // ---- achievements ----
 const A = G.newState(); G.buy(A, E, 0); G.tick(A, 0); assert.ok(A.ach.campfire); assert.ok(A.toasts.includes('campfire')); eq(G.achMult(A), 1.02);
 console.log('achievements ok');
@@ -124,9 +168,11 @@ console.log('save/load ok');
 function botStep(b) {
   for (let i = 1; i < G.NT; i++) while (G.buyEup(b, i));
   G.research(b);
+  // prices only change for the unit just bought (milestones/costMult move between ticks), so cache them per step
+  const cost = new Map(), price = (i, k) => { const key = i * 16 + k; let c = cost.get(key); if (!c) cost.set(key, c = G.unitCost(b, i, k)); return c; };
   for (let n = 0; n < 300; n++) { let best = null;
-    for (let i = 0; i < G.NT; i++) for (let k = 0; k < G.TIERS; k++) if (G.canBuy(b, i, k)) { const c = G.unitCost(b, i, k); if (!best || c.lt(best.c)) best = { i, k, c }; }
-    if (!best || best.c.gt(b.cur[E])) break; G.buy(b, best.i, best.k, 1); }
+    for (let i = 0; i < G.NT; i++) for (let k = 0; k < G.TIERS; k++) if (G.canBuy(b, i, k)) { const c = price(i, k); if (!best || c.lt(best.c)) best = { i, k, c }; }
+    if (!best || best.c.gt(b.cur[E])) break; G.buy(b, best.i, best.k, 1); cost.delete(best.i * 16 + best.k); }
 }
 const B = NS(); let t = 0; const ms = {}; const w0 = Date.now();
 while (t < 4 * 3600 && !G.tabUnlocked(B, AI)) {
@@ -206,5 +252,6 @@ assert.equal(SA.drone.completion_rate, 1); assert.equal(SA.offline.starts, 0); a
 assert.deepEqual(SA.total, { offers: 4, starts: 3, completes: 2, skips: 1, completion_rate: 0.667, est_revenue_usd_at_10_ecpm: 0.02 });
 assert.deepEqual(summarize(L).ads, {}); assert.equal(summarize([JSON.stringify({ ts: '2026-12-06T01:00:00Z', pid: 'z', sid: 'q', type: 'tab', tab: 0 })]).furthest_tab.Energy, 1, 'tab 0 = Energy');
 console.log('metrics ok');
-console.log('ALL TESTS PASSED');
 { const W = G.newState(); W.units[0][1] = G.D(0.6); W.units[0][0] = G.D(0); W.prog[0][1] = 0; G.tick(W, 10); assert.ok(W.units[0][0].eq(0), 'fractional unit produces nothing'); console.log('whole units ok'); }
+const wall = (performance.now() - T0) / 1000;
+console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 10, 'suite must stay under 10s');

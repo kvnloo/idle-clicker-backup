@@ -1,5 +1,5 @@
-import * as G from './game.js?v=44';
-import * as Ads from './ads.js?v=44';
+import * as G from './game.js?v=45';
+import * as Ads from './ads.js?v=45';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -62,37 +62,64 @@ function costBtn(btn, label, cost, have, perSec) {
 const save = () => { s.t = Date.now(); localStorage.setItem(KEY, G.serialize(s)); }; // Decimals -> strings
 const act = f => () => { f(); render(); save(); };
 
-$('research').onclick = act(() => G.research(s));
-$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (all-time Legacy multiplies all production, permanently)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
-for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
-{ const b = document.createElement('button'); b.id = 'treeall'; b.className = 'wide'; b.textContent = '⬆ Buy all affordable Legacy upgrades (cheapest first)'; b.onclick = act(() => G.buyAllTree(s)); $('tree').appendChild(b); }
-for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => G.buyTree(s, n.id)); $('tree').appendChild(b); }
+const DEV = new URLSearchParams(location.search).get('dev') === '1';
+const el = (tag, props = {}, parent) => { const e = Object.assign(document.createElement(tag), props); if (parent) parent.appendChild(e); return e; };
 function toast(a) {
   const d = document.createElement('div'); d.className = 'toast';
   d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
   $('toasts').appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
   setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, 5000);
 }
+
+// ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
+$('ebtn').onclick = () => { tab = G.ENERGY; render(); };
+G.TABS.forEach((t, i) => { el('button', { className: 'tab', id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } } }, $('tabs')); });
+// popups: close with ✕, Escape or a click on the backdrop
+const openModal = id => { $(id).hidden = false; render(); };
+const closeModal = m => { m.hidden = true; };
+for (const id of ['achmodal', 'setmodal']) { const m = $(id); m.querySelector('.modal-x').onclick = () => closeModal(m); m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); }
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal')) closeModal(m); });
+$('trophy').onclick = () => openModal('achmodal');
+$('menu').onclick = () => openModal('setmodal');
+
+// ---- settings popup: Legacy tree, Singularity, stats, reset ----
+$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (all-time Legacy multiplies all production, permanently)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
+el('button', { id: 'treeall', className: 'wide', textContent: '⬆ Buy all affordable Legacy upgrades (cheapest first)', onclick: act(() => G.buyAllTree(s)) }, $('tree'));
+for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', onclick: act(() => G.buyTree(s, n.id)) }, $('tree'));
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; save(); render(); } };
 
-// global buy amount (AdCap's x1 / x10 / x100 / Max toggle)
-for (const m of ['1', '10', '100', 'max']) { const b = document.createElement('button'); b.id = 'mode' + m; b.className = 'mode'; b.textContent = m === 'max' ? 'Buy Max' : 'Buy x' + m;
-  b.onclick = () => { mode = m; localStorage.setItem('dta-buymode', m); render(); }; $('buymode').appendChild(b); }
-
-// Tabs: Energy + one per resource
+// ---- footer: the current tab's Energy upgrade + power, Power abilities, buy amount ----
+for (const a of G.ABILITIES) el('button', { id: 'ab_' + a.id, onclick: act(() => G.useAbility(s, a.id)) }, $('abilities'));
+el('button', { id: 'drillgo', onclick: act(() => G.useDrill(s, tab)) }, $('abilities'));
+for (const m of ['1', '10', '100', 'max']) el('button', { id: 'mode' + m, className: 'mode', textContent: m === 'max' ? 'Max' : 'x' + m,
+  onclick: () => { mode = m; localStorage.setItem('dta-buymode', m); render(); } }, $('buymode'));
+const POWER_OF = Object.fromEntries(Object.entries(G.POWERS).map(([id, p]) => [p.tab, id]));
 G.TABS.forEach((t, i) => {
-  const b = document.createElement('button'); b.className = 'tab'; b.id = 'tab' + i; b.onclick = () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } }; $('tabs').appendChild(b);
-  const pane = document.createElement('div'); pane.id = 'pane' + i; $('panes').appendChild(pane);
-  const top = i === G.ENERGY
-    ? `<p class="mult" id="emult"></p><details id="msbox" class="card" open><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>`
-    : `<button id="eup${i}" class="wide"></button>`;
-  pane.innerHTML = `<p class="muted" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div><div id="slot${i}"></div>` + t.units.map((u, k) => `
+  const f = el('div', { id: 'fp' + i, className: 'fp' }, $('fpowers'));
+  if (i === G.ENERGY) { el('p', { id: 'fhint', className: 'muted' }, f); return; }
+  el('button', { id: 'eup' + i, onclick: act(() => G.buyEup(s, i)) }, f);
+  const pid = POWER_OF[i];
+  if (pid) el('button', { id: 'pw_' + pid, onclick: act(() => G.buyPower(s, pid)) }, f);
+  if (i === G.SI) { const box = el('div', { id: 'sensors', className: 'sensors' }, f); el('div', { id: 'sensortxt' }, box);
+    G.TABS.forEach((u, j) => el('button', { id: 'sn' + j, onclick: act(() => (s.sensor[j] ? G.toggleSensor(s, j) : G.buySensor(s, j))) }, box)); }
+  if (i === G.AI) {
+    el('button', { id: 'research', onclick: act(() => G.research(s)) }, f);
+    el('button', { id: 'freeresearch', className: 'ad', onclick: () => watchAd('research', () => G.freeResearch(s)) }, f);
+    el('div', { className: 'teaser', innerHTML: '🔒 🧬 <b>New Industries</b> (coming soon): Biotech, Space, Finance' }, f);
+  }
+});
+
+// ---- panes: the current tab's unit cards ----
+G.TABS.forEach((t, i) => {
+  const pane = el('div', { id: 'pane' + i, className: 'pane' }, $('panes'));
+  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card" open><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
+  const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
+  pane.innerHTML = `<p class="muted intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="card unit" id="c${i}_${k}"><h3><span id="h${i}_${k}">${u}</span> <span id="n${i}_${k}" class="num"></span></h3><p id="d${i}_${k}"></p>
     <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
     <p class="mult" id="m${i}_${k}"></p>
     <button id="b${i}_${k}"></button>
-    <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div>`).join('');
-  if (i !== G.ENERGY) $(`eup${i}`).onclick = act(() => G.buyEup(s, i));
+    <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div>`).join('') + '</div>';
   t.units.forEach((u, k) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, mode === 'max' ? Infinity : +mode));
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
@@ -100,61 +127,106 @@ G.TABS.forEach((t, i) => {
   });
 });
 // remember which panels are collapsed
-for (const id of ['powerbox', 'legacybox', 'achbox', 'logbox', 'msbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
+for (const id of ['logbox', 'msbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 
 const reqText = r => r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n).floor())}/${fmt(r.n)})`;
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `${fmt(G.TAB_AT[i])} ⚡/s`;
+const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `${fmt(G.TAB_AT[i])} ⚡/s`;
 
 function render() { try { renderInner(); } catch (e) { console.error(e); } }
 function renderInner() {
   while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); const a = G.ACHIEVEMENTS.find(x => x.id === id); if (a) { toast(a); track('ach', { id }); } }
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }
-  const eRate = G.energyRate(s);
-  $('status').textContent = `⚡ ${fmt(s.cur[G.ENERGY])} (+${fmt(eRate)}/s)`;
+  if (!G.tabUnlocked(s, tab)) tab = 0;
+  const eRate = G.energyRate(s), i = tab, t = G.TABS[i];
+  // ---- header ----
+  $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s`;
+  $('ebtn').classList.toggle('on', tab === G.ENERGY);
+  G.TABS.forEach((tb, j) => {
+    const v = G.tabUnlocked(s, j), b = $('tab' + j);
+    b.classList.toggle('locked', !v); b.classList.toggle('on', tab === j);
+    b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}`;
+    b.innerHTML = v ? `<span class="ti">${tb.icon}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>`;
+    $('pane' + j).style.display = tab === j ? '' : 'none';
+    $('fp' + j).style.display = tab === j ? '' : 'none';
+  });
   // rewarded ads: 📺 Boost button + active drone buff
   const now = Date.now(), avail = Ads.isAvailable(), adCd = G.adCooldown(s, now), bl = G.adBoostLeft(s), dl = G.droneLeft(s);
   const ab = $('adboost'); ab.style.display = Ads.provider === 'off' ? 'none' : '';
-  ab.innerHTML = `📺 Boost: x2 all production +4h` + (bl > 0 ? ` <small>· ${clock(bl)} left (max 12h)</small>` : '') + (avail && adCd ? ` <small>· next ad in ${Math.ceil(adCd / 1000)}s</small>` : '');
+  ab.innerHTML = `📺 Boost x2` + (bl > 0 ? ` <small>${clock(bl)}</small>` : ' <small>+4h</small>') + (avail && adCd ? ` <small>· ${Math.ceil(adCd / 1000)}s</small>` : '');
+  ab.title = 'Watch an ad: x2 all production for 4h (stacks to 12h)';
   ab.disabled = !avail || adCd > 0 || bl > G.AD_BOOST_CAP - 60;
   if (!ab.disabled) offerOnce('boost');
   $('dronebuff').textContent = dl > 0 ? `🛸 Drone x${s.droneMult} production · ${clock(dl)}` : '';
-  const pv = G.tabUnlocked(s, G.COMP);
-  $('powerbox').style.display = pv ? '' : 'none';
-  if (pv) {
-    $('powertxt').innerHTML = `🔋 <b>Power ${Math.floor(s.power || 0)} / ${G.powerCap(s)}</b> <span class="muted">(+${(G.powerRate(s)).toFixed(2)}/s from Compute)</span>`;
-    for (const a of G.ABILITIES) { const b = $('ab_' + a.id), left = G.buffLeft(s, a.id), cdl = G.cooldownLeft(s, a.id);
-      b.innerHTML = `${a.name} (${a.cost}🔋)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : cdl > 0 ? `cooldown ${Math.ceil(cdl)}s` : a.desc}</small>`;
-      b.disabled = (s.power || 0) < a.cost || cdl > 0; b.classList.toggle('active', left > 0); }
-  }
-  $('legacybox').style.display = (s.legacyTotal.gt(0) || s.legacy.gt(0) || s.prestiges) ? '' : 'none';
-  $('legacytxt').textContent = `🌳 Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal)} = x${fmt(G.prestigeMult(s))} production)`;
-  for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
-    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || s.legacy.lt(G.treeCost(s, n.id)); }
   const achGot = G.ACHIEVEMENTS.filter(a => s.ach && s.ach[a.id]).length;
-  $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toNumber().toFixed(2)})`;
-  if ($('achbox').open) $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
-  const pg = G.prestigeGain(s);
-  $('prestige').style.display = pg.gte(1) || s.legacy.gt(0) ? '' : 'none';
-  $('prestige').disabled = pg.lt(1);
-  $('prestige').textContent = `Singularity (prestige): +${fmt(pg)} Legacy. Now ${fmt(s.legacy)} Legacy = x${fmt(G.prestigeMult(s))} all production`;
+  $('achn').textContent = `${achGot}/${G.ACHIEVEMENTS.length}`;
+
+  // ---- footer: abilities (Compute) + Steel Drill warp (Ore) ----
+  const pv = G.tabUnlocked(s, G.COMP), dv = G.tabUnlocked(s, G.ORE);
+  $('fab').style.display = pv || dv ? '' : 'none';
+  $('powertxt').style.display = pv ? '' : 'none';
+  $('powertxt').innerHTML = `🔋 <b>${Math.floor(s.power || 0)}/${G.powerCap(s)}</b> <small class="muted">+${G.powerRate(s).toFixed(2)}/s</small>`;
+  for (const a of G.ABILITIES) { const b = $('ab_' + a.id), left = G.buffLeft(s, a.id), cdl = G.cooldownLeft(s, a.id);
+    b.style.display = pv ? '' : 'none'; b.title = a.desc;
+    b.innerHTML = `${a.name} (${a.cost}🔋)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : cdl > 0 ? `cooldown ${Math.ceil(cdl)}s` : 'ready'}</small>`;
+    b.disabled = (s.power || 0) < a.cost || cdl > 0; b.classList.toggle('active', left > 0); }
+  { const b = $('drillgo'), cdl = G.cooldownLeft(s, 'drill'), c = G.drillCost(s); b.style.display = dv ? '' : 'none';
+    b.title = 'Steel Drill: instantly simulate production for the current tab only (10 min cooldown)';
+    b.innerHTML = `🔩 Steel Drill: warp ${tabName(t)} ${Math.round(G.drillSec(s) / 60)} min<br><small>${cdl > 0 ? `cooldown ${clock(cdl)}` : `${fmt(c)} Ore`}</small>`;
+    b.disabled = cdl > 0 || s.cur[G.ORE].lt(c); }
   for (const m of ['1', '10', '100', 'max']) $('mode' + m).classList.toggle('on', mode === m);
 
-  // tabs: unlocked ones, plus the next locked one with its requirement
-  let shownLocked = false;
-  G.TABS.forEach((t, i) => {
-    const v = G.tabUnlocked(s, i), tb = $('tab' + i);
-    const teaser = !v && !shownLocked && (i === G.SPACE ? G.tabUnlocked(s, G.AI) : G.tabUnlocked(s, i - 1));
-    if (teaser) shownLocked = true;
-    tb.style.display = v || teaser ? '' : 'none';
-    tb.classList.toggle('locked', !v);
-    tb.title = v ? '' : 'Unlocks at ' + tabReq(i);
-    tb.innerHTML = v ? `<small>${t.icon} ${tabName(t)}</small><b>${fmt(s.cur[i])}</b>` : `<small>🔒 ${tabName(t)}</small><b class="req">${tabReq(i)}</b>`;
-    tb.classList.toggle('on', tab === i);
-    $('pane' + i).style.display = tab === i ? '' : 'none';
-  });
-  if (!G.tabUnlocked(s, tab)) tab = 0;
-  const i = tab, t = G.TABS[i];
+  // ---- footer: this tab's Energy upgrade + power ----
+  if (i === G.ENERGY) $('fhint').textContent = `⚡ production x${fmt(G.energyMult(s))}. Every resource tab has its own power down here: Brickworks, Steel Drill, Sensors, Microcontrollers, Data Centers.`;
+  else {
+    const r = G.resRate(s, i);
+    costBtn($('eup' + i), `🔌 Energy upgrade #${s.eup[i] + 1}: ⚡ x2 — ${fmt(G.eupCost(s, i))} ${t.cur}`, G.eupCost(s, i), s.cur[i], r);
+    const pid = POWER_OF[i];
+    if (pid) { const P = G.POWERS[pid], l = G.powerLvl(s, pid), b = $('pw_' + pid), eff = {
+        brick: () => `costs x${G.brickMult(s).toNumber().toFixed(2)}`, drill: () => `warp ${Math.round(G.drillSec(s) / 60)} min`,
+        micro: () => `${Math.round(100 * G.luckyChance(s))}% lucky → output x${G.luckyMult(s).toNumber().toFixed(2)}`, dc: () => `Power x${G.dcMult(s).toFixed(2)}` }[pid]();
+      b.title = P.desc;
+      if (l >= P.max) { b.innerHTML = `${P.icon} ${P.name} L${l} (max): ${eff}`; b.disabled = true; }
+      else costBtn(b, `${P.icon} ${P.name} L${l} (${eff}) → L${l + 1}: ${fmt(G.powerCost(s, pid))} ${t.cur}`, G.powerCost(s, pid), s.cur[i], r); }
+    if (i === G.SI) {
+      $('sensortxt').innerHTML = `📡 <b>Sensors</b>: auto-buy the cheapest unit of a tab once per second, using at most 10% of ⚡. Next sensor: <b>${fmt(G.sensorCost(s))} Silicon</b>`;
+      G.TABS.forEach((tb, j) => { const b = $('sn' + j), v = G.tabUnlocked(s, j), own = s.sensor[j];
+        b.style.display = v ? '' : 'none'; b.classList.toggle('active', own && s.sensorOn[j]);
+        b.textContent = `${tb.icon} ${tabName(tb)}: ${own ? (s.sensorOn[j] ? 'ON' : 'off') : 'buy'}`;
+        b.disabled = !own && s.cur[G.SI].lt(G.sensorCost(s)); });
+    }
+    if (i === G.AI) {
+      costBtn($('research'), `🔬 AI Research → breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], r);
+      const fl = G.freeResearchLeft(s, now), fb = $('freeresearch'); fb.style.display = Ads.provider === 'off' ? 'none' : '';
+      fb.textContent = fl > 0 ? `📺 Free research again in ${clock(fl / 1000)}` : avail && adCd ? `📺 Free research (watch ad) · next ad in ${Math.ceil(adCd / 1000)}s` : '📺 Free research (watch ad)';
+      fb.disabled = fl > 0 || adCd > 0 || !avail;
+      if (!fb.disabled) offerOnce('research');
+    }
+  }
 
+  // ---- popups (only drawn while open) ----
+  if (!$('achmodal').hidden) {
+    $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toNumber().toFixed(2)} all production)`;
+    $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
+  }
+  if (!$('setmodal').hidden) {
+    $('legacytxt').textContent = `Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal)} = x${fmt(G.prestigeMult(s))} production)`;
+    for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
+      b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || s.legacy.lt(G.treeCost(s, n.id)); }
+    $('treeall').disabled = !G.TREE.some(n => G.treeLvl(s, n.id) < n.max && s.legacy.gte(G.treeCost(s, n.id)));
+    const pg = G.prestigeGain(s);
+    $('prestige').disabled = pg.lt(1);
+    $('prestige').textContent = pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : `♾️ Singularity: needs more Intelligence (${fmt(G.D(s.earned[G.AI]))} made this run; first Legacy at 10K)`;
+    const units = s.units.flat().reduce((a, b) => a.add(b.floor()), G.D(0));
+    $('stats').innerHTML = [['Time this run', clock(s.clock || 0)], ['⚡ made this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(eRate)], ['Units owned', fmt(units)],
+      ['Tabs unlocked', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0],
+      ['Achievements', `${achGot}/${G.ACHIEVEMENTS.length}`], ['Singularities', s.prestiges || 0], ['All-time Legacy', fmt(s.legacyTotal)]]
+      .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+    $('devinfo').innerHTML = `Ad provider: <b>${Ads.provider}</b>${DEV ? ' (dev mode: 5s ads, fast drones)' : ''} · next ad ${adCd ? `in ${Math.ceil(adCd / 1000)}s` : 'ready'} · max 1 ad/min.<br>`
+      + `Options: <code>?ads=sim|crazygames|poki|adsense|off</code>, <code>?dev=1</code>, <code>#reset</code> (fresh run). Build v45.`;
+  }
+
+  // ---- pane: the current tab ----
   if (i === G.ENERGY) {
     const P = G.energyParts(s);
     const parts = [P.milestones.gt(1) && `🏁 Milestones x${fmt(P.milestones)}`, P.upgrades.gt(1) && `🔌 Energy upgrades x${fmt(P.upgrades)}`, P.research.gt(1) && `🔬 Research x${fmt(P.research)}`, P.surge.gt(1) && `⚡ Surge x5`].filter(Boolean);
@@ -167,22 +239,11 @@ function renderInner() {
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
       return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : ICON[m.i]} ${m.name}</b>: ${m.desc}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : `🔒 ${tabName(G.TABS[m.i])} tab`}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
-    const r = G.resRate(s, i);
-    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(r)}/s). ${t.units[0]} make ${t.cur}; deeper tiers build the tier above. Units cost ⚡. Spend ${t.cur} on Energy upgrades; making more unlocks milestone bonuses on the Energy tab.`;
-    costBtn($('eup' + i), `🔌 Energy upgrade #${s.eup[i] + 1}: ⚡ production x2 — ${fmt(G.eupCost(s, i))} ${t.cur}`, G.eupCost(s, i), s.cur[i], r);
+    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s). ${t.units[0]} make ${t.cur}; deeper tiers build the tier above. Units cost ⚡. Spend ${t.cur} in the bar below on Energy upgrades and this tab's power.`;
   }
   const mine = G.breakthroughsFor(s, i);
   $('bonus' + i).innerHTML = mine.length ? `<details><summary>⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab</summary><ul>${mine.slice(-8).reverse().map(b => `<li>#${b.n}: ${b.text}</li>`).join('')}</ul></details>` : '';
-  if (i === G.AI && $('rbox').parentElement !== $('slot' + i)) $('slot' + i).appendChild($('rbox'));
-  $('rbox').style.display = i === G.AI ? '' : 'none';
-  if (i === G.AI) {
-    costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], G.resRate(s, i));
-    const fl = G.freeResearchLeft(s, now), fb = $('freeresearch'); fb.style.display = Ads.provider === 'off' ? 'none' : '';
-    fb.textContent = fl > 0 ? `📺 Free research again in ${clock(fl / 1000)}` : avail && adCd ? `📺 Free research (watch ad) · next ad in ${Math.ceil(adCd / 1000)}s` : '📺 Free research (watch ad)';
-    fb.disabled = fl > 0 || adCd > 0 || !avail;
-    if (!fb.disabled) offerOnce('research');
-    $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join('');
-  }
+  if (i === G.AI) { $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join(''); }
 
   t.units.forEach((u, k) => {
     const id = `${i}_${k}`, vis = G.unitVisible(s, i, k);
@@ -201,7 +262,7 @@ function renderInner() {
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
       $('d' + id).textContent = `Each makes ${fmt(mult)} ${what} per cycle. Cycle ${secs(G.CYCLES[k])}${lvl ? ` → ${secs(cyc)} (x${fmt(G.Decimal.pow(2, lvl))} speed)` : ''} · next x2 speed at ${fmt(G.nextMilestone(s, i, k))} bought (${s.bought[i][k]})`;
       const P = G.rateParts(s, i, k);
-      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
+      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).innerHTML = parts.length ? `Multiplier: <b>x${fmt(mult)}</b> = ${parts.join(' · ')}` : '';
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
@@ -221,7 +282,6 @@ function renderInner() {
   });
 }
 // ---- rewarded ads: every placement is opt-in. Rewards/limits are game.js; the ad itself is ads.js. ----
-const DEV = new URLSearchParams(location.search).get('dev') === '1';
 const offered = new Set(); // persistent buttons count one offer per session
 function offerOnce(pl) { if (!offered.has(pl)) { offered.add(pl); track('ad_offer', { pl }); } }
 const adOk = () => Ads.isAvailable() && G.adReady(s);
@@ -233,7 +293,6 @@ async function watchAd(pl, reward) {
   render(); save(); return rewarded;
 }
 $('adboost').onclick = () => watchAd('boost', () => G.addAdBoost(s));
-$('freeresearch').onclick = () => watchAd('research', () => G.freeResearch(s));
 // small modal; resolves with the clicked button's key, or null for ✕ / Escape
 function dialog(html, buttons) {
   return new Promise(resolve => {
@@ -258,7 +317,7 @@ async function welcomeBack() {
 // (b) energy drone: drifts across every 3–5 min (10–20s with ?dev=1), stays ~15s
 const scheduleDrone = () => setTimeout(spawnDrone, (DEV ? 10 + Math.random() * 10 : 180 + Math.random() * 120) * 1000);
 function spawnDrone() {
-  if (document.querySelector('.modal-bg') || document.visibilityState !== 'visible') return scheduleDrone();
+  if (document.querySelector('.modal-bg:not([hidden])') || document.visibilityState !== 'visible') return scheduleDrone();
   const d = document.createElement('button'); d.className = 'drone'; d.title = 'Catch the energy drone!'; d.innerHTML = '<span>⚡</span>';
   d.style.top = (12 + Math.random() * 50) + 'vh';
   d.onclick = () => { d.remove(); droneChoice(); };

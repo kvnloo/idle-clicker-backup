@@ -131,7 +131,7 @@ export const MILESTONES = [
 ].map(m => ({ ...m, desc: m.kind === 'energy' ? `⚡ production x${m.mult}` : m.kind === 'cost' ? `All costs -${Math.round(100 * (1 - m.mult))}%` : `${G2(m.k)} output x${m.mult}` }));
 export const msReached = (s, m) => s.earned[m.i].gte(m.at);
 const msProd = (s, f) => MILESTONES.reduce((a, m) => (f(m) && msReached(s, m) ? a.mul(m.mult) : a), ONE);
-export const costMult = s => msProd(s, m => m.kind === 'cost');
+export const costMult = s => msProd(s, m => m.kind === 'cost').mul(brickMult(s));
 export const genMult = (s, k) => msProd(s, m => m.kind === 'gen' && m.k === k);
 // (b) Energy upgrades: the n-th (from 0) costs 5 x 10^(3n) of the tab's own resource, each ⚡ x2.
 export const eupCost = (s, i) => pw(10, 3 * s.eup[i]).mul(5);
@@ -154,7 +154,7 @@ export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
 export function rateParts(s, i, k) {
   const B = bonus(s);
   return { unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s), tree: s.research ? treeMult(s, i).mul(eurekaMult(s)) : treeMult(s, i),
-    ach: achMult(s), ad: adMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
+    ach: achMult(s), ad: adMult(s), lucky: luckyMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
     gen: i === ENERGY ? genMult(s, k) : ONE, energy: i === ENERGY && k === 0 ? energyMult(s) : ONE };
 }
 export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a, b) => a.mul(b), ONE);
@@ -253,8 +253,8 @@ export function applyHeadStart(s) { if (!s.headApplied) { s.cur[ENERGY] = Decima
 
 // ---- Power & abilities ----------------------------------------------------------------------------
 // Power regenerates from Compute you hold: 0.2 x log10(1 + Compute) per second, capped.
-export const powerCap = s => 100 + 50 * treeLvl(s, 'power');
-export const powerRate = s => (tabUnlocked(s, COMP) ? 0.2 * s.cur[COMP].add(1).log10() * 1.5 ** treeLvl(s, 'grid2') : 0);
+export const powerCap = s => Math.floor((100 + 50 * treeLvl(s, 'power')) * dcMult(s));
+export const powerRate = s => (tabUnlocked(s, COMP) ? 0.2 * s.cur[COMP].add(1).log10() * 1.5 ** treeLvl(s, 'grid2') * dcMult(s) : 0);
 export const ABILITIES = [
   { id: 'overclock', name: 'Overclock',   desc: 'Instantly gain 5 minutes of production (5 min cooldown)', cost: 60, cd: 300 },
   { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes', cost: 40, dur: 120, cd: 180 },
@@ -325,7 +325,8 @@ export function newState() {
   const cur = Array(NT).fill(ZERO); cur[ENERGY] = new Decimal(10);
   return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), prog: grid(0), seen: grid(false),
     tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
-    power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0 };
+    power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0,
+    pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0 };
 }
 // Soft-lock guard: nothing making ⚡ and can't afford a Campfire -> top up to one Campfire.
 export function unstick(s) {
@@ -339,26 +340,31 @@ export function tick(s, dt) {
   const edge = Math.min(...[adBoostLeft(s), droneLeft(s)].filter(x => x > 1e-3 && x < dt));
   if (edge < dt) { tick(s, edge); tick(s, dt - edge); return; }
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
-  for (let i = 0; i < NT; i++) {
-    if (!tabUnlocked(s, i)) continue;
-    const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.fork);
-    // top tier first so cascades move in one tick
-    for (let k = TIERS - 1; k >= 0; k--) {
-      const u = s.units[i][k].floor(); // only whole units work; fractions are a unit still being built
-      if (!u.gt(0)) { s.prog[i][k] = 0; continue; }
-      const cyc = pw(2, speedLevel(s, i, k)).mul(dt).div(CYCLES[k]).add(s.prog[i][k]);
-      let whole;
-      if (cyc.lt(1e15)) { const cn = cyc.toNumber(), w = Math.floor(cn); s.prog[i][k] = cn - w; whole = w; }
-      else { whole = cyc.floor(); s.prog[i][k] = 0; }
-      if (!D(whole).gt(0)) continue;
-      let m = shared.mul(bonus(s).unit[i][k]);
-      if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
-      const out = u.mul(perCycle(k)).mul(m).mul(whole);
-      if (k === 0) { s.cur[i] = s.cur[i].add(out); s.earned[i] = s.earned[i].add(out); }
-      else s.units[i][k - 1] = s.units[i][k - 1].add(out);
-    }
-  }
+  for (let i = 0; i < NT; i++) if (tabUnlocked(s, i)) produce(s, i, dt);
   s.clock = (s.clock || 0) + dt; // after production: buffs active at the start of the step apply to all of it
+  autoBuy(s, dt);
+  settle(s);
+}
+// One tab's production for dt seconds (no clock, Power or buff bookkeeping).
+function produce(s, i, dt) {
+  const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.lucky).mul(base.fork);
+  // top tier first so cascades move in one tick
+  for (let k = TIERS - 1; k >= 0; k--) {
+    const u = s.units[i][k].floor(); // only whole units work; fractions are a unit still being built
+    if (!u.gt(0)) { s.prog[i][k] = 0; continue; }
+    const cyc = pw(2, speedLevel(s, i, k)).mul(dt).div(CYCLES[k]).add(s.prog[i][k]);
+    let whole;
+    if (cyc.lt(1e15)) { const cn = cyc.toNumber(), w = Math.floor(cn); s.prog[i][k] = cn - w; whole = w; }
+    else { whole = cyc.floor(); s.prog[i][k] = 0; }
+    if (!D(whole).gt(0)) continue;
+    let m = shared.mul(bonus(s).unit[i][k]);
+    if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
+    const out = u.mul(perCycle(k)).mul(m).mul(whole);
+    if (k === 0) { s.cur[i] = s.cur[i].add(out); s.earned[i] = s.earned[i].add(out); }
+    else s.units[i][k - 1] = s.units[i][k - 1].add(out);
+  }
+}
+function settle(s) {
   for (let j = 0; j < NT; j++) { s.cur[j] = fix(s.cur[j]); s.earned[j] = fix(s.earned[j]); }
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
@@ -409,6 +415,61 @@ export function freeResearch(s, now = Date.now(), rng = Math.random) {
   s.freeResearchAt = now; const b = rollBreakthrough(s, rng); applyBreakthrough(s, b); return b;
 }
 
+// ---- tab powers: each resource tab's own sink besides its Energy upgrade -----------------------------
+// Leveled powers cost base x 10^level of the tab's resource. Reset on Singularity like everything bought in a run.
+export const POWERS = {
+  brick: { tab: DIRT, icon: '🧱', name: 'Brickworks',       base: 1e3, max: 45, desc: 'All unit ⚡ costs x0.95 per level (floor x0.1)' },
+  drill: { tab: ORE,  icon: '🔩', name: 'Steel Drill',      base: 1e4, max: Infinity, desc: '+10 min Steel Drill warp per level' },
+  micro: { tab: CHIP, icon: '🎲', name: 'Microcontrollers', base: 1e3, max: 25, desc: '+2% lucky-cycle chance (x10 output) per level, cap 50%' },
+  dc:    { tab: COMP, icon: '🏢', name: 'Data Centers',     base: 1e4, max: Infinity, desc: '+25% Power cap and Power regen per level' },
+};
+export const powerLvl = (s, id) => (s.pw && s.pw[id]) || 0;
+export const powerCost = (s, id) => pw(10, powerLvl(s, id)).mul(POWERS[id].base);
+export function buyPower(s, id) {
+  const p = POWERS[id]; if (!p || !tabUnlocked(s, p.tab) || powerLvl(s, id) >= p.max) return false;
+  const c = powerCost(s, id); if (s.cur[p.tab].lt(c)) return false;
+  s.cur[p.tab] = fix(s.cur[p.tab].sub(c)); (s.pw || (s.pw = {}))[id] = powerLvl(s, id) + 1; return true;
+}
+// Dirt — Brickworks
+export const brickMult = s => new Decimal(Math.max(0.1, 0.95 ** powerLvl(s, 'brick')));
+// Chips — Microcontrollers: chance p that a cycle pays x10, taken as its expected value 1 + 9p (deterministic)
+export const luckyChance = s => Math.min(0.5, 0.02 * powerLvl(s, 'micro'));
+export const luckyMult = s => new Decimal(1 + 9 * luckyChance(s));
+// Compute — Data Centers
+export const dcMult = s => 1 + 0.25 * powerLvl(s, 'dc');
+// Ore — Steel Drill: pay 60s of Ore income (min 100 Ore) to warp one tab 30 min (+10/level) ahead; 10 min cooldown.
+export const DRILL_CD = 600;
+export const drillCost = s => Decimal.max(100, resRate(s, ORE).mul(60));
+export const drillSec = s => 1800 + 600 * powerLvl(s, 'drill');
+export function useDrill(s, i) {
+  if (!tabUnlocked(s, ORE) || !tabUnlocked(s, i) || cooldownLeft(s, 'drill') > 0) return false;
+  const c = drillCost(s); if (s.cur[ORE].lt(c)) return false;
+  s.cur[ORE] = fix(s.cur[ORE].sub(c));
+  const sec = drillSec(s); for (let n = 0; n < 60; n++) produce(s, i, sec / 60);
+  (s.cd || (s.cd = {})).drill = (s.clock || 0) + DRILL_CD;
+  settle(s); return true;
+}
+// Silicon — Sensors: auto-buyer per tab. The n-th costs 1K x 100^n Silicon. Once per second each active one buys
+// the cheapest unit of its tab that costs at most 10% of current ⚡.
+export const sensorCount = s => (s.sensor || []).filter(Boolean).length;
+export const sensorCost = s => pw(100, sensorCount(s)).mul(1e3);
+export function buySensor(s, i) {
+  if (!tabUnlocked(s, SI) || !tabUnlocked(s, i) || (s.sensor && s.sensor[i])) return false;
+  const c = sensorCost(s); if (s.cur[SI].lt(c)) return false;
+  s.cur[SI] = fix(s.cur[SI].sub(c)); s.sensor[i] = true; s.sensorOn[i] = true; return true;
+}
+export function toggleSensor(s, i) { if (!(s.sensor && s.sensor[i])) return false; s.sensorOn[i] = !s.sensorOn[i]; return true; }
+export function autoBuyOnce(s, i) {
+  let best = null; const budget = s.cur[ENERGY].mul(0.1);
+  for (let k = 0; k < TIERS; k++) if (canBuy(s, i, k)) { const c = unitCost(s, i, k); if (c.lte(budget) && (!best || c.lt(best.c))) best = { k, c }; }
+  return best ? buy(s, i, best.k, 1) : 0;
+}
+function autoBuy(s, dt) {
+  if (!s.sensor || !s.sensor.some(Boolean)) { s.sensorAcc = 0; return; }
+  s.sensorAcc = (s.sensorAcc || 0) + dt; const n = Math.min(60, Math.floor(s.sensorAcc)); s.sensorAcc -= Math.floor(s.sensorAcc);
+  for (let r = 0; r < n; r++) for (let i = 0; i < NT; i++) if (s.sensor[i] && s.sensorOn[i] && tabUnlocked(s, i)) autoBuyOnce(s, i);
+}
+
 // ---- save / load ------------------------------------------------------------------------------------
 export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' || k === 'offline' ? undefined : v)); // Decimals -> strings
 const fixMult = v => Decimal.max(1, fix(v));
@@ -426,6 +487,8 @@ export function load(raw) {
   s.research = Math.floor(num(raw.research));
   s.legacy = fix(raw.legacy); s.legacyTotal = Decimal.max(fix(raw.legacyTotal), s.legacy); s.prestiges = Math.floor(num(raw.prestiges));
   s.tree = cleanTree(raw.tree); s.ach = cleanAch(raw.ach);
+  s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
+  s.sensorAcc = Math.min(1, num(raw.sensorAcc));
   s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
   s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
   s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
@@ -438,6 +501,7 @@ export function load(raw) {
   return s;
 }
 const cleanTree = t => { const o = {}; if (t && typeof t === 'object') for (const n of TREE) { const l = Math.floor(num(t[n.id])); if (l > 0) o[n.id] = Math.min(l, n.max); } return o; };
+const cleanPw = p => { const o = {}; if (p && typeof p === 'object') for (const [id, P] of Object.entries(POWERS)) { const l = Math.floor(num(p[id])); if (l > 0) o[id] = Math.min(l, P.max); } return o; };
 const cleanAch = a => { const o = {}; if (a && typeof a === 'object') for (const x of ACHIEVEMENTS) if (a[x.id]) o[x.id] = a[x.id]; return o; };
 // Old (Money/Land) saves: fresh run, keeping only achievements, Legacy, prestige count and the Legacy tree.
 export function migrate(old) {

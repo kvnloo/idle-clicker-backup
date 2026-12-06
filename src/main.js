@@ -1,12 +1,15 @@
-import * as G from './game.js?v=25';
+import * as G from './game.js?v=26';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
 if (fresh) history.replaceState(null, '', location.pathname);
+// migrate saves from 3-tier versions
+for (const key of ['units', 'seen', 'prod']) if (s[key]) s[key] = s[key].map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(key === 'seen' ? false : 0); return r; });
+if (s.bonus && s.bonus.unit) s.bonus.unit = s.bonus.unit.map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(1); return r; });
 G.catchUp(s);
 let tab = 0;
 // remember which panels are collapsed
-for (const id of ['powerbox', 'legacybox', 'achbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
+for (const id of ['powerbox', 'legacybox', 'achbox', 'logbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
 const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
 const sid = crypto.randomUUID();
@@ -156,7 +159,7 @@ function render() {
   $('rbox').style.display = i === G.AI ? '' : 'none';
   if (i === G.AI) {
     costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], Math.max(0, net));
-    $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join('');
+    $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join('');
   }
   t.units.forEach((u, k) => {
     const id = `${i}_${k}`, vis = G.unitVisible(s, i, k);

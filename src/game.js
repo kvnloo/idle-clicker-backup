@@ -24,16 +24,16 @@ export function sellNow(s, i) { if (i < 1) return 0; const v = s.cur[i] * price(
 export const planetCost = s => 1e3 * 6 ** (s.planets || 0);
 export function colonize(s) { const si = TABS.findIndex(t => t.id === 'space'); if (!tabVisible(s, si) || s.cur[si] < planetCost(s)) return false; s.cur[si] -= planetCost(s); s.planets = (s.planets || 0) + 1; return true; }
 export const TABS = [
-  { id: 'money', cur: 'Money',        units: ['Workers', 'Managers', 'Companies'] },
-  { id: 'dirt',  cur: 'Dirt',         units: ['Diggers', 'Dig Crews', 'Excavation Firms'] },
-  { id: 'ore',   cur: 'Ore',          units: ['Ore Miners', 'Mine Shafts', 'Mining Towns'] },
-  { id: 'si',    cur: 'Silicon',      units: ['Refiners', 'Refineries', 'Industrial Parks'] },
-  { id: 'chip',  cur: 'Chips',        units: ['Fab Techs', 'Chip Fabs', 'Foundry Cities'] },
-  { id: 'comp',  cur: 'Compute',      units: ['Sysadmins', 'Server Racks', 'Data Centers'] },
-  { id: 'ai',    cur: 'Intelligence', units: ['Researchers', 'AI Labs', 'Frontier Models'] },
-  { id: 'space', cur: 'Stars',        units: ['Astronauts', 'Starships', 'Dyson Swarms'], needs: 'space' },
+  { id: 'money', cur: 'Money',        units: ['Workers', 'Managers', 'Companies', 'Conglomerates', 'Banks', 'Hedge Funds', 'Stock Exchanges', 'Central Banks', 'Trade Blocs', 'World Bank', 'Global Treasury', 'Galactic Reserve'] },
+  { id: 'dirt',  cur: 'Dirt',         units: ['Diggers', 'Dig Crews', 'Excavation Firms', 'Bulldozers', 'Strip Mines', 'Quarries', 'Tunnel Borers', 'Mountain Movers', 'Crust Drills', 'Mantle Taps', 'Planet Shapers', 'Core Extractors'] },
+  { id: 'ore',   cur: 'Ore',          units: ['Ore Miners', 'Mine Shafts', 'Mining Towns', 'Smelters', 'Ore Trains', 'Mega Mines', 'Ore Ports', 'Deep Mines', 'Asteroid Tugs', 'Belt Miners', 'Moon Mines', 'Planet Crackers'] },
+  { id: 'si',    cur: 'Silicon',      units: ['Refiners', 'Refineries', 'Industrial Parks', 'Crystal Growers', 'Wafer Plants', 'Purity Labs', 'Silicon Valleys', 'Clean Rooms', 'Isotope Sorters', 'Zero-G Refineries', 'Orbital Furnaces', 'Stellar Forges'] },
+  { id: 'chip',  cur: 'Chips',        units: ['Fab Techs', 'Chip Fabs', 'Foundry Cities', 'EUV Lines', 'Mega Fabs', 'Fab Clusters', 'Chiplet Hubs', 'Photonics Fabs', 'Atomic Printers', 'Quantum Fabs', 'Orbital Fabs', 'Dyson Fabs'] },
+  { id: 'comp',  cur: 'Compute',      units: ['Sysadmins', 'Server Racks', 'Data Centers', 'Hyperscalers', 'Supercomputers', 'Compute Grids', 'Undersea DCs', 'Arctic DCs', 'Orbital DCs', 'Lunar DCs', 'Matrioshka Shells', 'Planet Computers'] },
+  { id: 'ai',    cur: 'Intelligence', units: ['Researchers', 'AI Labs', 'Frontier Models', 'Agent Swarms', 'AGI Prototypes', 'AGI', 'ASI Seeds', 'ASI', 'Mind Clusters', 'Hive Minds', 'World Minds', 'Godlike AI'] },
+  { id: 'space', cur: 'Stars',        units: ['Astronauts', 'Starships', 'Dyson Swarms', 'Space Stations', 'Colony Ships', 'Star Lifters', 'Wormhole Gates', 'Galactic Hubs', 'Star Clusters', 'Galaxies', 'Superclusters', 'Universes'], needs: 'space' },
 ];
-export const NT = TABS.length, TIERS = 3;
+export const NT = TABS.length, TIERS = 12; // 12 tiers per tab, each builds the one below
 export const AI = TABS.findIndex(t => t.id === 'ai');
 export const isConverter = i => i >= 2; // Ore and up eat the previous component; Money and Dirt come from nothing
 // Money is the base currency (Swarm Sim's meat): EVERY unit is paid in Money + 1 acre (+ tier-below units).
@@ -42,7 +42,7 @@ export const scale = i => 5 ** i;
 export const workerCost = i => 10 * scale(i);
 export const unitCost = (i, k) => (k === 0 ? 10 : 810 * 90 ** (k - 1)) * scale(i);  // money: 10, 810, 72,900
 export const prevCost = k => (k === 0 ? 0 : 10 ** (k + 1));                          // 0, 100, 1000
-export const showAt = k => (k === 1 ? 10 : 5);
+export const showAt = k => (k === 1 ? 10 : 5); // next tier appears at this many of the one below
 export const baseRate = k => k + 1;                                                  // 1, 2, 3
 
 // AI Research: every purchase rolls a random breakthrough, forever. Cost x3 each time.

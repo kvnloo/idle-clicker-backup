@@ -1,10 +1,19 @@
-import * as G from './game.js?v=17';
+import * as G from './game.js?v=18';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
 if (fresh) history.replaceState(null, '', location.pathname);
 G.catchUp(s);
 let tab = 0;
+// ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
+const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
+const sid = crypto.randomUUID();
+const track = (type, extra = {}) => { try { navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra })); } catch {} };
+track('start');
+let lastInput = Date.now(); ['click', 'keydown', 'mousemove'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
+// counts as active if the tab is visible and the player did something in the last 5 minutes
+setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastInput < 300000) track('hb', { sec: 30 }); }, 30000);
+let maxTab = -1;
 
 const fmt = n => { if (!isFinite(n)) return '∞'; const a = Math.abs(n); if (a >= 1e6) return n.toExponential(2).replace('+', ''); if (a >= 100 || Number.isInteger(n)) return Math.floor(n).toLocaleString(); return n.toFixed(1); };
 const $ = id => document.getElementById(id);
@@ -21,7 +30,7 @@ const act = f => () => { f(); render(); save(); };
 $('office').onclick = act(() => G.upgradeOffice(s));
 $('expand').onclick = act(() => G.upgradeExpansion(s));
 $('research').onclick = act(() => G.research(s));
-$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); tab = 0; save(); render(); } };
+$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
 for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => G.buyTree(s, n.id)); $('tree').appendChild(b); }
 $('achbtn').onclick = () => { $('achpanel').style.display = $('achpanel').style.display === 'none' ? '' : 'none'; render(); };
@@ -57,7 +66,8 @@ G.TABS.forEach((t, i) => {
 { const b = document.createElement('button'); b.className = 'tab'; b.id = 'tabland'; b.onclick = () => { tab = 'land'; render(); }; $('tabs').appendChild(b); }
 
 function render() {
-  while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); toast(G.ACHIEVEMENTS.find(a => a.id === id)); }
+  while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); toast(G.ACHIEVEMENTS.find(a => a.id === id)); track('ach', { id }); }
+  for (let i = maxTab + 1; i < G.NT; i++) if (G.tabVisible(s, i)) { maxTab = i; track('tab', { tab: i }); }
   const pv = G.tabVisible(s, G.COMP);
   $('powerbox').style.display = pv ? '' : 'none';
   if (pv) {

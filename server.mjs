@@ -1,0 +1,60 @@
+// Tiny static server + anonymous play metrics. No dependencies.
+// POST /e {pid, sid, type, ...}  -> appended to $DATA/events.jsonl
+// GET  /stats?key=STATS_KEY      -> JSON summary (players, sessions, active time, progress)
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const ROOT = path.dirname(new URL(import.meta.url).pathname), DATA = process.env.DATA || '/data';
+const LOG = path.join(DATA, 'events.jsonl'), KEY = process.env.STATS_KEY || '';
+try { fs.mkdirSync(DATA, { recursive: true }); } catch {}
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+
+export function summarize(lines) {
+  const ev = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  const players = {}, sessions = {};
+  for (const e of ev) {
+    const p = players[e.pid] ||= { days: new Set(), active: 0, maxTab: 0, prestiges: 0, ach: 0, first: e.ts };
+    p.days.add(e.ts.slice(0, 10));
+    const s = sessions[e.sid] ||= { pid: e.pid, active: 0 };
+    if (e.type === 'hb') { s.active += e.sec || 0; p.active += e.sec || 0; }
+    if (e.type === 'tab') p.maxTab = Math.max(p.maxTab, e.tab);
+    if (e.type === 'prestige') p.prestiges++;
+    if (e.type === 'ach') p.ach++;
+  }
+  const P = Object.values(players), S = Object.values(sessions);
+  const med = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+  const min = x => +(x / 60).toFixed(1);
+  const tabNames = ['Money', 'Dirt', 'Ore', 'Silicon', 'Chips', 'Compute', 'Intelligence', 'Stars'];
+  const reached = {}; for (const p of P) { const n = tabNames[p.maxTab] || p.maxTab; reached[n] = (reached[n] || 0) + 1; }
+  return {
+    players: P.length, sessions: S.length,
+    avg_minutes_per_player: min(P.reduce((a, p) => a + p.active, 0) / (P.length || 1)),
+    median_minutes_per_player: min(med(P.map(p => p.active))),
+    avg_minutes_per_session: min(S.reduce((a, s) => a + s.active, 0) / (S.length || 1)),
+    returned_another_day: P.filter(p => p.days.size > 1).length,
+    played_over_10min: P.filter(p => p.active >= 600).length,
+    furthest_tab: reached, prestiged: P.filter(p => p.prestiges).length,
+    avg_achievements: +(P.reduce((a, p) => a + p.ach, 0) / (P.length || 1)).toFixed(1),
+  };
+}
+
+if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (req.method === 'POST' && u.pathname === '/e') {
+    let b = ''; req.on('data', c => { b += c; if (b.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try { const e = JSON.parse(b); if (typeof e.pid === 'string' && typeof e.type === 'string') {
+        const clean = { ts: new Date().toISOString(), pid: e.pid.slice(0, 40), sid: String(e.sid).slice(0, 40), type: e.type.slice(0, 20) };
+        for (const k of ['sec', 'tab', 'n']) if (typeof e[k] === 'number') clean[k] = e[k];
+        if (typeof e.id === 'string') clean.id = e.id.slice(0, 40);
+        fs.appendFileSync(LOG, JSON.stringify(clean) + '\n'); } } catch {}
+      res.writeHead(204).end();
+    }); return;
+  }
+  if (u.pathname === '/stats') {
+    if (!KEY || u.searchParams.get('key') !== KEY) return res.writeHead(403).end('forbidden');
+    const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean) : [];
+    return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(summarize(lines), null, 2));
+  }
+  let f = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname));
+  if (!f.startsWith(ROOT) || !/\.(html|js|css)$/.test(f) || /server\.mjs|test\.mjs/.test(f) || !fs.existsSync(f)) return res.writeHead(404).end('not found');
+  res.writeHead(200, { 'content-type': MIME[path.extname(f)] }).end(fs.readFileSync(f));
+}).listen(8080);

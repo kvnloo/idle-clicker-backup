@@ -1,3 +1,5 @@
-FROM nginx:alpine
-COPY index.html /usr/share/nginx/html/
-COPY src /usr/share/nginx/html/src
+FROM node:22-alpine
+WORKDIR /app
+COPY index.html server.mjs ./
+COPY src ./src
+CMD ["node", "server.mjs"]

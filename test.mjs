@@ -88,3 +88,10 @@ const T = G.newState(); T.intelEarned = 1e4 * 27; assert.ok(G.prestige(T)); asse
 assert.ok(G.buyTree(T, 'head')); assert.equal(T.units[0][0], 200); assert.equal(T.legacy, 1);
 T.intelEarned = 1e4 * 8; G.prestige(T); assert.equal(T.tree.head, 1); assert.equal(T.units[0][0], 200); assert.equal(T.legacyTotal, 5); assert.ok(T.ach.prestige || true);
 console.log('endgame ok');
+const { summarize } = await import('./server.mjs');
+const L = [
+  { ts: '2026-12-05T01:00:00Z', pid: 'a', sid: 's1', type: 'hb', sec: 30 }, { ts: '2026-12-05T01:01:00Z', pid: 'a', sid: 's1', type: 'hb', sec: 30 },
+  { ts: '2026-12-06T01:00:00Z', pid: 'a', sid: 's2', type: 'tab', tab: 4 }, { ts: '2026-12-05T01:00:00Z', pid: 'b', sid: 's3', type: 'hb', sec: 30 },
+].map(x => JSON.stringify(x));
+const S = summarize(L); assert.equal(S.players, 2); assert.equal(S.sessions, 3); assert.equal(S.returned_another_day, 1); assert.equal(S.furthest_tab.Chips, 1); assert.equal(S.avg_minutes_per_player, 0.8);
+console.log('metrics ok');

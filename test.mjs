@@ -107,3 +107,6 @@ const c0 = AB.units[0][0]; for (let n = 0; n < 10; n++) G.tick(AB, 1); assert.ok
 console.log('autobuild ok');
 
 const UA = G.newState(); UA.units[0][0] = 1e4; assert.ok(G.buyAllUpgrades(UA, 0) >= 2); console.log('buyall ok');
+
+const TT = G.newState(); TT.legacy = 1e6; const nb = G.buyAllTree(TT); assert.ok(nb > 20, 'buys many'); assert.ok(G.treeMult(TT, 0) > 100); assert.ok(TT.legacy >= 0);
+assert.ok(G.TREE.filter(t => t.max === Infinity).length >= 10, 'endless nodes'); console.log('tree ok', nb);

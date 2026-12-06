@@ -1,4 +1,4 @@
-import * as G from './game.js?v=29';
+import * as G from './game.js?v=30';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -46,6 +46,7 @@ $('expand').onclick = act(() => G.upgradeExpansion(s));
 $('research').onclick = act(() => G.research(s));
 $('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
+{ const b = document.createElement('button'); b.id = 'treeall'; b.className = 'wide'; b.textContent = '⬆ Buy all affordable Legacy upgrades (cheapest first)'; b.onclick = act(() => G.buyAllTree(s)); $('tree').appendChild(b); }
 for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => { if (['auto', 'autoInf'].includes(n.id) && G.treeLvl(s, n.id)) G.toggleAuto(s, n.id); else G.buyTree(s, n.id); }); $('tree').appendChild(b); }
 function toast(a) {
   const d = document.createElement('div'); d.className = 'toast';
@@ -94,7 +95,7 @@ function render() {
   for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
     const tog = ['auto', 'autoInf'].includes(n.id) && l;
     if (tog) { const off = s.autoOff && s.autoOff[n.id]; b.textContent = `${n.name}: ${off ? 'OFF' : 'ON'} (click to toggle) — ${n.desc}`; b.disabled = false; b.classList.toggle('off', !!off); continue; }
-    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
+    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
   const achGot = Object.keys(s.ach || {}).length;
   $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
   if ($('achbox').open) $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
@@ -170,7 +171,7 @@ function render() {
     $('n' + id).textContent = `${fmt(s.units[i][k])}${g ? `  (+${fmt(g)}/s)` : ''}`;
     const what = k === 0 ? (!G.isConverter(i) ? t.cur : `${t.cur} (eats ${fmt(G.ratio(s, i) * G.rate(s, i, k))} ${prev})`) : t.units[k - 1];
     const P = G.rateParts(s, i, k), tot = P.output * P.unit * P.tab * P.all * P.legacy;
-    const parts = [P.ach > 1 && `🏆 x${P.ach.toFixed(2)}`, P.fork > 1 && `Fork x3`, P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${fmt(P.legacy)}`].filter(Boolean);
+    const parts = [P.ach > 1 && `🏆 x${P.ach.toFixed(2)}`, P.fork > 1 && `Fork x3`, P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${fmt(P.legacy)}`, P.tree > 1 && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
     $('m' + id).innerHTML = `Multiplier: <b>x${fmt(tot)}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}`;
     $('d' + id).textContent = `Each makes ${fmt(G.rate(s, i, k))} ${what}/s. Cost: $${fmt(G.unitCost(i, k))}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre.`;
     const mb = G.maxBuy(s, i, k);

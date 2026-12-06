@@ -64,7 +64,7 @@ css(`
 @media (max-width:820px){
  .world .sky{flex-basis:40%}.world .bld{width:14%}
  .world .dock{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;gap:8px;padding:8px}.world .rail{grid-row:2;flex-direction:row;flex-wrap:wrap}.world .navb{flex:1;padding:8px 6px;text-align:center;font-size:12px}.world .mid{grid-row:3}
- .world .title{display:none}.world .read{padding:6px 12px}.world .read .big{font-size:32px}.world .u-ic{width:38px;height:38px}.world .title small{display:none}
+ .world .title{font-size:15px;left:10px;top:10px;-webkit-text-stroke-width:4px}.world .read{padding:6px 12px}.world .read .big{font-size:32px}.world .u-ic{width:38px;height:38px}.world .title small{display:none}
 }
 `);
 
@@ -107,7 +107,7 @@ export function mount(E, root) {
   const left = h('div', 'left'); left.style.cssText = 'display:flex;flex-direction:column;gap:8px';
   const read = h('div', 'read', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="chips"></div>`); left.appendChild(read); dock.appendChild(left);
   const chips = ERA_NAMES.map((n, i) => { const c = h('button', 'chip lock', `<img alt="${n}" src="${ASSET}hd/world_${BLD[i]}.webp">`, { type: 'button', title: n }); c.onclick = () => { E.manual(); E.setView(i); }; $('.chips', read).appendChild(c); return c; });
-  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { icon: (i) => `${ASSET}hd/world_${BLD[i]}.webp` });
+  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/world_${BLD[i]}@1x.webp`, icon: (i) => `${ASSET}hd/world_${BLD[i]}.webp` });
   const rail = h('div', 'rail'); dock.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');
@@ -128,7 +128,7 @@ export function mount(E, root) {
   E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Welcome back!<small>Away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} · your island made $${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''}.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); }; sky.appendChild(w); setTimeout(() => w.remove(), 9000); });
   let n = 0;
   E.on('frame', () => { const s = E.s, i = E.view, net = G.curNet(s, i);
-    setText($('.cur', read), `${G.TABS[i].cur}${i ? '' : ' · $'}`); setText($('.big', read), fmt(s.cur[i])); setText($('.rate', read), `${net.gte(0) ? '+' : ''}${fmt(net)}/s`); setText($('.sub', read), `$${fmt(s.cur[0])} · ${s.planets ? s.planets + ' planets' : 'no planets yet'}`);
+    setText($('.cur', read), `${G.TABS[i].cur}${i ? '' : ' · $'}`); setText($('.big', read), fmt(s.cur[i])); setText($('.rate', read), `${net.gte(0) ? '+' : ''}${fmt(net)}/s`); setText($('.sub', read), `$${fmt(s.cur[0])} · ${s.planets ? s.planets + ' planets · ' : ''}${fmt(s.land)} acres`);
     setText($('small', title), `your island · ${fmt(s.land)} acres`);
     chips.forEach((c, k) => { c.classList.toggle('lock', !G.tabVisible(s, k)); c.classList.toggle('cur', k === i); }); if (++n % 15 === 0) syncWorld(); });
   syncWorld();

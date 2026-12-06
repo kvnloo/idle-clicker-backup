@@ -101,7 +101,7 @@ export function mount(E, root) {
   const erow = h('div', 'era-row'); const eb = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', String(i + 1), { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; erow.appendChild(b); return b; }); left.appendChild(erow);
   const meter = $('.meter', lcd); for (let i = 0; i < 20; i++) meter.appendChild(h('i'));
   bench.appendChild(left);
-  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}hd/atelier_${ST[i]}.webp` });
+  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/atelier_${ST[i]}@1x.webp`, icon: (i, k) => `${ASSET}hd/atelier_${ST[i]}.webp` });
   const rail = h('div', 'rail'); bench.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');

@@ -101,6 +101,9 @@ export function makePanels(E, host, opts = {}) {
   E.panel = E.panel || 'build';
   // ---- build: tab tools + one row per visible tier ----
   const b = secs.build; const tools = h('div', 'pn-tools'); b.appendChild(tools);
+  const chain = h('div', 'pn-chain'); b.insertBefore(chain, tools);
+  const cn = []; for (let i = 0; i < G.NT; i++) { if (i) chain.appendChild(h('i', 'ch-ar', '›')); const n = h('div', 'ch-n', `<img alt="" draggable="false" src="${opts.chain ? opts.chain(i) : ''}"><b></b><span></span>`); n.title = G.TABS[i].cur; n.onclick = () => { E.manual(); E.setView(i); }; chain.appendChild(n); cn.push(n); }
+  reg(() => { const s = s0(), v = E.view; cn.forEach((n, i) => { const vis = G.tabVisible(s, i); n.classList.toggle('lock', !vis); n.classList.toggle('cur', i === v); n.classList.toggle('src', i === v - 1); n.classList.toggle('dst', i === v + 1); n.classList.toggle('starve', !!(vis && G.isConverter(i) && s.starved[i])); if (vis) { setText($('b', n), fmt(s.cur[i])); setText($('span', n), G.TABS[i].cur); } }); });
   const flow = h('div', 'pn-flow'); tools.appendChild(flow);
   const sellRow = h('div', 'pn-row2'); const bSell = h('button', 'pn-btn sm', '', { type: 'button' }), bSellNow = h('button', 'pn-btn sm', '', { type: 'button' }), bLogi = h('button', 'pn-btn sm', '', { type: 'button' }), bUpAll = h('button', 'pn-btn sm', '', { type: 'button' }), bPlanet = h('button', 'pn-btn sm', '', { type: 'button' });
   sellRow.append(bSell, bSellNow, bLogi, bUpAll, bPlanet); tools.appendChild(sellRow);
@@ -183,7 +186,12 @@ export function makePanels(E, host, opts = {}) {
   let n = 0; E.on('frame', () => { if (++n % 3) return; for (const f of upd) { try { f(); } catch (e) { console.error(e); } } });
   show(E.panel); return { show, root, secs };
 }
-css(`.pn-btn{font:inherit;cursor:pointer;touch-action:manipulation}.pn-btn:disabled{cursor:default}
+css(`.pn-chain{display:flex;align-items:center;gap:2px;margin:0 0 8px;padding:6px 4px;overflow-x:auto;scrollbar-width:none;border-radius:14px;background:rgba(0,0,0,.06)}.pn-chain::-webkit-scrollbar{display:none}
+.ch-n{flex:1 0 46px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;border-radius:12px;cursor:pointer;transition:background var(--m-base) var(--m-out),opacity var(--m-base);font-size:10px;line-height:1.15;min-width:44px;touch-action:manipulation}
+.ch-n img{width:30px;height:30px;object-fit:contain}.ch-n b{font-size:11px;font-variant-numeric:tabular-nums}.ch-n span{opacity:.7;font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+.ch-n.lock{opacity:.28;pointer-events:none;filter:grayscale(1)}.ch-n.cur{background:rgba(255,255,255,.5);box-shadow:0 0 0 2px currentColor}.ch-n.src,.ch-n.dst{background:rgba(255,255,255,.22)}.ch-n.starve b{color:#c0381a}
+.ch-ar{opacity:.4;font-style:normal;font-size:16px}
+.pn-btn{font:inherit;cursor:pointer;touch-action:manipulation}.pn-btn:disabled{cursor:default}
 .pn-list{display:flex;flex-direction:column;gap:8px}.u{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
 .u-ic{width:52px;height:52px;object-fit:contain;pointer-events:none}.u-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.u-n{font-variant-numeric:tabular-nums;font-size:.85em;opacity:.85}
 .u-sub{font-size:.76em;opacity:.78;margin-top:2px}.u-bar{height:5px;border-radius:9px;margin-top:6px;overflow:hidden}.u-bar i{display:block;height:100%;width:0;transition:width .25s}

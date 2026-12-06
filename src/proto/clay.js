@@ -124,7 +124,7 @@ export function mount(E, root) {
   const left = h('div', 'left'); const read = h('div', 'read slab', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="eras"></div>`); left.appendChild(read); deck.appendChild(left);
   const eras = $('.eras', read); const eraB = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', `<img alt="${n}" src="${ASSET}hd/clay_${HERO[i]}.webp">`, { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; eras.appendChild(b); return b; });
   const mid = h('div', 'mid'); deck.appendChild(mid);
-  const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}hd/clay_${k % 3 === 1 ? HERO[i] : FOLK[i]}@1x.webp` });
+  const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/clay_${HERO[i]}@1x.webp`, icon: (i, k) => `${ASSET}hd/clay_${k % 3 === 1 ? HERO[i] : FOLK[i]}@1x.webp` });
   const rail = h('div', 'rail'); deck.appendChild(rail); const nav = h('div', 'nav'); rail.appendChild(nav);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; nav.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id)));

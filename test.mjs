@@ -180,3 +180,5 @@ console.log('land buy-max ok', nOff);
 
 { const P = G.newState(); P.seen.forEach(a => a.fill(true)); P.power = 600; assert.ok(G.useAbility(P, 'overclock')); assert.ok(!G.useAbility(P, 'overclock'), 'cooldown'); for (let n = 0; n < 301; n++) G.tick(P, 1); P.power = 600; assert.ok(G.useAbility(P, 'overclock'));
   const U = G.newState(); U.tree = { autoUp: 1 }; U.units[0][0] = U.units[0][0].constructor.fromNumber ? U.units[0][0].add(1e4) : 1e4; for (let n = 0; n < 6; n++) G.tick(U, 1); assert.ok(U.prod[0][0] > 0, 'auto-upgrade'); console.log('cooldown+autoup ok'); }
+
+{ const M = G.newState(); M.units[0][0] = M.units[0][0].add(1e9); assert.ok(G.buyMaxProd(M, 0, 0) >= 3); const L2 = G.newState(); L2.tree = { autoUp: 1 }; L2.cur[0] = L2.cur[0].add(1e9); for (let n = 0; n < 6; n++) G.tick(L2, 1); assert.ok(L2.office > 0, 'auto land'); console.log('maxprod+autoland ok'); }

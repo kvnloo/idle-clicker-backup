@@ -28,3 +28,4 @@ summary{cursor:pointer;padding:.3rem 0;list-style:revert}details.card>summary{fo
 
 /* fixed-height status lines so the layout below never shifts */
 [id^=intro]{min-height:3.2em;margin:.4rem 0}.flow{height:1.6em;line-height:1.6em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.row{display:flex;gap:.3rem;align-items:stretch}.row .wide{flex:1}.row button:last-child{min-width:70px}

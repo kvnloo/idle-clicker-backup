@@ -124,7 +124,7 @@ export const TREE = [
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => pw(2, l).mul(3) },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => new Decimal(1 + l) },
   { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => pw(2, l).mul(2) },
-  { id: 'autoUp',  name: 'Auto-Upgrade',       desc: 'Every 5s, buys all affordable Output + Logistics upgrades in every tab (toggle)', max: 1, cost: c(15) },
+  { id: 'autoUp',  name: 'Auto-Upgrade',       desc: 'Every 5s, buys all affordable Output + Logistics upgrades in every tab, plus Land Offices/Expansions costing under 10% of your Money (toggle)', max: 1, cost: c(15) },
   { id: 'cheapR',  name: 'Open Research',      desc: 'AI Research costs x0.5',                             max: 1,  cost: c(5) },
   // ---- endless upgrades (Idle Slayer-style: always something to buy) ----
   { id: 'compound', name: 'Compound Interest',  desc: 'All production x2 per level',                        max: Infinity, cost: l => pw(10, l).mul(10) },
@@ -287,6 +287,12 @@ const buyGeo = (s, g, key) => { const n = geoAfford(g, s[key], s.cur[0]); if (!n
   s.cur[0] = Decimal.max(0, s.cur[0].sub(geoSum(g, s[key], n))); s[key] += n; return n; };
 export const buyMaxOffice = s => buyGeo(s, OFFICE, 'office');
 export const buyMaxExpansion = s => buyGeo(s, EXPANSION, 'expansion');
+// Auto-Upgrade for land: keep buying a level while it costs <= 10% of current Money
+export function autoLand(s) { let n = 0;
+  while (n < 1000 && officeCost(s).lte(s.cur[0].mul(0.1)) && upgradeOffice(s)) n++;
+  while (n < 2000 && expansionCost(s).lte(s.cur[0].mul(0.1)) && upgradeExpansion(s)) n++;
+  return n; }
+export function buyMaxProd(s, i, k) { let n = 0; while (n < 1000 && upgradeProd(s, i, k)) n++; return n; }
 
 // ---- units ------------------------------------------------------------------------------------
 // Which currency pays for unit (i,k): everything is paid in Money.
@@ -421,7 +427,7 @@ function tickInner(s, dt, skipAuto) {
     // Money and acres — whichever is tighter limits it — so it never eats your stockpile.
     const on = id => treeLvl(s, id) && !(s.autoOff && s.autoOff[id]);
     s.upAcc = (s.upAcc || 0) + dt;
-    if (s.upAcc >= 5) { s.upAcc = 0; if (on('autoUp')) buyAllUpgrades(s); }
+    if (s.upAcc >= 5) { s.upAcc = 0; if (on('autoUp')) { buyAllUpgrades(s); autoLand(s); } }
     s.autoAcc = (s.autoAcc || 0) + dt;
     if (s.autoAcc >= 1 && (on('auto') || on('autoInf'))) {
       const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;

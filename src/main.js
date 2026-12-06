@@ -1,4 +1,4 @@
-import * as G from './game.js?v=38';
+import * as G from './game.js?v=39';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // G.load migrates old saves (plain numbers / nulls, 3-tier layouts, runaway Legacy) into Decimal state.
@@ -80,7 +80,7 @@ G.TABS.forEach((t, i) => {
     <div class="card" id="c${i}_${k}"><h3>${u} <span id="n${i}_${k}"></span></h3><p id="d${i}_${k}"></p><p class="mult" id="m${i}_${k}"></p>
     <button id="b${i}_${k}"></button><button id="bm${i}_${k}"></button>
     <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span>
-    <button id="pr${i}_${k}" class="wide"></button></div>`).join('');
+    <div class="row"><button id="pr${i}_${k}" class="wide"></button><button id="prm${i}_${k}">Max</button></div></div>`).join('');
   $(`upall${i}`).onclick = act(() => G.buyAllUpgrades(s, i));
   $(`sell${i}`).onclick = act(() => G.toggleSell(s, i));
   $(`sellnow${i}`).onclick = act(() => G.sellNow(s, i));
@@ -90,6 +90,7 @@ G.TABS.forEach((t, i) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, 1));
     $(`bm${i}_${k}`).onclick = act(() => G.buy(s, i, k, Infinity));
     $(`pr${i}_${k}`).onclick = act(() => G.upgradeProd(s, i, k));
+    $(`prm${i}_${k}`).onclick = act(() => G.buyMaxProd(s, i, k));
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
     $(`q${i}_${k}`).onkeydown = e => { if (e.key === 'Enter') $(`bq${i}_${k}`).click(); };
   });
@@ -202,7 +203,7 @@ function renderInner() {
     const mb = G.maxBuy(s, i, k);
     $('b' + id).textContent = mb.gte(1) ? 'Buy 1' : "Can't buy"; $('bm' + id).textContent = `Buy max (${fmt(mb)})`;
     $('b' + id).disabled = $('bm' + id).disabled = $('bq' + id).disabled = mb.lt(1);
-    const pv = G.prodVisible(s, i, k); $('pr' + id).style.display = pv ? '' : 'none';
+    const pv = G.prodVisible(s, i, k); $('pr' + id).style.display = pv ? '' : 'none'; $('prm' + id).style.display = pv ? '' : 'none'; $('prm' + id).disabled = !(pv && s.units[i][k].gte(G.prodCost(s, i, k)));
     if (pv) costBtn($('pr' + id), `${u} output x2 (level ${s.prod[i][k]}): ${fmt(G.prodCost(s, i, k))} ${u}`, G.prodCost(s, i, k), s.units[i][k], g);
   });
 }

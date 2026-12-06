@@ -1,4 +1,4 @@
-body{font-family:system-ui;background:#111;color:#eee;margin:2rem;max-width:900px}.big{font-size:1.6rem}.muted{opacity:.6}
+body{font-family:system-ui;background:#111;color:#eee;margin:2rem;max-width:none}.big{font-size:1.6rem}.muted{opacity:.6}
 .card{border:1px solid #333;border-radius:8px;padding:.6rem 1rem;margin:.6rem 0}.card h3{margin:.2rem 0}.card p{margin:.3rem 0;color:#aaa}
 #upgrades button{background:#a62;display:block;margin:.4rem 0}
 button{background:#2a6;color:#fff;border:0;padding:.4rem .7rem;border-radius:4px;cursor:pointer;margin-right:.3rem}button:disabled{background:#444;color:#888;cursor:default}
@@ -22,3 +22,6 @@ body{font-variant-numeric:tabular-nums}
 .tab{width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .card h3 span,#status{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95em}
 summary{cursor:pointer;padding:.3rem 0;list-style:revert}details.card>summary{font-size:1.05rem}
+
+#tabs{flex-wrap:nowrap}.tab{flex:1 1 0;width:auto;min-width:0;padding:.4rem .3rem;line-height:1.25}
+.tab small{display:block;font-size:.72rem;opacity:.75}.tab b{display:block;font-size:1rem;white-space:nowrap}

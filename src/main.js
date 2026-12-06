@@ -1,4 +1,4 @@
-import * as G from './game.js?v=26';
+import * as G from './game.js?v=27';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -101,7 +101,7 @@ function render() {
     const v = G.tabVisible(s, i), tb = $('tab' + i);
     tb.style.display = v ? '' : 'none';
     const tm = G.bonus(s).tab[i];
-    tb.textContent = (i === 0 ? `$${fmt(s.cur[i])}` : `${fmt(s.cur[i])} ${t.cur}`) + (tm > 1 ? ` ⚡x${fmt(tm)}` : '');
+    tb.innerHTML = `<small>${t.cur}${tm > 1 ? ` ⚡x${fmt(tm)}` : ''}</small><b>${i === 0 ? '$' : ''}${fmt(s.cur[i])}</b>`;
     tb.classList.toggle('on', tab === i);
     $('pane' + i).style.display = tab === i ? '' : 'none';
   });
@@ -109,7 +109,7 @@ function render() {
   $('prestige').style.display = pg >= 1 || s.legacy ? '' : 'none';
   $('prestige').disabled = pg < 1;
   $('prestige').textContent = `Singularity (prestige): +${pg} Legacy. Now ${s.legacy || 0} Legacy = x${G.prestigeMult(s).toFixed(1)} all production`;
-  $('tabland').textContent = `${fmt(s.land)} acres`; $('tabland').classList.toggle('on', tab === 'land');
+  $('tabland').innerHTML = `<small>Land</small><b>${fmt(s.land)}</b>`; $('tabland').classList.toggle('on', tab === 'land');
   $('paneland').style.display = tab === 'land' ? '' : 'none';
   $('status').textContent = `$${fmt(s.cur[0])} (${G.curNet(s, 0) >= 0 ? '+' : ''}${fmt(G.curNet(s, 0))}/s) · Land ${fmt(s.land)} acres (+${fmt(G.landRate(s))}/s)`;
 

@@ -119,19 +119,19 @@ export function mount(E, root) {
   E.on('ach', ({ a }) => { toast(toasts, `<b>🏆 ${a.name}</b><small>${a.desc}</small>`); sfx.unlock(); });
   E.on('upgrade', () => sfx.buy()); E.on('land', () => sfx.click('click'));
   E.on('buy', ({ i }) => { const p = posPx(i); fx.burst(p.x, p.y + 10, 'bead', 6, [RES[i]]); });
-  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Shift resumed<small>Away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} · the line produced $${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''}.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); }; top.appendChild(w); setTimeout(() => w.remove(), 9000); });
+  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Shift resumed<small>Away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} · the line produced ⚡${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''}.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); }; top.appendChild(w); setTimeout(() => w.remove(), 9000); });
 
   let t = 0;
   E.on('frame', ({ real }) => {
-    t += real; const s = E.s, i = E.view, net = G.curNet(s, i);
-    setText($('.cur', lcd), `${G.TABS[i].cur}${i ? '' : ' · USD'}`); setText($('.big', lcd), fmt(s.cur[i])); setText($('.rate', lcd), `${net.gte(0) ? '+' : ''}${fmt(net)} /s`); setText($('.sub', lcd), `$${fmt(s.cur[0])} · ${fmt(s.land)} ac${s.planets ? ` · ${s.planets} planets` : ''}`);
+    t += real; const s = E.s, i = E.view, net = E.net(i);
+    setText($('.cur', lcd), `${G.TABS[i].cur}`); setText($('.big', lcd), fmt(s.cur[i])); setText($('.rate', lcd), `${net.gte(0) ? '+' : ''}${fmt(net)} /s`); setText($('.sub', lcd), `⚡ ${fmt(s.cur[0])} · ${fmt(E.net(0))}/s${s.prestiges ? ` · rank ${s.prestiges}` : ''}`);
     let low = 1;
     for (let k = 0; k < 8; k++) {
       const v = G.tabVisible(s, k); stns[k].classList.toggle('lock', !v); stns[k].classList.toggle('cur', k === i); eb[k].classList.toggle('lock', !v); eb[k].classList.toggle('cur', k === i);
       const eff = k >= 2 ? (s.effS && s.effS[k] != null ? s.effS[k] : s.eff && s.eff[k] != null ? s.eff[k] : 1) : 1; const starved = v && k >= 2 && eff < .9; if (v && k >= 2 && eff < low) low = eff; stns[k].classList.toggle('hot', starved);
       setText($('.cnt', stns[k]), v ? fmt(s.cur[k]) : '');
     }
-    for (let k = 0; k < 7; k++) { const p = pipes[k], on = G.tabVisible(s, k + 1), out = G.curNet(s, k + 1).abs(); const eff = k + 1 >= 2 ? (s.effS && s.effS[k + 1] != null ? s.effS[k + 1] : s.eff && s.eff[k + 1] != null ? s.eff[k + 1] : 1) : 1;
+    for (let k = 0; k < 7; k++) { const p = pipes[k], on = G.tabVisible(s, k + 1), out = E.net(k + 1).abs(); const eff = k + 1 >= 2 ? (s.effS && s.effS[k + 1] != null ? s.effS[k + 1] : s.eff && s.eff[k + 1] != null ? s.eff[k + 1] : 1) : 1;
       const speed = on ? 10 + 18 * Math.min(1, Math.log10(1 + out.toNumber()) / 8) : 0; p.off -= speed * real * (E.speed > 1 ? Math.min(3, 1 + Math.log10(E.speed)) : 1); p.flow.style.strokeDashoffset = p.off; p.flow.style.opacity = on ? (eff < .9 ? .5 : 1) : 0; p.flow.setAttribute('stroke', eff < .9 ? '#ff6a3a' : RES[k]); p.flow.style.strokeDasharray = eff < .9 ? '0.8 6' : '1.6 4'; p.base.style.opacity = on ? 1 : .35; }
     const on = Math.round(20 * low); meter.classList.toggle('low', low < .9); [...meter.children].forEach((b, k) => b.classList.toggle('on', k < on));
   });

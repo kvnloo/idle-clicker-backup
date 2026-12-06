@@ -1,6 +1,6 @@
 // Shared kit for the three pretotypes: DOM helpers, particles, floaters, code-rendered SFX, demo pill, and the data-driven game panels.
 // Panels only READ/CALL src/game.js through the engine. Each theme supplies its own skin + layout; the logic is shared so all three stay faithful.
-import { G, fmt, clock } from './engine.js';
+import { G, Ads, fmt, clock, BUY_MODES } from './engine.js';
 
 export const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const E_SPEED = () => (window.__proto && window.__proto.E && window.__proto.E.demo ? window.__proto.E.speed : 1);
@@ -10,7 +10,7 @@ export function css(text) { const s = document.createElement('style'); s.textCon
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const ASSET = 'assets/';
-export const ERA_NAMES = ['Money', 'Dirt', 'Ore', 'Silicon', 'Chips', 'Compute', 'Intelligence', 'Stars'];
+export const ERA_NAMES = G.TABS.map(t => t.cur);
 const setText = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } };
 const setHTML = (el, t) => { if (el._t !== t) { el._t = t; el.innerHTML = t; } };
 const setDis = (el, v) => { if (el.disabled !== v) el.disabled = v; };
@@ -102,113 +102,166 @@ css(`.demo-pill{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 u
 .dp-speed{display:inline-flex;gap:2px}.dp-s{padding:6px 7px;border-radius:99px;opacity:.6}.dp-s.on{opacity:1}`);
 
 // ---------------- panels (shared logic; themes skin via classes) ----------------
-// opts.icon(i,k) -> image url for a unit row, opts.names for nav, opts.toastHost for achievements
-export const NAV = [['build', 'Build'], ['land', 'Land'], ['lab', 'Lab'], ['power', 'Power'], ['legacy', 'Legacy'], ['awards', 'Awards']];
+// opts.icon(i,k) -> image url for a unit row, opts.chain(i) for the tab strip. Screens follow docs/REFERENCE-SCREENS.md.
+export const NAV = [['build', 'Build'], ['lab', 'Lab'], ['power', 'Power'], ['heroes', 'Heroes'], ['goals', 'Goals'], ['awards', 'Awards'], ['stats', 'Stats'], ['options', 'Options']];
+const RARITY = ['Common', 'Rare', 'Epic', 'Legendary'];
+// Legacy tree node -> hero card: role (AdVenture Ages roles), icon, rarity by cost tier
+const HERO_ROLE = { head: ['automate', '🏁'], speed20: ['speed', '⏩'], power: ['power', '🔋'], cheapR: ['discount', '🔬'], compound: ['power', '📈'], eureka: ['luck', '💡'], grid2: ['power', '🌐'], offline: ['automate', '🌙'], fastR: ['discount', '📚'], seed: ['automate', '🌱'] };
+const heroOf = n => { const [role, icon] = HERO_ROLE[n.id] || ['power', (G.TABS.find(t => 'm_' + t.id === n.id) || {}).icon || '⭐']; return { role, icon }; };
+// per-achievement progress 0..1 for the "next goal" bar (where the game exposes a number)
+const GOAL_PROG = {
+  e1m: s => lg(s.cur[0], 1e6), e1b: s => lg(s.cur[0], 1e9), e1t: s => lg(s.cur[0], 1e12), e1qi: s => lg(s.cur[0], 1e18),
+  research10: s => s.research / 10, research25: s => s.research / 25, eup10: s => s.eup.reduce((a, b) => a + b, 0) / 10,
+  mile5: s => G.MILESTONES.filter(m => G.msReached(s, m)).length / 5, comp1m: s => lg(s.earned[G.COMP], 1e6), units1m: s => lg(totalUnitsOf(s), 1e6), ability25: s => (s.abilitiesUsed || 0) / 25, prestige5: s => (s.prestiges || 0) / 5,
+};
+const lg = (v, t) => { const x = G.D(v); return x.lte(1) ? 0 : clamp(x.log10() / Math.log10(t), 0, 1); };
+const totalUnitsOf = s => s.units.reduce((a, r) => r.reduce((b, v) => b.add(v), a), G.D(0));
+export const nextGoals = (s, n = 3) => G.ACHIEVEMENTS.filter(a => !(s.ach && s.ach[a.id])).slice(0, n).map(a => ({ a, p: GOAL_PROG[a.id] ? clamp(GOAL_PROG[a.id](s), 0, 1) : null }));
+const tipEl = h('div', 'pn-tip'); tipEl.style.display = 'none'; document.body.appendChild(tipEl);
+export function tip(el, html) {
+  const show = () => { const t = typeof html === 'function' ? html() : html; tipEl.innerHTML = t; tipEl.style.display = 'block'; const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, hh = tipEl.offsetHeight; let x = clamp(r.left + r.width / 2 - w / 2, 6, innerWidth - w - 6), y = r.top - hh - 8; if (y < 6) y = r.bottom + 8; tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px'; };
+  const hide = () => { tipEl.style.display = 'none'; };
+  el.addEventListener('pointerenter', show); el.addEventListener('pointerleave', hide); el.addEventListener('focus', show); el.addEventListener('blur', hide); el.addEventListener('pointerup', () => setTimeout(hide, 1600));
+}
 export function makePanels(E, host, opts = {}) {
   const s0 = () => E.s; const root = h('div', 'pn'); host.appendChild(root);
+  const goal = h('button', 'pn-goal', `<span class="gl-t"></span><span class="gl-bar"><i></i></span>`, { type: 'button', title: 'Next goal' }); goal.onclick = () => show('goals'); root.appendChild(goal);
   const secs = {}; for (const [id] of NAV) { secs[id] = h('section', 'pn-sec pn-' + id); root.appendChild(secs[id]); }
   const upd = []; const reg = f => upd.push(f);
   E.panel = E.panel || 'build';
-  // ---- build: tab tools + one row per visible tier ----
-  const b = secs.build; const tools = h('div', 'pn-tools'); b.appendChild(tools);
-  const chain = h('div', 'pn-chain'); b.insertBefore(chain, tools);
+  reg(() => { const g = nextGoals(s0(), 1)[0]; if (!g) { setText($('.gl-t', goal), '🏆 Every goal complete'); $('.gl-bar i', goal).style.width = '100%'; return; } setText($('.gl-t', goal), `Next goal: ${g.a.name} · ${g.a.desc}`); $('.gl-bar i', goal).style.width = (g.p == null ? 0 : g.p * 100) + '%'; $('.gl-bar', goal).style.display = g.p == null ? 'none' : ''; });
+  // ---- build: tab strip, buy x1/x10/x100/max toggle, upgrade icon row, one card per visible tier ----
+  const b = secs.build; const chain = h('div', 'pn-chain'); b.appendChild(chain);
   const cn = []; for (let i = 0; i < G.NT; i++) { if (i) chain.appendChild(h('i', 'ch-ar', '›')); const n = h('div', 'ch-n', `<img alt="" draggable="false" src="${opts.chain ? opts.chain(i) : ''}"><b></b><span></span>`); n.title = G.TABS[i].cur; n.onclick = () => { E.manual(); E.setView(i); }; chain.appendChild(n); cn.push(n); }
-  reg(() => { const s = s0(), v = E.view; cn.forEach((n, i) => { const vis = G.tabVisible(s, i); n.classList.toggle('lock', !vis); n.classList.toggle('cur', i === v); n.classList.toggle('src', i === v - 1); n.classList.toggle('dst', i === v + 1); n.classList.toggle('starve', !!(vis && G.isConverter(i) && s.starved[i])); if (vis) { setText($('b', n), fmt(s.cur[i])); setText($('span', n), G.TABS[i].cur); } }); if (chain._v !== v) { chain._v = v; const c = cn[v]; if (c && chain.scrollWidth > chain.clientWidth) chain.scrollTo({ left: c.offsetLeft - chain.clientWidth / 2 + c.offsetWidth / 2, behavior: 'smooth' }); } });
+  reg(() => { const s = s0(), v = E.view; cn.forEach((n, i) => { const vis = G.tabVisible(s, i); n.classList.toggle('lock', !vis); n.classList.toggle('cur', i === v); if (vis) { setText($('b', n), fmt(s.cur[i])); setText($('span', n), G.TABS[i].cur); } }); if (chain._v !== v) { chain._v = v; const c = cn[v]; if (c && chain.scrollWidth > chain.clientWidth) chain.scrollTo({ left: c.offsetLeft - chain.clientWidth / 2 + c.offsetWidth / 2, behavior: 'smooth' }); } });
+  const tools = h('div', 'pn-tools'); b.appendChild(tools);
   const flow = h('div', 'pn-flow'); tools.appendChild(flow);
-  const sellRow = h('div', 'pn-row2'); const bSell = h('button', 'pn-btn sm', '', { type: 'button' }), bSellNow = h('button', 'pn-btn sm', '', { type: 'button' }), bLogi = h('button', 'pn-btn sm', '', { type: 'button' }), bUpAll = h('button', 'pn-btn sm', '', { type: 'button' }), bPlanet = h('button', 'pn-btn sm', '', { type: 'button' });
-  sellRow.append(bSell, bSellNow, bLogi, bUpAll, bPlanet); tools.appendChild(sellRow);
-  bSell.onclick = () => E.toggleSell(E.view); bSellNow.onclick = () => E.sellNow(E.view); bLogi.onclick = () => E.logistics(E.view); bUpAll.onclick = () => E.upgradeAll(E.view); bPlanet.onclick = () => E.colonize();
+  const modes = h('div', 'pn-modes', '<span>Buy</span>'); const modeB = BUY_MODES.map(([k]) => { const x = h('button', 'pn-mode', k === 'max' ? 'Max' : '×' + k, { type: 'button', 'data-m': k }); x.onclick = () => E.setBuyMode(k); modes.appendChild(x); return x; }); tools.appendChild(modes);
+  E.on('buymode', () => modeB.forEach(x => x.classList.toggle('on', x.dataset.m === E.buyMode))); modeB.forEach(x => x.classList.toggle('on', x.dataset.m === E.buyMode));
+  const iconRow = h('div', 'pn-icons'); b.appendChild(iconRow); let iconSig = '', iconItems = [];
+  const mkIcon = (txt, cls, tipf, onclick, can) => { const x = h('button', 'pn-ico ' + cls, txt, { type: 'button' }); tip(x, tipf); if (onclick) x.onclick = () => { E.manual(); onclick(); }; x._can = can; iconRow.appendChild(x); iconItems.push(x); return x; };
+  function buildIcons(s, i) {
+    iconRow.innerHTML = ''; iconItems = []; const T = G.TABS[i];
+    if (i > 0) mkIcon(`⚡<small>×${2 ** s.eup[i]}</small>`, 'eup', () => `<b>${T.cur} → ⚡ upgrade #${s.eup[i] + 1}</b>Doubles all ⚡ production.<br>Costs ${fmt(G.eupCost(s, i))} ${T.cur} (you have ${fmt(s.cur[i])}).`, () => E.buyEup(i), () => s0().cur[i].gte(G.eupCost(s0(), i)));
+    for (const [id, P] of Object.entries(G.POWERS)) if (P.tab === i) mkIcon(`${P.icon}<small>L${G.powerLvl(s, id)}</small>`, 'pow', () => `<b>${P.name} L${G.powerLvl(s0(), id)}</b>${P.desc}<br>Next: ${fmt(G.powerCost(s0(), id))} ${T.cur}`, () => E.buyPower(id), () => G.powerLvl(s0(), id) < P.max && s0().cur[i].gte(G.powerCost(s0(), id)));
+    if (i === G.ORE) mkIcon(`🔩<small>drill</small>`, 'pow', () => `<b>Steel Drill warp</b>Run ${Math.round(G.drillSec(s0()) / 60)} min of production at once.<br>Costs ${fmt(G.drillCost(s0()))} Ore, ${Math.ceil(G.cooldownLeft(s0(), 'drill'))}s cooldown left.`, () => E.useDrill(E.view), () => G.cooldownLeft(s0(), 'drill') <= 0 && s0().cur[G.ORE].gte(G.drillCost(s0())));
+    if (i === G.SI) mkIcon(`📡<small>${G.sensorCount(s)}</small>`, 'pow', () => `<b>Sensor (auto-buyer)</b>Buys the cheapest card in a tab ≤10% of ⚡, once a second.<br>Next sensor: ${fmt(G.sensorCost(s0()))} Silicon`, () => E.buySensor(E.view), () => !(s0().sensor && s0().sensor[E.view]) && s0().cur[G.SI].gte(G.sensorCost(s0())));
+    for (const m of G.MILESTONES) if (m.i === i) mkIcon(`★`, 'ms ' + (G.msReached(s, m) ? 'got' : ''), () => `<b>${m.name}</b>${m.desc}<br>${G.msReached(s0(), m) ? 'Reached' : `Reach ${fmt(m.at)} ${T.cur} this run (${fmt(s0().earned[i])})`}`, null, null);
+    G.breakthroughsFor(s, i).slice(-10).forEach(bt => mkIcon('🔬', 'bt got', () => `<b>Breakthrough #${bt.n}</b>${bt.text}`, null, null));
+    if (!iconItems.length) iconRow.appendChild(h('span', 'pn-ico-empty', 'Upgrades for this tab appear here.'));
+  }
+  reg(() => { const s = s0(), i = E.view, sig = i + '|' + s.eup[i] + '|' + (s.bt || []).length + '|' + G.MILESTONES.filter(m => m.i === i && G.msReached(s, m)).length + '|' + Object.values(s.pw || {}).join(',') + '|' + G.sensorCount(s); if (sig !== iconSig) { iconSig = sig; buildIcons(s, i); }
+    for (const x of iconItems) if (x._can) { const c = !!x._can(); x.classList.toggle('can', c); x.disabled = !c; } });
   const rows = []; const list = h('div', 'pn-list'); b.appendChild(list);
   for (let i = 0; i < G.NT; i++) for (let k = 0; k < G.TIERS; k++) {
-    const r = h('div', 'u', `<img class="u-ic" alt="" draggable="false"><div class="u-main"><div class="u-top"><b class="u-name"></b><span class="u-n"></span></div><div class="u-sub"></div><div class="u-bar"><i></i></div></div><div class="u-act"><button class="pn-btn buy1" type="button"></button><button class="pn-btn buyM" type="button"></button><button class="pn-btn up" type="button"></button></div>`);
+    const r = h('div', 'u', `<img class="u-ic" alt="" draggable="false"><div class="u-main"><div class="u-top"><b class="u-name"></b><span class="u-n"></span></div><div class="u-sub"></div><div class="u-cyc" title="Production cycle"><i></i></div><div class="u-ms"></div><div class="u-bar" title="Savings toward the next buy"><i></i></div></div><div class="u-act"><button class="pn-btn buy1" type="button"></button><button class="pn-btn buyM" type="button"></button></div>`);
     r.style.display = 'none'; r._i = i; r._k = k; list.appendChild(r); rows.push(r);
     r.querySelector('.u-ic').src = opts.icon ? opts.icon(i, k) : ''; r.querySelector('.u-ic').dataset.era = i; r.dataset.tier = k;
-    r.querySelector('.buy1').onclick = () => E.buy(i, k, 1); r.querySelector('.buyM').onclick = () => E.buyMax(i, k); r.querySelector('.up').onclick = () => E.upgrade(i, k);
+    r.querySelector('.buy1').onclick = () => { E.manual(); E.buy(i, k, E.buyCount()); }; r.querySelector('.buyM').onclick = () => { E.manual(); E.buyMax(i, k); };
     $('.u-name', r).textContent = G.TABS[i].units[k];
+    tip($('.u-ic', r), () => { const s = s0(), T = G.TABS[i]; const out = k === 0 ? T.cur : G.TABS[i].units[k - 1]; return `<b>${T.units[k]}</b>Each makes 1 ${out} every ${fmt(G.cycleTime(s, i, k))}s (base ${G.CYCLES[k]}s).<br>Owning ${fmt(G.nextMilestone(s, i, k))} halves the cycle again.<br>Price ×${G.costR(k).toFixed(2)} per unit bought.`; });
   }
   reg(() => {
-    const s = s0(), i = E.view, t = G.TABS[i], net = G.curNet(s, i), prev = i > 0 ? G.TABS[i - 1].cur : '';
-    // flow line (debounced like the classic UI: only flip text after it is stable)
-    const make = G.workerOut(s, i), nx = i + 1 < G.NT && G.tabVisible(s, i + 1) ? i + 1 : -1;
-    let txt, cls = 'ok';
-    if (G.isConverter(i) && s.starved[i]) { txt = `⚠ Starved: need more ${prev}`; cls = 'warn'; }
-    else if (nx >= 0 && G.isConverter(nx) && G.workerOut(s, nx).mul(G.ratio(s, nx)).gt(make.mul(1.0001))) { txt = `⚠ Bottleneck for ${G.TABS[nx].cur}: hire more ${t.units[0]}`; cls = 'warn'; }
-    else txt = i === 0 ? 'Workers earn Money. Everything is paid in Money + 1 acre.' : G.isConverter(i) ? `✓ ${t.units[0]} turn ${+G.ratio(s, i).toFixed(2)} ${prev} into 1 ${t.cur}` : `✓ ${t.units[0]} pull ${t.cur} from the ground`;
-    flow.className = 'pn-flow ' + cls; setText(flow, `${txt}  ·  ${t.cur} ${fmt(s.cur[i])} (${net.gte(0) ? '+' : ''}${fmt(net)}/s)`);
-    sellRow.style.display = i === 0 ? 'none' : ''; const on = s.sell && s.sell[i];
-    setText(bSell, on ? `Auto-sell ON · $${fmt(G.price(i))}` : `Auto-sell OFF · $${fmt(G.price(i))}`); bSell.classList.toggle('off', !on);
-    setText(bSellNow, `Sell all → $${fmt(s.cur[i].mul(G.price(i)))}`); setDis(bSellNow, s.cur[i].lte(0));
-    bLogi.style.display = G.isConverter(i) ? '' : 'none'; if (G.isConverter(i)) { if (G.logiMaxed(s, i)) { setText(bLogi, `Logistics maxed (${+G.ratio(s, i).toFixed(2)} ${prev}/${t.cur})`); setDis(bLogi, true); } else { setText(bLogi, `Logistics ${+G.ratio(s, i).toFixed(2)}→${+Math.max(.5, G.ratio(s, i) * .9).toFixed(2)} · ${fmt(G.logiCost(s, i))} ${t.cur}`); setDis(bLogi, s.cur[i].lt(G.logiCost(s, i))); } }
-    setText(bUpAll, '⬆ Buy all upgrades');
-    bPlanet.style.display = t.id === 'space' ? '' : 'none'; if (t.id === 'space') { setText(bPlanet, `Colonize planet #${(s.planets || 0) + 1} · ${fmt(G.planetCost(s))} Stars`); setDis(bPlanet, s.cur[i].lt(G.planetCost(s))); }
+    const s = s0(), i = E.view, t = G.TABS[i], net = E.net(i), en = s.cur[G.ENERGY];
+    const nt = G.nextTab(s);
+    flow.className = 'pn-flow ok'; setText(flow, `${t.icon} ${t.cur} ${fmt(s.cur[i])} (+${fmt(net)}/s) · every card is bought with ⚡ ${fmt(en)}${nt >= 0 && G.tabVisible(s, nt - 1 < 0 ? 0 : nt - 1) ? ` · next tab ${G.TABS[nt].cur} at ${fmt(G.TAB_AT[nt] || 0)} ⚡/s` : ''}`);
     for (const r of rows) {
       const ri = r._i, k = r._k; if (ri !== i) { if (r.style.display !== 'none') r.style.display = 'none'; continue; }
       const vis = G.unitVisible(s, i, k); r.style.display = vis ? '' : 'none'; if (!vis) continue;
-      const g = G.unitGain(s, i, k), mb = G.maxBuy(s, i, k), cost = G.unitCost(i, k), have = s.cur[0];
-      setText($('.u-n', r), `${fmt(s.units[i][k])}${g.gt(0) ? `  +${fmt(g)}/s` : ''}`);
-      const what = k === 0 ? (G.isConverter(i) ? `${t.cur} (eats ${fmt(G.rate(s, i, k).mul(G.ratio(s, i)))} ${prev})` : t.cur) : t.units[k - 1];
-      setText($('.u-sub', r), `${fmt(G.rate(s, i, k))} ${what}/s each · $${fmt(cost)}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre`);
-      $('.u-bar i', r).style.width = clamp(100 * have.div(cost).toNumber(), 0, 100) + '%';
-      const b1 = $('.buy1', r), bm = $('.buyM', r), up = $('.up', r);
-      setText(b1, 'Buy'); setText(bm, mb.gte(1) ? `Max ${fmt(mb)}` : 'Max'); setDis(b1, mb.lt(1)); setDis(bm, mb.lt(1));
-      const pv = G.prodVisible(s, i, k); up.style.display = pv ? '' : 'none'; if (pv) { setText(up, `×2 output · ${fmt(G.prodCost(s, i, k))}`); setDis(up, s.units[i][k].lt(G.prodCost(s, i, k))); }
+      const open = G.unitUnlocked(s, i, k), q = E.quote(i, k), u = s.units[i][k], sl = G.speedLevel(s, i, k), nm = G.nextMilestone(s, i, k);
+      r.classList.toggle('locked', !open);
+      setText($('.u-n', r), `${fmt(u.floor())}${open ? '' : ''}`);
+      const what = k === 0 ? t.cur : t.units[k - 1], rps = G.ratePerSec(s, i, k);
+      setText($('.u-sub', r), open ? `${fmt(rps)} ${what}/s · cycle ${fmt(G.cycleTime(s, i, k))}s · ⚡ ${fmt(G.unitCost(s, i, k))} each` : (() => { const rq = G.unitReq(i, k); return rq.tab != null ? `🔒 Unlock the ${G.TABS[rq.tab].cur} tab first` : `🔒 Own ${rq.n} ${G.TABS[rq.i].units[rq.k]} first`; })());
+      $('.u-cyc i', r).style.width = (open && u.gte(1) ? clamp((s.prog[i][k] || 0) * 100, 0, 100) : 0) + '%';
+      setText($('.u-ms', r), `⏩ speed L${sl}${sl >= G.MS_CAP ? ' (max)' : ` · ${fmt(u)}/${fmt(nm)} → ×2 faster`}`);
+      $('.u-bar i', r).style.width = clamp(100 * en.div(G.unitCost(s, i, k)).toNumber(), 0, 100) + '%';
+      const b1 = $('.buy1', r), bm = $('.buyM', r), mode = E.buyMode;
+      setText(b1, mode === 'max' ? `Buy max${q.mx ? ' ' + fmt(q.mx) : ''}` : `Buy ×${q.n} · ${fmt(q.cost)}`); setText(bm, q.mx >= 1 ? `Max ${fmt(q.mx)}` : 'Max'); setDis(b1, !open || !q.ok); setDis(bm, !open || q.mx < 1);
+      bm.style.display = mode === 'max' ? 'none' : '';
     }
   });
-  // ---- land ----
-  const L = secs.land; L.innerHTML = `<div class="pn-card"><p class="pn-l1"></p><p class="pn-l2"></p><div class="pn-row2"><button class="pn-btn office" type="button"></button><button class="pn-btn officeM" type="button"></button></div><p class="pn-l3"></p><div class="pn-row2"><button class="pn-btn expand" type="button"></button><button class="pn-btn expandM" type="button"></button></div></div>`;
-  $('.office', L).onclick = () => E.office(); $('.officeM', L).onclick = () => E.officeMax(); $('.expand', L).onclick = () => E.expand(); $('.expandM', L).onclick = () => E.expandMax();
-  reg(() => { const s = s0(), m = s.cur[0], X = fmt(G.Decimal.pow(1.1, s.expansion));
-    setText($('.pn-l1', L), `Land ${fmt(s.land)} acres · +${fmt(G.landRate(s))}/s · Planets ×${1 + (s.planets || 0)} · Expansion ×${X}`);
-    setText($('.pn-l2', L), `Land Office (${fmt(s.office)} owned): +1 acre/s each. Every unit uses 1 acre.`);
-    setText($('.office', L), `Build Land Office · $${fmt(G.officeCost(s))}`); setDis($('.office', L), m.lt(G.officeCost(s)));
-    setText($('.officeM', L), `Max (${fmt(G.officeMax(s))})`); setDis($('.officeM', L), G.officeMax(s) < 1);
-    setText($('.pn-l3', L), `Expansion (${fmt(s.expansion)} owned): +10% land income each.`);
-    setText($('.expand', L), `Expand · $${fmt(G.expansionCost(s))}`); setDis($('.expand', L), m.lt(G.expansionCost(s)));
-    setText($('.expandM', L), `Max (${fmt(G.expansionMax(s))})`); setDis($('.expandM', L), G.expansionMax(s) < 1); });
-  // ---- lab ----
-  const R = secs.lab; R.innerHTML = `<div class="pn-card"><p class="pn-r1"></p><button class="pn-btn research" type="button"></button><ul class="pn-log"></ul></div>`;
-  $('.research', R).onclick = () => E.research();
-  reg(() => { const s = s0(), ok = G.tabVisible(s, G.AI); setText($('.pn-r1', R), ok ? `Breakthroughs: ${s.research}. Each research roll is random: a unit, a whole tab, land, or everything gets a permanent multiplier.` : 'Unlock the Intelligence era to research breakthroughs.');
+  // ---- lab: AI research + free research ad ----
+  const R = secs.lab; R.innerHTML = `<div class="pn-card"><p class="pn-r1"></p><button class="pn-btn research" type="button"></button><button class="pn-btn sm adres" type="button"></button><ul class="pn-log"></ul></div>`;
+  $('.research', R).onclick = () => { E.manual(); E.research(); }; $('.adres', R).onclick = () => E.adResearch();
+  reg(() => { const s = s0(), ok = G.tabVisible(s, G.AI); setText($('.pn-r1', R), ok ? `Breakthroughs this run: ${s.research}. Each roll is random: a unit, a whole tab, ⚡ production, or everything gets a permanent multiplier.` : 'Unlock the Intelligence tab to research breakthroughs.');
     setText($('.research', R), `AI Research → breakthrough #${s.research + 1} · ${fmt(G.researchCost(s))} Intelligence`); setDis($('.research', R), !ok || s.cur[G.AI].lt(G.researchCost(s)));
-    const hist = (s.history || []).slice(0, 8).map(x => `<li>${x}</li>`).join(''); setHTML($('.pn-log', R), hist); });
-  // ---- power ----
-  const Pw = secs.power; Pw.innerHTML = `<div class="pn-card"><p class="pn-p1"></p><div class="pn-abs"></div></div>`;
-  for (const a of G.ABILITIES) { const bt = h('button', 'pn-btn ab', '', { type: 'button', 'data-id': a.id }); bt.onclick = () => E.ability(a.id); $('.pn-abs', Pw).appendChild(bt); }
-  reg(() => { const s = s0(), ok = G.tabVisible(s, G.COMP); setText($('.pn-p1', Pw), ok ? `⚡ Power ${Math.floor(s.power || 0)} / ${G.powerCap(s)} (+${G.powerRate(s).toFixed(2)}/s from Compute)` : 'Unlock the Compute era to generate Power for abilities.');
+    const ar = $('.adres', R), fl = G.freeResearchLeft(s); ar.style.display = Ads.provider === 'off' ? 'none' : ''; setText(ar, fl > 0 ? `📺 Free research in ${clock(Math.ceil(fl / 1000))}` : '📺 Watch an ad: free breakthrough'); setDis(ar, !ok || fl > 0 || !E.adOk());
+    setHTML($('.pn-log', R), (s.history || []).slice(0, 8).map(x => `<li>${x}</li>`).join('')); });
+  // ---- power: abilities + ad boost ----
+  const Pw = secs.power; Pw.innerHTML = `<div class="pn-card"><p class="pn-p1"></p><div class="pn-abs"></div><p class="pn-p2"></p><button class="pn-btn sm adboost" type="button"></button></div>`;
+  for (const a of G.ABILITIES) { const bt = h('button', 'pn-btn ab', '', { type: 'button', 'data-id': a.id }); bt.onclick = () => { E.manual(); E.ability(a.id); }; $('.pn-abs', Pw).appendChild(bt); }
+  $('.adboost', Pw).onclick = () => E.adBoost();
+  reg(() => { const s = s0(), ok = G.tabVisible(s, G.COMP); setText($('.pn-p1', Pw), ok ? `🔋 Power ${Math.floor(s.power || 0)} / ${G.powerCap(s)} (+${G.powerRate(s).toFixed(2)}/s from Compute)` : 'Unlock the Compute tab to generate Power for abilities.');
     for (const bt of $('.pn-abs', Pw).children) { const a = G.ABILITIES.find(x => x.id === bt.dataset.id), left = G.buffLeft(s, a.id), cd = G.cooldownLeft(s, a.id);
-      setHTML(bt, `<b>${a.name}</b> · ${a.cost}⚡<small>${left > 0 ? `active ${Math.ceil(left)}s` : cd > 0 ? `cooldown ${Math.ceil(cd)}s` : a.desc}</small>`); setDis(bt, !ok || (s.power || 0) < a.cost || cd > 0); bt.classList.toggle('active', left > 0); } });
-  // ---- legacy ----
-  const Lg = secs.legacy; Lg.innerHTML = `<div class="pn-card"><p class="pn-g1"></p><button class="pn-btn prestige" type="button"></button><button class="pn-btn treeall" type="button">⬆ Buy all affordable Legacy upgrades</button><div class="pn-tree"></div></div>`;
-  $('.prestige', Lg).onclick = () => { if (E.demo || confirm('Singularity: reset this run for Legacy? (permanent production multiplier)')) E.prestige(); }; $('.treeall', Lg).onclick = () => E.buyAllTree();
-  for (const n of G.TREE) { const bt = h('button', 'pn-btn tr', '', { type: 'button', 'data-id': n.id }); bt.onclick = () => E.buyTree(n.id); $('.pn-tree', Lg).appendChild(bt); }
+      setHTML(bt, `<b>${a.name}</b> · ${a.cost}🔋<small>${left > 0 ? `active ${Math.ceil(left)}s` : cd > 0 ? `cooldown ${Math.ceil(cd)}s` : a.desc}</small>`); setDis(bt, !ok || (s.power || 0) < a.cost || cd > 0); bt.classList.toggle('active', left > 0); }
+    const bl = G.adBoostLeft(s), dl = G.droneLeft(s), ab = $('.adboost', Pw); setText($('.pn-p2', Pw), `Boosts: ${bl > 0 ? `📺 ×2 for ${clock(Math.ceil(bl))}` : 'no ad boost'}${dl > 0 ? ` · drone ×${s.droneMult} for ${clock(Math.ceil(dl))}` : ''}`);
+    ab.style.display = Ads.provider === 'off' ? 'none' : ''; const cd = G.adCooldown(s); setText(ab, cd > 0 ? `📺 Next ad in ${Math.ceil(cd / 1000)}s` : '📺 Watch an ad: ×2 production for 4h'); setDis(ab, !E.adOk()); });
+  // ---- heroes: collection of Legacy-tree cards + breakthrough cards (AdVenture Ages Heroes) ----
+  const Hs = secs.heroes; Hs.innerHTML = `<div class="pn-card"><p class="pn-g1"></p><div class="pn-row2"><button class="pn-btn prestige" type="button"></button><button class="pn-btn sm treeall" type="button">⬆ Promote all affordable</button></div><div class="pn-row2 hsort"></div><div class="pn-heroes"></div><p class="pn-g2">Breakthroughs (this run)</p><div class="pn-bts"></div></div>`;
+  let sortBy = 'rarity'; const hs = $('.hsort', Hs); hs.appendChild(h('span', '', 'Sort'));
+  for (const k of ['rarity', 'role', 'level']) { const x = h('button', 'pn-mode' + (k === sortBy ? ' on' : ''), k[0].toUpperCase() + k.slice(1), { type: 'button' }); x.onclick = () => { sortBy = k; [...hs.querySelectorAll('button')].forEach(y => y.classList.toggle('on', y === x)); heroSig = ''; }; hs.appendChild(x); }
+  $('.prestige', Hs).onclick = () => { if (E.demo || confirm('Singularity: reset this run for Legacy? (permanent production multiplier)')) E.prestige(); }; $('.treeall', Hs).onclick = () => E.buyAllTree();
+  const heroHost = $('.pn-heroes', Hs); let heroSig = '', heroEls = {};
   reg(() => { const s = s0(), pg = G.prestigeGain(s);
-    setText($('.pn-g1', Lg), `Legacy ${fmt(s.legacy || 0)} to spend · all-time ${fmt(s.legacyTotal)} = ×${fmt(G.prestigeMult(s))} production`);
-    setText($('.prestige', Lg), `Singularity: +${fmt(pg)} Legacy`); setDis($('.prestige', Lg), pg.lt(1));
-    for (const bt of $('.pn-tree', Lg).children) { const n = G.TREE.find(x => x.id === bt.dataset.id), l = G.treeLvl(s, n.id), tog = ['auto', 'autoInf', 'autoUp'].includes(n.id) && l;
-      if (tog) { const off = s.autoOff && s.autoOff[n.id]; setText(bt, `${n.name}: ${off ? 'OFF' : 'ON'} · ${n.desc}`); setDis(bt, false); continue; }
-      setText(bt, l >= n.max ? `✓ ${n.name} (max)` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max} · ${fmt(G.treeCost(s, n.id))} · ${n.desc}`); setDis(bt, l >= n.max || s.legacy.lt(G.treeCost(s, n.id))); } });
+    setText($('.pn-g1', Hs), `Legacy ${fmt(s.legacy || 0)} to spend · all-time ${fmt(s.legacyTotal)} = ×${fmt(G.prestigeMult(s))} production · ${s.prestiges || 0} Singularities`);
+    setText($('.prestige', Hs), `Singularity (rank up): +${fmt(pg)} Legacy`); setDis($('.prestige', Hs), pg.lt(1));
+    const sig = sortBy + '|' + G.TREE.map(n => G.treeLvl(s, n.id)).join(','); if (sig !== heroSig) { heroSig = sig; const order = [...G.TREE].sort((x, y) => sortBy === 'role' ? heroOf(x).role.localeCompare(heroOf(y).role) : sortBy === 'level' ? G.treeLvl(s, y.id) - G.treeLvl(s, x.id) : G.D(y.cost(0)).cmp(G.D(x.cost(0)))); heroHost.innerHTML = ''; heroEls = {};
+      for (const n of order) { const hd = heroOf(n), tier = Math.min(3, Math.floor(Math.log10(Math.max(1, G.D(n.cost(0)).toNumber())) / 1.2)); const c = h('button', 'hero-card r' + tier, `<i class="hc-ic">${hd.icon}</i><b>${n.name}</b><em>${RARITY[tier]} · ${hd.role}</em><small>${n.desc}</small><span class="hc-lv"></span><span class="hc-go"></span>`, { type: 'button' }); c.onclick = () => { E.manual(); E.buyTree(n.id); }; heroHost.appendChild(c); heroEls[n.id] = c; } }
+    for (const n of G.TREE) { const c = heroEls[n.id], l = G.treeLvl(s, n.id); if (!c) continue; c.classList.toggle('owned', l > 0); setText($('.hc-lv', c), `Lv ${l}${n.max === Infinity ? '' : '/' + n.max}`); const cap = l >= n.max; setText($('.hc-go', c), cap ? 'MAX' : `▲ ${fmt(G.treeCost(s, n.id))}`); c.disabled = cap || s.legacy.lt(G.treeCost(s, n.id)); }
+    const bts = (s.bt || []).slice(-12).reverse(); const bh = bts.map(x => `<div class="bt-card"><i>${x.kind === 'space' ? '🚀' : x.kind === 'energy' ? '⚡' : x.kind === 'all' ? '🌐' : '🔬'}</i><b>#${x.n}</b><small>${x.text}</small></div>`).join('') || '<small>No breakthroughs yet: reach Intelligence and research.</small>'; setHTML($('.pn-bts', Hs), bh); });
+  // ---- goals (missions): next goal first, progress bars, prestige = rank up ----
+  const Gs = secs.goals; Gs.innerHTML = `<div class="pn-card"><p class="pn-m1"></p><div class="pn-missions"></div></div>`;
+  reg(() => { const s = s0(), left = G.ACHIEVEMENTS.length - Object.keys(s.ach || {}).length, gs = nextGoals(s, 6), nm = G.MILESTONES.filter(m => !G.msReached(s, m)).slice(0, 3);
+    setText($('.pn-m1', Gs), `${left} goals left · each earned goal gives +2% production. Finish them, then Singularity to rank up.`);
+    setHTML($('.pn-missions', Gs), gs.map((g, n) => `<div class="mission${n === 0 ? ' next' : ''}"><b>${n === 0 ? '➡ NEXT · ' : ''}${g.a.name}</b><small>${g.a.desc}</small>${g.p != null ? `<span class="m-bar"><i style="width:${(g.p * 100).toFixed(0)}%"></i></span>` : ''}</div>`).join('') + nm.map(m => `<div class="mission ms"><b>★ ${m.name}</b><small>${m.desc} · ${fmt(s.earned[m.i])}/${fmt(m.at)} ${G.TABS[m.i].cur}</small><span class="m-bar"><i style="width:${(lg(s.earned[m.i], m.at) * 100).toFixed(0)}%"></i></span></div>`).join('')); });
   // ---- awards ----
   const A = secs.awards; A.innerHTML = `<div class="pn-card"><p class="pn-a1"></p><div class="pn-ach"></div></div>`;
   reg(() => { const s = s0(), got = Object.keys(s.ach || {}).length; setText($('.pn-a1', A), `🏆 ${got}/${G.ACHIEVEMENTS.length} achievements · ×${G.achMult(s).toNumber().toFixed(2)} production`);
     if (E.panel === 'awards') setHTML($('.pn-ach', A), G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><small>${a.desc}</small></div>`).join('')); });
+  // ---- stats ----
+  const St = secs.stats; St.innerHTML = `<div class="pn-card"><div class="pn-stats"></div></div>`;
+  reg(() => { if (E.panel !== 'stats') return; const s = s0(), tu = totalUnitsOf(s), ms = G.MILESTONES.filter(m => G.msReached(s, m)).length, tabs = G.TABS.filter((_, i) => G.tabVisible(s, i)).length;
+    const rows = [['⚡ Energy', fmt(s.cur[0])], ['⚡ per second', fmt(G.energyRate(s))], ['⚡ made this run', fmt(s.earned[0])], ['Time played (this run)', clock(Math.floor(s.clock || 0)) || '0:00'], ['This session', clock(Math.floor((Date.now() - E.started) / 1000)) || '0:00'], ['Tabs unlocked', `${tabs}/${G.NT}`], ['Units owned', fmt(tu)], ['Units bought', fmt(s.bought.reduce((a, r) => a + r.reduce((x, y) => x + y, 0), 0))], ['Energy upgrades', s.eup.reduce((a, b) => a + b, 0)], ['Milestones', `${ms}/${G.MILESTONES.length}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0], ['Achievements', `${Object.keys(s.ach || {}).length}/${G.ACHIEVEMENTS.length}`], ['Singularities', s.prestiges || 0], ['Legacy (all-time)', fmt(s.legacyTotal)], ['Production multiplier (Legacy)', '×' + fmt(G.prestigeMult(s))]];
+    setHTML($('.pn-stats', St), rows.map(([k, v]) => `<div class="st"><span>${k}</span><b>${v}</b></div>`).join('')); });
+  // ---- options: save export/import, sound, demo, wipe ----
+  const O = secs.options; O.innerHTML = `<div class="pn-card"><div class="pn-row2"><button class="pn-btn sm o-snd" type="button"></button><button class="pn-btn sm o-demo" type="button"></button></div><p>Save (copy this text to move your game):</p><textarea class="o-text" rows="3" spellcheck="false"></textarea><div class="pn-row2"><button class="pn-btn sm o-exp" type="button">Export save</button><button class="pn-btn sm o-imp" type="button">Import save</button><button class="pn-btn sm o-wipe" type="button">Wipe save</button></div><p class="o-msg"></p></div>`;
+  const ta = $('.o-text', O), msg = $('.o-msg', O), say = t => { msg.textContent = t; };
+  $('.o-exp', O).onclick = () => { E.save(); ta.value = E.exportSave(); ta.select(); say('Exported ' + ta.value.length + ' characters. Copy it somewhere safe.'); try { navigator.clipboard && navigator.clipboard.writeText(ta.value); } catch {} };
+  $('.o-imp', O).onclick = () => say(E.importSave(ta.value) ? 'Save imported.' : 'That text is not a valid save.');
+  let wipeArm = 0; $('.o-wipe', O).onclick = () => { if (Date.now() - wipeArm < 4000) { E.wipe(); say('Save wiped. New run.'); wipeArm = 0; } else { wipeArm = Date.now(); say('Tap Wipe again within 4 seconds to erase everything.'); } };
+  $('.o-snd', O).onclick = () => { const b = document.querySelector('.snd'); if (b) b.click(); };
+  $('.o-demo', O).onclick = () => E.setDemo(!E.demo);
+  reg(() => { if (E.panel !== 'options') return; const b = document.querySelector('.snd'); setText($('.o-snd', O), `Sound: ${b && /🔊/.test(b.textContent) ? 'on' : 'off'}`); setText($('.o-demo', O), `Demo: ${E.demo ? 'on' : 'off'} (tap to toggle)`); });
 
-  function show(id) { E.panel = id; for (const k in secs) secs[k].style.display = k === id ? '' : 'none'; root.dataset.panel = id; E.emit('panel', { id }); upd.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
+  function show(id) { E.panel = id; for (const k in secs) secs[k].style.display = k === id ? '' : 'none'; root.dataset.panel = id; for (let e = root; e; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; goal.style.display = id === 'goals' ? 'none' : ''; E.emit('panel', { id }); upd.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
   let n = 0; E.on('frame', () => { if (++n % 3) return; for (const f of upd) { try { f(); } catch (e) { console.error(e); } } });
+  E.on('buymode', () => upd.forEach(f => f()));
   show(E.panel); return { show, root, secs };
 }
 css(`.pn-chain{display:flex;align-items:center;gap:2px;margin:0 0 8px;padding:6px 4px;overflow-x:auto;scrollbar-width:none;border-radius:14px;background:rgba(0,0,0,.06)}.pn-chain::-webkit-scrollbar{display:none}
 .ch-n{flex:1 0 46px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 2px;border-radius:12px;cursor:pointer;transition:background var(--m-base) var(--m-out),opacity var(--m-base);font-size:10px;line-height:1.15;min-width:44px;touch-action:manipulation}
 .ch-n img{width:30px;height:30px;object-fit:contain}.ch-n b{font-size:12px;font-variant-numeric:tabular-nums}.ch-n span{opacity:.75;font-size:10px;text-transform:uppercase;letter-spacing:.05em}
-.ch-n.starve{outline:2px dashed #c0381a;outline-offset:-2px}.ch-n.starve b::before{content:"⚠ ";font-weight:900}
-.ch-n.lock{opacity:.28;pointer-events:none;filter:grayscale(1)}.ch-n.cur{background:rgba(255,255,255,.5);box-shadow:0 0 0 2px currentColor}.ch-n.src,.ch-n.dst{background:rgba(255,255,255,.22)}.ch-n.starve b{color:#c0381a}
+.ch-n.lock{opacity:.28;pointer-events:none;filter:grayscale(1)}.ch-n.cur{background:rgba(255,255,255,.5);box-shadow:0 0 0 2px currentColor}
 .ch-ar{opacity:.4;font-style:normal;font-size:16px}
 .pn-btn{font:inherit;cursor:pointer;touch-action:manipulation}.pn-btn:disabled{cursor:default}
-.pn-list{display:flex;flex-direction:column;gap:8px}.u{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
-.u-ic{width:52px;height:52px;object-fit:contain;pointer-events:none}.u-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.u-n{font-variant-numeric:tabular-nums;font-size:.85em;opacity:.85}
-.u-sub{font-size:.76em;opacity:.78;margin-top:2px}.u-bar{height:5px;border-radius:9px;margin-top:6px;overflow:hidden}.u-bar i{display:block;height:100%;width:0;transition:width .25s}
+.pn-goal{display:flex;flex-direction:column;gap:4px;width:100%;margin:0 0 8px;padding:7px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.4);color:inherit;font:700 12px/1.25 inherit;text-align:left;cursor:pointer;box-shadow:inset 0 0 0 2px currentColor}
+.gl-bar{display:block;height:5px;border-radius:9px;background:rgba(0,0,0,.18);overflow:hidden}.gl-bar i{display:block;height:100%;width:0;background:currentColor;opacity:.8;transition:width .4s}
+.pn-modes{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px;font-weight:800}.pn-mode{font:inherit;font-size:12px;font-weight:800;padding:6px 10px;border-radius:99px;border:0;cursor:pointer;background:rgba(0,0,0,.12);color:inherit;touch-action:manipulation;min-height:32px}.pn-mode.on{background:currentColor}.pn-mode.on{color:inherit;box-shadow:inset 0 0 0 2px rgba(255,255,255,.7),0 0 0 2px currentColor;background:rgba(255,255,255,.7)}
+.pn-icons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;min-height:40px;align-items:center}
+.pn-ico{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:42px;height:42px;padding:2px 4px;border-radius:12px;border:0;font-size:18px;line-height:1;cursor:pointer;color:inherit;background:rgba(0,0,0,.1);touch-action:manipulation}.pn-ico small{font-size:9px;font-weight:800;opacity:.8}.pn-ico:disabled{cursor:default;opacity:.55}.pn-ico.can{opacity:1;box-shadow:0 0 0 2px #e0a93a,0 0 10px rgba(224,169,58,.7);background:rgba(255,235,170,.75)}.pn-ico.ms{opacity:.35}.pn-ico.ms.got,.pn-ico.bt{opacity:1;background:rgba(255,240,190,.55);cursor:help}.pn-ico-empty{font-size:12px;opacity:.6}
+.pn-tip{position:fixed;z-index:99999;max-width:min(260px,86vw);padding:8px 10px;border-radius:10px;background:rgba(26,16,8,.95);color:#fbe9bd;font:600 12px/1.35 system-ui,sans-serif;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.45)}.pn-tip b{display:block;font-size:13px;margin-bottom:2px;color:#ffd36a}
+.pn-list{display:flex;flex-direction:column;gap:8px}.u{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}.u.locked{opacity:.65}
+.u-ic{width:52px;height:52px;object-fit:contain}.u-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.u-n{font-variant-numeric:tabular-nums;font-size:.85em;opacity:.85}
+.u-sub{font-size:.76em;opacity:.78;margin-top:2px}.u-ms{font-size:.68em;opacity:.7;margin-top:2px}.u-cyc,.u-bar{height:5px;border-radius:9px;margin-top:5px;overflow:hidden;background:rgba(0,0,0,.13)}.u-cyc i,.u-bar i{display:block;height:100%;width:0}.u-cyc i{background:#4a8bd0;opacity:.85}.u-bar i{transition:width .25s}
 .u-act{display:flex;flex-direction:column;gap:4px}
-@media (max-width:820px){.u-act{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}.pn-btn,.navb{min-height:44px;min-width:44px}.demo-pill .dp-t{display:none}}.pn-row2{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pn-flow{font-size:.82em;margin-bottom:4px}
-.pn-card p{margin:.3em 0}.pn-abs,.pn-tree{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ab small,.tr{text-align:left}.ab small{display:block;opacity:.75;font-weight:500}
+@media (max-width:820px){.u-act{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}.pn-btn,.navb{min-height:44px;min-width:44px}.pn-mode{min-height:40px}.demo-pill .dp-t{display:none}.u{grid-template-columns:auto 1fr}.u-act{grid-column:1/3}}.pn-row2{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}.pn-flow{font-size:.82em;margin-bottom:4px}
+.pn-card p{margin:.3em 0}.pn-abs{display:flex;flex-direction:column;gap:6px;margin-top:8px}.ab small{display:block;opacity:.75;font-weight:500}.pn-btn.ab{text-align:left}
+.pn-heroes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.hero-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 8px 30px;border-radius:12px;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:rgba(255,255,255,.45);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}.hero-card:disabled{cursor:default}.hero-card .hc-ic{font-style:normal;font-size:26px}.hero-card b{font-size:13px}.hero-card em{font-style:normal;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.75}.hero-card small{font-size:11px;opacity:.8;line-height:1.25}.hero-card .hc-lv{position:absolute;left:8px;bottom:7px;font-size:11px;font-weight:800}.hero-card .hc-go{position:absolute;right:8px;bottom:7px;font-size:11px;font-weight:800}.hero-card.owned{background:rgba(255,240,190,.7)}.hero-card.r1{box-shadow:inset 0 0 0 2px #4a8bd0}.hero-card.r2{box-shadow:inset 0 0 0 2px #9a5bd0}.hero-card.r3{box-shadow:inset 0 0 0 2px #e0a93a,0 0 10px rgba(224,169,58,.5)}
+.pn-bts{display:flex;flex-wrap:wrap;gap:6px}.bt-card{padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.4);font-size:11px;max-width:220px}.bt-card i{font-style:normal;margin-right:4px}.bt-card small{display:block;opacity:.8}.pn-g2{font-weight:800;margin-top:10px!important}
+.pn-missions{display:flex;flex-direction:column;gap:6px;margin-top:8px}.mission{padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.35)}.mission.next{background:rgba(255,235,170,.8);box-shadow:inset 0 0 0 2px #e0a93a}.mission small{display:block;opacity:.75}.m-bar{display:block;height:5px;border-radius:9px;margin-top:5px;background:rgba(0,0,0,.14);overflow:hidden}.m-bar i{display:block;height:100%;background:#6e7c2c}
+.pn-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px}.st{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px dashed rgba(0,0,0,.18);font-size:12px}.st b{font-variant-numeric:tabular-nums}
+.o-text{width:100%;box-sizing:border-box;font:11px ui-monospace,monospace;border-radius:8px;border:1px solid rgba(0,0,0,.3);padding:6px;resize:vertical}.o-msg{font-size:12px;opacity:.85;min-height:1.4em}
 .pn-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.ach small{display:block;opacity:.7}.ach:not(.got){opacity:.55}.pn-log{margin:8px 0 0;padding-left:18px;font-size:.8em}`);
 
 // ---------------- toast ----------------

@@ -125,11 +125,11 @@ export function mount(E, root) {
   E.on('ach', ({ a }) => { toast(toasts, `<b>🏆 ${a.name}</b><small>${a.desc}</small>`); sfx.unlock(); });
   E.on('upgrade', () => sfx.buy()); E.on('land', () => sfx.click('click')); E.on('reset', syncWorld); E.on('seeded', syncWorld);
   E.on('buy', () => syncWorld()); E.on('dir', e => { if (e.kind === 'buy') syncWorld(); });
-  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Welcome back!<small>Away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} · your island made $${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''}.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); }; sky.appendChild(w); setTimeout(() => w.remove(), 9000); });
+  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Welcome back!<small>Away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} · your island made ⚡${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''}.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); }; sky.appendChild(w); setTimeout(() => w.remove(), 9000); });
   let n = 0;
-  E.on('frame', () => { const s = E.s, i = E.view, net = G.curNet(s, i);
-    setText($('.cur', read), `${G.TABS[i].cur}${i ? '' : ' · $'}`); setText($('.big', read), fmt(s.cur[i])); setText($('.rate', read), `${net.gte(0) ? '+' : ''}${fmt(net)}/s`); setText($('.sub', read), `$${fmt(s.cur[0])} · ${s.planets ? s.planets + ' planets · ' : ''}${fmt(s.land)} acres`);
-    setText($('small', title), `your island · ${fmt(s.land)} acres`);
+  E.on('frame', () => { const s = E.s, i = E.view, net = E.net(i);
+    setText($('.cur', read), `${G.TABS[i].cur}`); setText($('.big', read), fmt(s.cur[i])); setText($('.rate', read), `${net.gte(0) ? '+' : ''}${fmt(net)}/s`); setText($('.sub', read), `⚡ ${fmt(s.cur[0])} · ${fmt(E.net(0))}/s${s.prestiges ? ` · rank ${s.prestiges}` : ''}`);
+    setText($('small', title), `your island · ${fmt(G.D(s.units.reduce((a, r) => a + r.reduce((x, y) => x + G.D(y).toNumber(), 0), 0)))} buildings`);
     chips.forEach((c, k) => { c.classList.toggle('lock', !G.tabVisible(s, k)); c.classList.toggle('cur', k === i); }); if (++n % 15 === 0) syncWorld(); });
   syncWorld();
 }

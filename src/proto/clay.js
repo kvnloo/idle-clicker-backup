@@ -128,7 +128,7 @@ export function mount(E, root) {
   const rail = h('div', 'rail'); deck.appendChild(rail); const nav = h('div', 'nav'); rail.appendChild(nav);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; nav.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id)));
-  const gauge = h('div', 'gauge slab', `<div class="tube"><i style="height:100%"></i></div><div class="gl"><span>Supply chain</span><b>100%</b><span class="gw">healthy</span></div>`); rail.appendChild(gauge);
+  const gauge = h('div', 'gauge slab', `<div class="tube"><i style="height:100%"></i></div><div class="gl"><span>Power</span><b>0</b><span class="gw">ability power</span></div>`); rail.appendChild(gauge);
   navB[NAV.findIndex(([k]) => k === E.panel)]?.classList.add('on');
 
   // ---------- reactions ----------
@@ -169,20 +169,20 @@ export function mount(E, root) {
   E.on('land', () => sfx.click('click')); E.on('upgrade', () => sfx.buy());
   E.on('reset', () => { folkEls.i = -1; setEra(0); syncFolk(); });
   E.on('seeded', () => { setEra(E.view); folkEls.i = -1; syncFolk(); });
-  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Welcome back!<small>You were away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} — your workers made $${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''} while you slept.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'coin', 30, ['#f2d27a', '#e0a93a']); }; stage.appendChild(w); setTimeout(() => w.remove(), 9000); });
+  E.on('offline', ({ secs, gain, dirt }) => { const m = Math.round(secs / 60); const w = h('div', 'welcome', `<div class="card">Welcome back!<small>You were away ${m >= 60 ? (m / 60).toFixed(1) + ' h' : m + ' min'} — your workers made ⚡${fmt(gain)}${dirt ? ' and ' + fmt(dirt) + ' Dirt' : ''} while you slept.</small><button class="pn-btn" type="button">Collect</button></div>`); $('button', w).onclick = () => { w.remove(); sfx.unlock(); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'coin', 30, ['#f2d27a', '#e0a93a']); }; stage.appendChild(w); setTimeout(() => w.remove(), 9000); });
 
   // live readout
   let lastTxt = '';
   E.on('frame', () => {
-    const s = E.s, i = E.view, net = G.curNet(s, i), txt = fmt(s.cur[i]);
-    setText($('.cur', read), `${G.TABS[i].cur}${i ? '' : ' · $'}`); const big = $('.big', read); if (txt !== big._t) { big._t = txt; big.textContent = txt; if (txt.length !== lastTxt.length || Math.random() < .05) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); } lastTxt = txt; }
+    const s = E.s, i = E.view, net = E.net(i), txt = fmt(s.cur[i]);
+    setText($('.cur', read), `${G.TABS[i].cur}`); const big = $('.big', read); if (txt !== big._t) { big._t = txt; big.textContent = txt; if (txt.length !== lastTxt.length || Math.random() < .05) { big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); } lastTxt = txt; }
     setText($('.rate', read), `${net.gte(0) ? '+' : ''}${fmt(net)}/s`);
-    setText($('.sub', read), `$${fmt(s.cur[0])} · land ${fmt(s.land)} acres${s.planets ? ` · ${s.planets} planets` : ''}`);
+    setText($('.sub', read), `⚡ ${fmt(s.cur[0])} · ${fmt(E.net(0))}/s${s.prestiges ? ` · rank ${s.prestiges}` : ''}`);
     eraB.forEach((b, k) => { const v = G.tabVisible(s, k); b.classList.toggle('lock', !v); b.classList.toggle('cur', k === i); });
-    // supply-chain gauge: lowest conversion efficiency among live converter tabs
-    let low = 1, who = -1; for (let k = 2; k < G.NT; k++) if (G.tabVisible(s, k)) { const e = (s.effS && s.effS[k] != null ? s.effS[k] : s.eff && s.eff[k] != null ? s.eff[k] : 1); if (e < low) { low = e; who = k; } }
-    const t = $('.tube', gauge); $('i', t).style.height = clamp(low * 100, 4, 100) + '%'; t.classList.toggle('low', low < .85);
-    setText($('b', gauge), Math.round(low * 100) + '%'); setText($('.gw', gauge), who >= 0 && low < .98 ? `${G.TABS[who].cur} starved` : 'healthy');
+    // power gauge: Power stored for abilities (Compute tab); full tube = cap
+    const cap = Math.max(1, G.powerCap(s)), pv = G.tabVisible(s, G.COMP) ? (s.power || 0) / cap : 0;
+    const tb = $('.tube', gauge); $('i', tb).style.height = clamp(pv * 100, 4, 100) + '%'; tb.classList.toggle('low', false);
+    setText($('b', gauge), G.tabVisible(s, G.COMP) ? Math.round(s.power || 0) + '/' + cap : '—'); setText($('.gw', gauge), G.tabVisible(s, G.COMP) ? 'ability power' : 'needs Compute');
   });
   setEra(E.view); syncFolk();
 }

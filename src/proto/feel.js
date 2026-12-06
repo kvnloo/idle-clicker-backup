@@ -44,10 +44,10 @@ export function mountFeel(E, root, themeId) {
   const lines = () => {
     const s = E.s, i = E.view, T = G.TABS[i], L = [];
     L.push(`${T.cur}: ${fmt(s.cur[i])} in the bank`);
-    L.push(`Production: ${fmt(G.curNet(s, i))} ${T.cur}/s`);
+    L.push(`Production: ${fmt(E.net(i))} ${T.cur}/s`);
     const tot = s.units[i].reduce((a, b) => a + G.D(b).toNumber(), 0);
     if (tot > 0) L.push(`${fmt(tot)} ${T.units[0].toLowerCase()} and counting`);
-    L.push(['Tap the big thing. Tapping never stops being useful.', 'Tip: land first, then workers.', 'Lucky Orbs show up now and then. Grab them.', 'Every era feeds the next one.'][ti % 4]);
+    L.push(['Tap the big thing. Tapping never stops being useful.', 'Tip: buy cheap cards often; every 25 owned doubles speed.', 'Lucky Orbs show up now and then. Grab them.', 'Every era feeds the next one.'][ti % 4]);
     const n = Object.keys(s.ach || {}).length; if (n) L.push(`🏆 ${n}/${G.ACHIEVEMENTS.length} achievements`);
     return L;
   };

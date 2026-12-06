@@ -1,5 +1,5 @@
-import * as G from './game.js?v=47';
-import * as Ads from './ads.js?v=47';
+import * as G from './game.js?v=48';
+import * as Ads from './ads.js?v=48';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -231,7 +231,7 @@ function renderInner() {
   if (i === G.ENERGY) {
     const P = G.energyParts(s);
     const parts = [P.milestones.gt(1) && `🏁 Milestones x${fmt(P.milestones)}`, P.upgrades.gt(1) && `🔌 Energy upgrades x${fmt(P.upgrades)}`, P.research.gt(1) && `🔬 Research x${fmt(P.research)}`, P.surge.gt(1) && `⚡ Surge x5`].filter(Boolean);
-    $('intro0').textContent = `Campfires make ⚡; every generator below builds the one above it. Everything is bought with ⚡. Other tabs unlock better generators and boost ⚡.`;
+    $('intro0').textContent = '';
     $('emult').innerHTML = `⚡ production multiplier: <b>x${fmt(G.energyMult(s))}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}` + (G.costMult(s).lt(1) ? ` · all costs x${G.costMult(s).toNumber().toFixed(2)}` : '');
     const got = G.MILESTONES.filter(m => G.msReached(s, m)).length;
     $('mssum').textContent = `🏁 Milestone bonuses ${got}/${G.MILESTONES.length}`;
@@ -240,7 +240,7 @@ function renderInner() {
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
       return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : seen ? ICON[m.i] : '🔒'} ${seen ? m.name : '???'}</b>: ${seen ? m.desc : 'Locked'}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : '🔒 Locked'}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
-    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s). ${t.units[0]} make ${t.cur}; deeper tiers build the tier above. Units cost ⚡. Spend ${t.cur} in the bar below on Energy upgrades and this tab's power.`;
+    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s)`;
   }
   const mine = G.breakthroughsFor(s, i);
   $('bonus' + i).innerHTML = mine.length ? `<details><summary>⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab</summary><ul>${mine.slice(-8).reverse().map(b => `<li>#${b.n}: ${b.text}</li>`).join('')}</ul></details>` : '';
@@ -261,7 +261,7 @@ function renderInner() {
     } else {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
-      $('d' + id).textContent = `Each makes ${fmt(mult)} ${what} per cycle. Cycle ${secs(G.CYCLES[k])}${lvl ? ` → ${secs(cyc)} (x${fmt(G.Decimal.pow(2, lvl))} speed)` : ''} · next x2 speed at ${fmt(G.nextMilestone(s, i, k))} bought (${s.bought[i][k]})`;
+      $('d' + id).textContent = `${lvl ? `⏩ x${fmt(G.Decimal.pow(2, lvl))} speed · ` : ''}next x2 at ${fmt(G.nextMilestone(s, i, k))}`;
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).innerHTML = parts.length ? `Multiplier: <b>x${fmt(mult)}</b> = ${parts.join(' · ')}` : '';

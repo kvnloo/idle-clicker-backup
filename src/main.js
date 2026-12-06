@@ -1,4 +1,4 @@
-import * as G from './game.js?v=30';
+import * as G from './game.js?v=31';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -129,7 +129,7 @@ function render() {
   $('intro' + i).textContent = (i === 0 ? 'Workers earn Money. Everything is bought with Money. ' : i === 1 ? 'Diggers pull Dirt out of the ground. ' : `${t.units[0]} turn ${+G.ratio(s, i).toFixed(2)} ${prev} into 1 ${t.cur}. `) +
     `${t.cur}: ${fmt(s.cur[i])} (${net >= 0 ? '+' : ''}${fmt(net)}/s)` + (s.starved[i] ? ` ⚠ not enough ${prev} — workers are idle part of the time.` : '');
   const mine = G.breakthroughsFor(s, i);
-  $('bonus' + i).style.display = mine.length ? '' : 'none';
+  $('bonus' + i).style.display = 'none'; // breakthroughs live in the collapsible history only
   $('bonus' + i).innerHTML = `<ul>${mine.slice(-8).reverse().map(b => `<li>⚡ Breakthrough #${b.n}: ${b.text}</li>`).join('')}</ul>`;
   const eff = j => (s.eff && s.eff[j] != null ? s.eff[j] : 1);
   const make = G.workerOut(s, i) * (G.isConverter(i) ? eff(i) : 1);
@@ -158,6 +158,7 @@ function render() {
     $('planet' + i).style.display = t.id === 'space' ? '' : 'none';
     if (t.id === 'space') costBtn($('planet' + i), `Colonize planet #${(s.planets || 0) + 1} (+100% land income, now x${1 + (s.planets || 0)}): ${fmt(G.planetCost(s))} Stars`, G.planetCost(s), s.cur[i], Math.max(0, net));
   }
+  if (i === G.AI && $('rbox').parentElement !== $('econ' + i)) $('econ' + i).appendChild($('rbox')); // sits right under Logistics
   $('rbox').style.display = i === G.AI ? '' : 'none';
   if (i === G.AI) {
     costBtn($('research'), `AI Research → random breakthrough #${s.research + 1}: ${fmt(G.researchCost(s))} Intelligence`, G.researchCost(s), s.cur[i], Math.max(0, net));

@@ -1,4 +1,4 @@
-import * as G from './game.js?v=24';
+import * as G from './game.js?v=25';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -17,15 +17,15 @@ let lastInput = Date.now(); ['click', 'keydown', 'mousemove'].forEach(ev => addE
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastInput < 300000) track('hb', { sec: 30 }); }, 30000);
 let maxTab = -1;
 
-// AdVenture Capitalist style: always 3 decimals + a word suffix, so numbers keep the same width.
+// AdVenture Capitalist style: always 2 decimals + a word suffix, so numbers keep the same width.
 const SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'UDc', 'DDc', 'TDc', 'QaDc', 'QiDc', 'SxDc', 'SpDc', 'OcDc', 'NoDc', 'Vg'];
 const fmt = n => {
   if (!isFinite(n)) return '∞';
   const neg = n < 0, a = Math.abs(n);
   if (a < 1000) return (neg ? '-' : '') + (a < 10 && a % 1 ? a.toFixed(2) : a < 100 && a % 1 ? a.toFixed(1) : Math.floor(a).toString());
   const e = Math.floor(Math.log10(a) / 3), i = Math.min(e, SUF.length - 1);
-  if (e >= SUF.length) return (neg ? '-' : '') + a.toExponential(3).replace('+', '');
-  return (neg ? '-' : '') + (a / 1000 ** i).toFixed(3) + ' ' + SUF[i];
+  if (e >= SUF.length) return (neg ? '-' : '') + a.toExponential(2).replace('+', '');
+  return (neg ? '-' : '') + (a / 1000 ** i).toFixed(2) + ' ' + SUF[i];
 };
 const $ = id => document.getElementById(id);
 const clock = t => (t > 359999 ? '>99h' : `${Math.floor(t / 3600) ? Math.floor(t / 3600) + ':' : ''}${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`);

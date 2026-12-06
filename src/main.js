@@ -1,10 +1,12 @@
-import * as G from './game.js?v=20';
+import * as G from './game.js?v=21';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
 if (fresh) history.replaceState(null, '', location.pathname);
 G.catchUp(s);
 let tab = 0;
+// remember which panels are collapsed
+for (const id of ['powerbox', 'legacybox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
 const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
 const sid = crypto.randomUUID();

@@ -21,3 +21,4 @@ button{display:inline-block;vertical-align:top;min-width:200px}.wide,#upgrades b
 body{font-variant-numeric:tabular-nums}
 .tab{width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .card h3 span,#status{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95em}
+summary{cursor:pointer;padding:.3rem 0;list-style:revert}details.card>summary{font-size:1.05rem}

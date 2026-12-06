@@ -207,3 +207,4 @@ assert.deepEqual(SA.total, { offers: 4, starts: 3, completes: 2, skips: 1, compl
 assert.deepEqual(summarize(L).ads, {}); assert.equal(summarize([JSON.stringify({ ts: '2026-12-06T01:00:00Z', pid: 'z', sid: 'q', type: 'tab', tab: 0 })]).furthest_tab.Energy, 1, 'tab 0 = Energy');
 console.log('metrics ok');
 console.log('ALL TESTS PASSED');
+{ const W = G.newState(); W.units[0][1] = G.D(0.6); W.units[0][0] = G.D(0); W.prog[0][1] = 0; G.tick(W, 10); assert.ok(W.units[0][0].eq(0), 'fractional unit produces nothing'); console.log('whole units ok'); }

@@ -160,7 +160,7 @@ export function rateParts(s, i, k) {
 export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a, b) => a.mul(b), ONE);
 // What one unit type produces per second in total (resource for tier 1, units of the tier above otherwise).
 export const ratePerSec = (s, i, k, m = unitMult(s, i, k)) =>
-  s.units[i][k].mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).div(CYCLES[k]);
+  s.units[i][k].floor().mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).div(CYCLES[k]);
 export const energyRate = s => ratePerSec(s, ENERGY, 0);
 export const resRate = (s, i) => ratePerSec(s, i, 0);
 
@@ -344,7 +344,7 @@ export function tick(s, dt) {
     const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.fork);
     // top tier first so cascades move in one tick
     for (let k = TIERS - 1; k >= 0; k--) {
-      const u = s.units[i][k];
+      const u = s.units[i][k].floor(); // only whole units work; fractions are a unit still being built
       if (!u.gt(0)) { s.prog[i][k] = 0; continue; }
       const cyc = pw(2, speedLevel(s, i, k)).mul(dt).div(CYCLES[k]).add(s.prog[i][k]);
       let whole;

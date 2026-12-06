@@ -1,5 +1,5 @@
-import * as G from './game.js?v=43';
-import * as Ads from './ads.js?v=43';
+import * as G from './game.js?v=44';
+import * as Ads from './ads.js?v=44';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -102,7 +102,7 @@ G.TABS.forEach((t, i) => {
 // remember which panels are collapsed
 for (const id of ['powerbox', 'legacybox', 'achbox', 'logbox', 'msbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 
-const reqText = r => r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n))}/${fmt(r.n)})`;
+const reqText = r => r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n).floor())}/${fmt(r.n)})`;
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `${fmt(G.TAB_AT[i])} ⚡/s`;
 
 function render() { try { renderInner(); } catch (e) { console.error(e); } }
@@ -191,7 +191,7 @@ function renderInner() {
     const open = G.unitUnlocked(s, i, k), card = $('c' + id);
     card.classList.toggle('locked', !open);
     $('h' + id).textContent = (open ? '' : '🔒 ') + u;
-    $('n' + id).textContent = fmt(s.units[i][k]);
+    $('n' + id).textContent = fmt(G.D(s.units[i][k]).floor());
     const what = k === 0 ? (i === G.ENERGY ? '⚡' : t.cur) : t.units[k - 1];
     if (!open) {
       $('d' + id).textContent = reqText(G.unitReq(i, k));

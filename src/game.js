@@ -124,6 +124,7 @@ export const TREE = [
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => pw(2, l).mul(3) },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => new Decimal(1 + l) },
   { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => pw(2, l).mul(2) },
+  { id: 'autoUp',  name: 'Auto-Upgrade',       desc: 'Every 5s, buys all affordable Output + Logistics upgrades in every tab (toggle)', max: 1, cost: c(15) },
   { id: 'cheapR',  name: 'Open Research',      desc: 'AI Research costs x0.5',                             max: 1,  cost: c(5) },
   // ---- endless upgrades (Idle Slayer-style: always something to buy) ----
   { id: 'compound', name: 'Compound Interest',  desc: 'All production x2 per level',                        max: Infinity, cost: l => pw(10, l).mul(10) },
@@ -138,7 +139,7 @@ export const TREE = [
 // production multiplier from the Legacy tree for tab i
 export const treeMult = (s, i) => pw(2, treeLvl(s, 'compound')).mul(pw(3, treeLvl(s, 'm_' + TABS[i].id)));
 export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
-const isToggle = id => ['auto', 'autoInf'].includes(id);
+const isToggle = id => ['auto', 'autoInf', 'autoUp'].includes(id);
 // buy the cheapest affordable tree node repeatedly
 export function buyAllTree(s) { let n = 0; for (;;) { let best = null;
   for (const t of TREE) if (isToggle(t.id) ? !treeLvl(s, t.id) : treeLvl(s, t.id) < t.max) { const c = treeCost(s, t.id); if (c.lte(D(s.legacy)) && (!best || c.lt(best.c))) best = { id: t.id, c }; }
@@ -184,16 +185,18 @@ export const COMP = TABS.findIndex(t => t.id === 'comp');
 export const powerCap = s => 100 + 50 * treeLvl(s, 'power');
 export const powerRate = s => (tabVisible(s, COMP) ? 0.2 * s.cur[COMP].add(1).log10() * 1.5 ** treeLvl(s, 'grid2') : 0);
 export const ABILITIES = [
-  { id: 'overclock', name: 'Overclock',   desc: 'Instantly gain 15 minutes of production', cost: 60 },
-  { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes',    cost: 40, dur: 120 },
-  { id: 'distill',   name: 'Distill',     desc: 'All conversion ratios halved for 2 minutes', cost: 30, dur: 120 },
+  { id: 'overclock', name: 'Overclock',   desc: 'Instantly gain 5 minutes of production (5 min cooldown)', cost: 60, cd: 300 },
+  { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes',    cost: 40, dur: 120, cd: 180 },
+  { id: 'distill',   name: 'Distill',     desc: 'All conversion ratios halved for 2 minutes', cost: 30, dur: 120, cd: 180 },
 ];
 export const buffLeft = (s, id) => Math.max(0, ((s.buffs && s.buffs[id]) || 0) - (s.clock || 0));
+export const cooldownLeft = (s, id) => Math.max(0, ((s.cd && s.cd[id]) || 0) - (s.clock || 0));
 export function useAbility(s, id) {
-  const a = ABILITIES.find(x => x.id === id); if (!a || (s.power || 0) < a.cost) return false;
+  const a = ABILITIES.find(x => x.id === id); if (!a || (s.power || 0) < a.cost || cooldownLeft(s, id) > 0) return false;
   s.power -= a.cost; s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
-  if (id === 'overclock') { for (let n = 0; n < 900; n++) tick(s, 1, true); }
+  if (id === 'overclock') { const c0 = s.clock || 0; for (let n = 0; n < 60; n++) tick(s, 5, true); s.clock = c0; } // 5 minutes, doesn't skip cooldowns
   else (s.buffs || (s.buffs = {}))[id] = (s.clock || 0) + a.dur;
+  (s.cd || (s.cd = {}))[id] = (s.clock || 0) + a.cd;
   return true;
 }
 
@@ -417,6 +420,8 @@ function tickInner(s, dt, skipAuto) {
     // Automation runs once per second and spends at most 25% of your per-second INCOME of both
     // Money and acres — whichever is tighter limits it — so it never eats your stockpile.
     const on = id => treeLvl(s, id) && !(s.autoOff && s.autoOff[id]);
+    s.upAcc = (s.upAcc || 0) + dt;
+    if (s.upAcc >= 5) { s.upAcc = 0; if (on('autoUp')) buyAllUpgrades(s); }
     s.autoAcc = (s.autoAcc || 0) + dt;
     if (s.autoAcc >= 1 && (on('auto') || on('autoInf'))) {
       const secs = Math.floor(s.autoAcc); s.autoAcc -= secs;

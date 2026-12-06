@@ -1,4 +1,4 @@
-import * as G from './game.js?v=37';
+import * as G from './game.js?v=38';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // G.load migrates old saves (plain numbers / nulls, 3-tier layouts, runaway Legacy) into Decimal state.
@@ -63,7 +63,7 @@ $('research').onclick = act(() => G.research(s));
 $('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (all-time Legacy multiplies all production, permanently)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
 { const b = document.createElement('button'); b.id = 'treeall'; b.className = 'wide'; b.textContent = '⬆ Buy all affordable Legacy upgrades (cheapest first)'; b.onclick = act(() => G.buyAllTree(s)); $('tree').appendChild(b); }
-for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => { if (['auto', 'autoInf'].includes(n.id) && G.treeLvl(s, n.id)) G.toggleAuto(s, n.id); else G.buyTree(s, n.id); }); $('tree').appendChild(b); }
+for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => { if (['auto', 'autoInf', 'autoUp'].includes(n.id) && G.treeLvl(s, n.id)) G.toggleAuto(s, n.id); else G.buyTree(s, n.id); }); $('tree').appendChild(b); }
 function toast(a) {
   const d = document.createElement('div'); d.className = 'toast';
   d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
@@ -105,12 +105,12 @@ function renderInner() {
   if (pv) {
     $('powertxt').innerHTML = `🔋 <b>Power ${Math.floor(s.power || 0)} / ${G.powerCap(s)}</b> <span class="muted">(+${(G.powerRate(s)).toFixed(2)}/s from Compute)</span>`;
     for (const a of G.ABILITIES) { const b = $('ab_' + a.id), left = G.buffLeft(s, a.id);
-      b.innerHTML = `${a.name} (${a.cost}⚡)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : a.desc}</small>`; b.disabled = (s.power || 0) < a.cost; b.classList.toggle('active', left > 0); }
+      const cdl = G.cooldownLeft(s, a.id); b.innerHTML = `${a.name} (${a.cost}⚡)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : cdl > 0 ? `cooldown ${Math.ceil(cdl)}s` : a.desc}</small>`; b.disabled = (s.power || 0) < a.cost || cdl > 0; b.classList.toggle('active', left > 0); }
   }
   $('legacybox').style.display = (s.legacyTotal.gt(0) || s.legacy.gt(0) || s.prestiges) ? '' : 'none';
   $('legacytxt').textContent = `🌳 Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal)} = x${fmt(G.prestigeMult(s))} production)`;
   for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
-    const tog = ['auto', 'autoInf'].includes(n.id) && l;
+    const tog = ['auto', 'autoInf', 'autoUp'].includes(n.id) && l;
     if (tog) { const off = s.autoOff && s.autoOff[n.id]; b.textContent = `${n.name}: ${off ? 'OFF' : 'ON'} (click to toggle) — ${n.desc}`; b.disabled = false; b.classList.toggle('off', !!off); continue; }
     b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || s.legacy.lt(G.treeCost(s, n.id)); }
   const achGot = Object.keys(s.ach || {}).length;

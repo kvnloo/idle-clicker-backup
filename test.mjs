@@ -85,7 +85,7 @@ const A = G.newState(); G.buy(A, 0, 0); A.cur[0] = D(0); G.tick(A, 1); assert.ok
 eq(G.achMult(A), 1.02);
 // Power + abilities
 const W = G.newState(); W.seen.forEach(a => a.fill(true)); W.cur[G.COMP] = D(1e9); G.tick(W, 10); assert.ok(Math.abs(W.power - 18) < 1e-6);
-W.power = 100; W.units[0][0] = D(10); const m0 = W.cur[0]; assert.ok(G.useAbility(W, 'overclock')); assert.ok(W.cur[0].sub(m0).gte(9000), 'overclock = 15 min');
+W.power = 100; W.units[0][0] = D(10); const m0 = W.cur[0]; assert.ok(G.useAbility(W, 'overclock')); assert.ok(W.cur[0].sub(m0).gte(2900), 'overclock = 5 min');
 W.power = 100; const r0 = G.ratio(W, 2); assert.ok(G.useAbility(W, 'distill')); assert.equal(G.ratio(W, 2), r0 / 2); G.tick(W, 121); assert.equal(G.ratio(W, 2), r0);
 W.power = 100; const f0 = G.rate(W, G.AI, 0); G.useAbility(W, 'fork'); eq(G.rate(W, G.AI, 0), f0.mul(3));
 // Legacy tree survives prestige; headstart applied
@@ -177,3 +177,6 @@ assert.ok(finite(G.landRate(LB)) && G.landRate(LB).gt(500));
 console.log('land buy-max ok', nOff);
 
 { const LG = G.load ? G.newState() : G.newState(); LG.seen.forEach(a => a.fill(true)); LG.cur[2] = new (LG.cur[2].constructor)(1e6); const before = G.ratio(LG, 2); G.buyAllUpgrades(LG, 2); assert.ok(G.ratio(LG, 2) < before, 'buy-all buys logistics'); console.log('buyall logistics ok'); }
+
+{ const P = G.newState(); P.seen.forEach(a => a.fill(true)); P.power = 600; assert.ok(G.useAbility(P, 'overclock')); assert.ok(!G.useAbility(P, 'overclock'), 'cooldown'); for (let n = 0; n < 301; n++) G.tick(P, 1); P.power = 600; assert.ok(G.useAbility(P, 'overclock'));
+  const U = G.newState(); U.tree = { autoUp: 1 }; U.units[0][0] = U.units[0][0].constructor.fromNumber ? U.units[0][0].add(1e4) : 1e4; for (let n = 0; n < 6; n++) G.tick(U, 1); assert.ok(U.prod[0][0] > 0, 'auto-upgrade'); console.log('cooldown+autoup ok'); }

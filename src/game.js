@@ -76,7 +76,7 @@ export function applyBreakthrough(s, b) {
 
 // Prestige ("Singularity"): reset everything except prestige for Legacy points.
 // Points = floor(cbrt(total Intelligence earned this run / 10,000)); each point = +10% to all production, forever.
-export const prestigeGain = s => Math.floor(Math.cbrt((s.intelEarned || 0) / 1e4));
+export const prestigeGain = s => Math.floor(Math.min(Math.cbrt((s.intelEarned || 0) / 1e4), 1e3 * Math.log10(1 + (s.intelEarned || 0) / 1e4)));
 export const prestigeMult = s => 1 + 0.1 * (s.legacyTotal ?? s.legacy ?? 0);
 export function prestige(s) {
   const gain = prestigeGain(s);
@@ -305,6 +305,16 @@ export const curNet = (s, i) => (s.netS ? s.netS[i] : s.net ? s.net[i] : 0);
 export const unitGain = (s, i, k) => (k + 1 < TIERS && unitVisible(s, i, k + 1) ? s.units[i][k + 1] * rate(s, i, k + 1) : 0);
 
 // ---- time -------------------------------------------------------------------------------------
+// Numbers are capped at 1e300 (doubles overflow to Infinity at ~1.8e308, which froze the game).
+export const CAP = 1e300;
+const fix = v => (typeof v === 'number' && isFinite(v) ? Math.min(Math.max(v, 0), CAP) : v === Infinity || v === null ? CAP : 0);
+export function sanitize(s) {
+  s.cur = s.cur.map(fix); s.land = fix(s.land); s.power = Math.min(fix(s.power), powerCap(s));
+  s.units = s.units.map(r => r.map(fix));
+  if (s.bonus) { s.bonus.unit = s.bonus.unit.map(r => r.map(v => Math.max(1, fix(v)))); s.bonus.tab = s.bonus.tab.map(v => Math.max(1, fix(v))); for (const k of ['land', 'all']) s.bonus[k] = Math.max(1, fix(s.bonus[k])); }
+  for (const k of ['legacy', 'legacyTotal', 'intelEarned']) if (k in s) s[k] = fix(s[k]);
+  s.netS = null; s.effS = null; s.net = null;
+}
 export function tick(s, dt, skipAuto = false) {
   s.clock = (s.clock || 0) + dt;
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
@@ -350,8 +360,8 @@ export function tick(s, dt, skipAuto = false) {
     const q = s.cur[i] * Math.min(1, SELL_RATE * dt); s.cur[i] -= q; s.cur[0] += q * price(i); if (dt > 0) s.soldPerSec[i] = q / dt;
   }
   // never let anything go negative (float error at huge magnitudes used to leak negatives down the chain)
-  for (let j = 0; j < NT; j++) if (!(s.cur[j] > 0)) s.cur[j] = 0;
-  for (const row of s.units) for (let k = 0; k < row.length; k++) if (!(row[k] > 0)) row[k] = 0;
+  for (let j = 0; j < NT; j++) s.cur[j] = fix(s.cur[j]);
+  for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   if (s.land < 0) s.land = 0;
   if (dt > 0) {
     s.net = s.cur.map((v, j) => (v - before[j]) / dt);

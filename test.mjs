@@ -113,3 +113,7 @@ assert.ok(G.TREE.filter(t => t.max === Infinity).length >= 10, 'endless nodes');
 
 const NG = G.newState(); NG.seen.forEach(a => a.fill(true)); NG.cur[1] = -1e40; NG.units[2][0] = 1e140; for (let n = 0; n < 200; n++) G.tick(NG, 0.1);
 assert.ok(NG.cur.every(v => v >= 0), 'no negative currencies'); console.log('nonneg ok');
+
+const IF = G.newState(); IF.seen.forEach(a => a.fill(true)); IF.cur = IF.cur.map(() => null); IF.units[0][0] = 1e305; G.sanitize(IF);
+for (let n = 0; n < 100; n++) G.tick(IF, 1); assert.ok([...IF.cur, ...IF.units.flat()].every(v => isFinite(v) && v <= G.CAP), 'never Infinity');
+const big = G.newState(); big.intelEarned = 1e200; assert.ok(G.prestigeGain(big) < 1e6); console.log('overflow ok');

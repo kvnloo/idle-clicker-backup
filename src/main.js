@@ -1,4 +1,4 @@
-import * as G from './game.js?v=32';
+import * as G from './game.js?v=33';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -6,6 +6,7 @@ if (fresh) history.replaceState(null, '', location.pathname);
 // migrate saves from 3-tier versions
 for (const key of ['units', 'seen', 'prod']) if (s[key]) s[key] = s[key].map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(key === 'seen' ? false : 0); return r; });
 if (s.bonus && s.bonus.unit) s.bonus.unit = s.bonus.unit.map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(1); return r; });
+G.sanitize(s);
 G.catchUp(s);
 let tab = 0;
 // remember which panels are collapsed

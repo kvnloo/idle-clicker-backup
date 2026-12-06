@@ -254,4 +254,4 @@ assert.deepEqual(summarize(L).ads, {}); assert.equal(summarize([JSON.stringify({
 console.log('metrics ok');
 { const W = G.newState(); W.units[0][1] = G.D(0.6); W.units[0][0] = G.D(0); W.prog[0][1] = 0; G.tick(W, 10); assert.ok(W.units[0][0].eq(0), 'fractional unit produces nothing'); console.log('whole units ok'); }
 const wall = (performance.now() - T0) / 1000;
-console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 10, 'suite must stay under 30s');
+console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 30, 'suite must stay under 30s');

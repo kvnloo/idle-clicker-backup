@@ -90,10 +90,16 @@ export const ENERGY_REQ = [null, null, R(DIRT, 0, 50), R(DIRT, 1, 25), R(DIRT, 2
 export function unitReq(i, k) {
   if (i === ENERGY) return ENERGY_REQ[k];
   if (i === SPACE) return null;
-  if (k >= 10) return { tab: SPACE };
+  if (SPACEY.test(TABS[i].units[k]) || k >= 10) return { tab: SPACE };
   if (k >= 8 && i < AI) return { tab: AI };
   return null;
 }
+// Space-flavoured units need Space (not Intelligence), whatever their tier.
+const SPACEY = /Orbital|Lunar|Moon|Asteroid|Belt|Zero-G|Dyson|Stellar|Planet|Matrioshka|Galactic/;
+// The first locked tab is the only one whose existence/requirement is revealed.
+export const nextTab = s => { for (let j = 0; j < NT; j++) if (!tabUnlocked(s, j)) return j; return -1; };
+// Is a requirement something the player can already see? Otherwise just show "Locked".
+export const reqKnown = (s, r) => !r || (r.tab != null ? (tabUnlocked(s, r.tab) || nextTab(s) === r.tab) : tabUnlocked(s, r.i) && unitVisible(s, r.i, r.k));
 export function reqMet(s, r) { if (!r) return true; return r.tab != null ? tabUnlocked(s, r.tab) : s.units[r.i][r.k].gte(r.n); }
 export const unitUnlocked = (s, i, k) => reqMet(s, unitReq(i, k));
 // Resource tabs open in order once Energy production reaches these ⚡/s. Space comes from research or Intelligence.

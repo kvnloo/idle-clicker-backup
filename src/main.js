@@ -1,5 +1,5 @@
-import * as G from './game.js?v=46';
-import * as Ads from './ads.js?v=46';
+import * as G from './game.js?v=47';
+import * as Ads from './ads.js?v=47';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -129,7 +129,7 @@ G.TABS.forEach((t, i) => {
 // remember which panels are collapsed
 for (const id of ['logbox', 'msbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 
-const reqText = r => r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n).floor())}/${fmt(r.n)})`;
+const reqText = r => !G.reqKnown(s, r) ? '🔒 Locked' : r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n).floor())}/${fmt(r.n)})`;
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `${fmt(G.TAB_AT[i])} ⚡/s`;
 const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `${fmt(G.TAB_AT[i])} ⚡/s`;
 
@@ -145,8 +145,9 @@ function renderInner() {
   G.TABS.forEach((tb, j) => {
     const v = G.tabUnlocked(s, j), b = $('tab' + j);
     b.classList.toggle('locked', !v); b.classList.toggle('on', tab === j);
-    b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}`;
-    b.innerHTML = v ? `<span class="ti">${tb.icon}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>`;
+    const nx = G.nextTab(s) === j;
+    b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : nx ? `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}` : '🔒 Locked';
+    b.innerHTML = v ? `<span class="ti">${tb.icon}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : nx ? `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>` : `<span class="ti">🔒</span><span class="tn">???</span><b class="req">Locked</b>`;
     $('pane' + j).style.display = tab === j ? '' : 'none';
     $('fp' + j).style.display = tab === j ? '' : 'none';
   });
@@ -237,7 +238,7 @@ function renderInner() {
     if ($('msbox').open) $('mslist').innerHTML = G.MILESTONES.map(m => {
       const ok = G.msReached(s, m), have = s.earned[m.i], seen = G.tabUnlocked(s, m.i);
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
-      return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : ICON[m.i]} ${m.name}</b>: ${m.desc}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : `🔒 ${tabName(G.TABS[m.i])} tab`}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
+      return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : seen ? ICON[m.i] : '🔒'} ${seen ? m.name : '???'}</b>: ${seen ? m.desc : 'Locked'}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : '🔒 Locked'}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
     $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s). ${t.units[0]} make ${t.cur}; deeper tiers build the tier above. Units cost ⚡. Spend ${t.cur} in the bar below on Energy upgrades and this tab's power.`;
   }

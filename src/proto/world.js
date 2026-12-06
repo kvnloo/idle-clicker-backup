@@ -80,7 +80,7 @@ export function mount(E, root) {
   const cv = h('canvas', 'fx'); sky.appendChild(cv); const fx = makeFX(cv);
   const title = h('div', 'title', `From Dirt to <em>AI</em><small>your island · ${fmt(0)} acres</small>`); sky.appendChild(title);
   const topr = h('div', 'topr'); sky.appendChild(topr); demoPill(E, topr);
-  const sfx = makeSfx(); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
+  const sfx = makeSfx('world'); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
   const toasts = h('div', 'toasts'); sky.appendChild(toasts); const banner = h('div', 'banner'); sky.appendChild(banner);
 
   const slot = {}; // plot index -> element

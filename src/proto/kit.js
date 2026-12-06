@@ -59,16 +59,19 @@ css(`.float{position:absolute;pointer-events:none;z-index:30;font-weight:800;whi
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}`);
 
 // ---------------- code-rendered SFX (off by default) ----------------
-export function makeSfx() {
-  let ac = null; const S = { on: false };
+export function makeSfx(theme) {
+  let ac = null; const S = { on: false }; const B = {}; let lastClick = 0, loading = false;
+  // earshot-made recorded-sample cues (assets/sfx/<theme>/*.mp3); falls back to the synth tones if a file is missing
+  function load() { if (loading || !theme) return; loading = true; const c = ctx(); const names = ['click_1', 'click_2', 'click_3', 'click_4', 'buy', 'unlock', 'big']; names.forEach(n => fetch(`${ASSET}sfx/${theme}/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => c.decodeAudioData(b)).then(d => { B[n] = d; }).catch(() => {})); }
+  function play(n, v = .7) { const b = B[n]; if (!b || !S.on) return false; const c = ctx(), src = c.createBufferSource(), g = c.createGain(); src.buffer = b; g.gain.value = v; src.connect(g).connect(c.destination); src.start(); return true; }
   const ctx = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
   function tone(f, d, type = 'sine', v = .12, t0 = 0, slide = 0) { if (!S.on) return; const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); }
   let rr = 0; const RR = [1, 1.06, .94, 1.12];
-  S.click = (kind = 'wood') => { const k = RR[rr++ % 4] * (1 + (Math.random() - .5) * .04); return kind === 'wood' ? (tone(150 * k, .1, 'triangle', .1, 0, -60), tone(380 * k, .03, 'sine', .018)) : kind === 'click' ? (tone(1500 * k, .018, 'square', .025), tone(380 * k, .05, 'triangle', .05, 0, -160)) : (tone(480 * k, .12, 'sine', .05, 0, -160)); };
-  S.buy = () => { tone(520, .1, 'triangle', .09); tone(780, .14, 'triangle', .08, .06); };
-  S.unlock = () => [392, 523, 659, 784].forEach((f, i) => tone(f, .35, 'triangle', .09, i * .09));
-  S.big = () => [262, 392, 523, 784, 1047].forEach((f, i) => tone(f, .5, 'sine', .08, i * .1));
-  S.toggle = () => { S.on = !S.on; if (S.on) { try { ctx().resume(); } catch {} S.buy(); } return S.on; };
+  S.click = (kind = 'wood') => { const now = performance.now(); if (now - lastClick < 70) return; lastClick = now; if (B.click_1 && play('click_' + (1 + (rr++ % 4)), .5)) return; const k = RR[rr++ % 4] * (1 + (Math.random() - .5) * .04); return kind === 'wood' ? (tone(150 * k, .1, 'triangle', .1, 0, -60), tone(380 * k, .03, 'sine', .018)) : kind === 'click' ? (tone(1500 * k, .018, 'square', .025), tone(380 * k, .05, 'triangle', .05, 0, -160)) : (tone(480 * k, .12, 'sine', .05, 0, -160)); };
+  S.buy = () => { if (play('buy', .6)) return; tone(520, .1, 'triangle', .09); tone(780, .14, 'triangle', .08, .06); };
+  S.unlock = () => play('unlock', .6) || [392, 523, 659, 784].forEach((f, i) => tone(f, .35, 'triangle', .09, i * .09));
+  S.big = () => play('big', .6) || [262, 392, 523, 784, 1047].forEach((f, i) => tone(f, .5, 'sine', .08, i * .1));
+  S.toggle = () => { S.on = !S.on; if (S.on) { try { ctx().resume(); } catch {} load(); setTimeout(() => S.buy(), 400); } return S.on; };
   return S;
 }
 

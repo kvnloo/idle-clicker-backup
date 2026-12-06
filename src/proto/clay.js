@@ -118,7 +118,7 @@ export function mount(E, root) {
   const cv = h('canvas', 'fx'); stage.appendChild(cv); const fx = makeFX(cv);
   const plaque = h('div', 'plaque', `From Dirt to <em>AI</em>`); stage.appendChild(plaque);
   const topr = h('div', 'topr'); stage.appendChild(topr); demoPill(E, topr);
-  const sfx = makeSfx(); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
+  const sfx = makeSfx('clay'); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
   const toasts = h('div', 'toasts'); stage.appendChild(toasts);
   const banner = h('div', 'banner'); stage.appendChild(banner);
 

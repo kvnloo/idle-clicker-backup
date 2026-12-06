@@ -93,7 +93,7 @@ export function mount(E, root) {
   const cv = h('canvas', 'fx'); top.appendChild(cv); const fx = makeFX(cv);
   const head = h('div', 'head', `<b>From Dirt to AI</b><span>SUPPLY CHAIN · MODEL 8</span>`); top.appendChild(head);
   const topr = h('div', 'topr'); top.appendChild(topr); demoPill(E, topr);
-  const sfx = makeSfx(); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
+  const sfx = makeSfx('atelier'); const snd = h('button', 'snd', '🔇', { type: 'button', title: 'Sound (off by default)' }); snd.onclick = e => { e.stopPropagation(); snd.textContent = sfx.toggle() ? '🔊' : '🔇'; }; topr.appendChild(snd);
   const toasts = h('div', 'toasts'); top.appendChild(toasts); const banner = h('div', 'banner'); top.appendChild(banner);
 
   const lcd = h('div', 'lcd', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="meter"></div>`);

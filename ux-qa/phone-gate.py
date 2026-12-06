@@ -4,7 +4,7 @@ import sys, json, os
 from playwright.sync_api import sync_playwright
 base = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else 'ux-qa/out'; per = float(sys.argv[3]) if len(sys.argv) > 3 else 20
 os.makedirs(out, exist_ok=True)
-CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+CHROME = os.environ.get('CHROME') or None
 VPS = [(390, 844), (360, 780), (430, 932)]
 SAMPLE = '''() => [...document.querySelectorAll('#app button, #app .btn')].filter(b => !b.closest('.modal-bg') && !b.classList.contains('drone')).map((b, i) => {
   const r = b.getBoundingClientRect(); const cs = getComputedStyle(b); const hid = cs.display === 'none' || b.closest('[style*="display: none"]');

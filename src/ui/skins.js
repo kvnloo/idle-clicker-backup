@@ -1,12 +1,12 @@
 // Skins = art + palette only. Same game, same layout. Clay is the default.
+const TAB_KEY = ['energy', 'dirt', 'ore', 'si', 'chip', 'comp', 'ai', 'space'];
 const TAB_ART = ['money', 'dirt', 'ore', 'si', 'chip', 'comp', 'ai', 'space'];
 export const SKINS = {
   clay: {
     name: 'Clay', blurb: 'Handmade claymation diorama', thumb: 'c_clay.jpg',
     plate: i => `clay_e${i}_${TAB_ART[i]}.jpg`, plateStyle: 'cover',
-    // Energy has no dedicated clay art yet: the coin stack stands in for it (marked in the ship notes).
-    hero: i => `hd/clay_${['coins', 'dirt', 'ore', 'silicon', 'chip', 'server', 'brain', 'rocket'][i]}`,
-    unit: (i, k) => `hd/clay_${k % 3 === 1 ? ['coins', 'dirt', 'ore', 'silicon', 'chip', 'server', 'brain', 'rocket'][i] : ['sysadmin', 'digger', 'miner', 'tech', 'fabber', 'sysadmin', 'researcher', 'astronaut'][i]}`,
+    // 96 hand-made unit icons (units/clay_<tab>_<tier>): rows show their own unit, the hero banner grows with the best tier owned.
+    unit: (i, k) => `units/clay_${TAB_KEY[i]}_${k}`, hero: (i, k = 0) => `units/clay_${TAB_KEY[i]}_${k}`, tabIcon: i => `units/clay_${TAB_KEY[i]}_0`,
     folk: i => `hd/clay_${['sysadmin', 'digger', 'miner', 'tech', 'fabber', 'sysadmin', 'researcher', 'astronaut'][i]}`,
     tex: 'tex_clay.jpg', deck: 'clay_deck.jpg',
     dust: [['#f2d27a', '#e0a93a', '#fff0b8'], ['#8a4b2a', '#a45f37', '#6d3a1f'], ['#8d8a86', '#b8714a', '#d0cdc8'], ['#cfe3f2', '#9fb9d8', '#ffffff'], ['#f0b34a', '#c9a24a', '#ffe9a8'], ['#e8c070', '#7ec86f', '#ffd36a'], ['#ffb25a', '#ff8d3a', '#ffe08a'], ['#fff3c8', '#9fd0ff', '#ffffff']],

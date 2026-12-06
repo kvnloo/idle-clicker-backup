@@ -10,6 +10,8 @@ const Q = new URLSearchParams(location.search);
 const SPEED = clamp(+Q.get('speed') || 1, 1, 25), AUTO = Q.get('auto') === '1', DEV = Q.get('dev') === '1';
 const fresh = location.hash === '#reset';
 const tabName = t => (t.id === 'space' ? 'Space' : t.cur);
+const A1 = p => (p.startsWith('units/') ? p + '.webp' : p + '@1x.webp');
+const bestTier = i => { for (let k = G.TIERS - 1; k >= 0; k--) if (s.units[i][k].gte(1)) return k; return 0; };
 const POWER_OF = Object.fromEntries(Object.entries(G.POWERS).map(([id, p]) => [p.tab, id]));
 const setText = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } };
 const setDis = (el, v) => { if (el.disabled !== v) el.disabled = v; };
@@ -50,9 +52,10 @@ const hud = h('div', 'hud', '<div class="cur">⚡ Energy</div><div class="big">0
 const topr = h('div', 'topr');
 const sndB = h('button', 'rb', '🔇', { type: 'button', title: 'Sound', 'aria-label': 'Sound' });
 const skinB = h('button', 'rb', '🎨', { type: 'button', title: 'Skin', 'aria-label': 'Choose skin' });
-topr.append(skinB, sndB);
-const banner = h('div', 'banner'), toasts = h('div', 'toasts'), droneBuff = h('div', 'dronebuff');
-stage.append(...plates, h('div', 'glow'), h('div', 'vig'), folkLayer, hero, cv, hud, topr, banner, droneBuff);
+const mapB = h('button', 'rb', '🗺️', { type: 'button', title: 'Era map', 'aria-label': 'Era map' }), statB = h('button', 'rb', '📊', { type: 'button', title: 'Stats', 'aria-label': 'Stats' });
+topr.append(mapB, statB, skinB, sndB);
+const ticker = h('div', 'ticker', '<span></span>'), banner = h('div', 'banner'), toasts = h('div', 'toasts'), droneBuff = h('div', 'dronebuff');
+stage.append(...plates, h('div', 'glow'), h('div', 'vig'), folkLayer, hero, cv, hud, topr, banner, droneBuff, ticker);
 const tabsEl = h('nav', 'tabs');
 const info = h('div', 'info', '<span class="l"></span><span class="r"></span>');
 const list = h('div', 'list');
@@ -102,14 +105,16 @@ function applySkin(id, first) {
   const wasOn = sndOn; if (!first) { try { sfx.toggle && sndOn && sfx.toggle(); } catch {} }
   sfx = makeSfx(K.sfx); sndOn = false; sndB.textContent = '🔇'; if (wasOn && !first) { sndOn = sfx.toggle(); sndB.textContent = sndOn ? '🔊' : '🔇'; }
   plates.forEach((p, i) => setSrc(p, K.plate(i)));
-  G.TABS.forEach((t, i) => { setSrc(tabB[i].querySelector('img'), `${K.hero(i)}@1x.webp`); panes[i].rows.forEach((o, k) => setSrc(o.ic, `${K.unit(i, k)}@1x.webp`)); });
-  curPlate = -1; applyView(true); folkEls.i = -1;
+  G.TABS.forEach((t, i) => { setSrc(tabB[i].querySelector('img'), A1(K.tabIcon ? K.tabIcon(i) : K.hero(i))); panes[i].rows.forEach((o, k) => setSrc(o.ic, A1(K.unit(i, k)))); });
+  curPlate = -1; heroK = ''; applyView(true); folkEls.i = -1;
 }
 let curPlate = -1;
+let heroK = '';
+function heroSet() { const K = SKINS[skinId], p = K.hero(tab, bestTier(tab)), k = skinId + p; if (k !== heroK) { heroK = k; setSrc(heroImg, p.startsWith('units/') ? p + '.webp' : p + '.webp'); if (!RM && heroImg.isConnected) heroImg.animate([{ opacity: .2, transform: 'scale(.92)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.22,.8,.26,1)' }); } }
 function applyView(force) {
   const K = SKINS[skinId];
   if (force || curPlate !== tab) {
-    curPlate = tab; plates.forEach((p, k) => p.classList.toggle('on', k === tab)); setSrc(heroImg, `${K.hero(tab)}.webp`);
+    curPlate = tab; plates.forEach((p, k) => p.classList.toggle('on', k === tab)); heroSet();
     panes.forEach((p, k) => { p.pane.style.display = k === tab ? 'flex' : 'none'; });
   }
 }
@@ -133,6 +138,37 @@ hero.addEventListener('pointerdown', e => {
   const nw = performance.now(); if (nw - lastSq > 260 && !RM) { lastSq = nw; heroImg.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(1.045,.94)', offset: .35 }, { transform: 'scale(1,1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); }
   const r = hero.getBoundingClientRect(), st = stage.getBoundingClientRect(); fx.burst(r.left - st.left + r.width / 2 + rnd(-r.width * .1, r.width * .1), r.top - st.top + r.height * .55, SKINS[skinId].kind[tab], 8, SKINS[skinId].dust[tab]);
 });
+
+// ---------------- news ticker (copy is UI; every number comes from game state) ----------------
+const NEWS = [
+  () => G.energyRate(s).gt(0) ? `Local grid hums along at ${fmt(G.energyRate(s))}⚡ a second` : 'Local grid is quiet. Somebody should tap something', () => `Experts agree: ${G.TABS[tab].units[0].toLowerCase()} remain "a solid start"`,
+  () => `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length} of ${G.NT} eras reached, ${fmt(s.earned[G.ENERGY])}⚡ earned this run`, () => `Breakthroughs filed so far: ${s.research}. Coffee consumption: unrelated`,
+  () => `Report: ${G.TABS[tab].units[Math.min(G.TIERS - 1, bestTier(tab) + 1)].toLowerCase()} spotted in the distance`, () => `Legacy so far: ${fmt(s.legacyTotal)}. The future is watching`,
+  () => `Local ${G.TABS[tab].cur.toLowerCase()} prices unchanged. Nobody is buying a refund`, () => `Citizen asks "is it done yet". It is not. Please keep tapping`,
+];
+let newsN = 0; const tickSp = ticker.firstChild; const sizeTick = () => ticker.style.setProperty('--sw', stage.clientWidth + 'px'); new ResizeObserver(sizeTick).observe(stage);
+function tickerNext() { tickSp.textContent = NEWS[newsN++ % NEWS.length](); tickSp.style.animation = 'none'; void tickSp.offsetWidth; tickSp.style.animation = ''; }
+tickSp.addEventListener('animationend', tickerNext);
+const tickerUpd = () => { if (!tickSp.textContent) tickerNext(); };
+
+// ---------------- first-run tour: 3 coach marks, each points at the real control ----------------
+function reveal(gain, m0, m1) {
+  const bg = h('div', 'reveal', `<div class="rv"><small>SINGULARITY</small><b class="n">+0</b><span>Legacy</span><p>all production <i>x${fmt(m0)}</i> → <i class="hi">x${fmt(m1)}</i></p><em>tap to begin a new run</em></div>`); root.appendChild(bg);
+  const n = bg.querySelector('.n'), t0 = performance.now(), g = +gain.toNumber();
+  const step = t => { const p = clamp((t - t0) / 1700, 0, 1), e = 1 - (1 - p) ** 3; n.textContent = '+' + fmt(G.D(Math.floor(g * e))); if (p < 1 && bg.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#ffffff']);
+  bg.onclick = () => { bg.classList.add('out'); setTimeout(() => bg.remove(), 360); };
+}
+let tour = null;
+function startTour() {
+  if (localStorage.getItem('dta-tut') || tour) return;
+  const steps = [[() => hero, 'Tap the crew', 'Tapping cheers them on. The real work happens in the store below.'], [() => panes[0].rows[0].b, 'Buy your first unit', 'Units earn ⚡ on their own, even when you look away.'], [() => tabsEl, 'Eras unlock as you grow', 'Each tab is a bigger era. Tap 🗺️ any time to see the path.']];
+  const ring = h('div', 'ring'), card = h('div', 'coach', '<b></b><p></p><button type="button" class="btn gold"><span class="l1"></span></button>'); root.append(ring, card); tour = { ring, card }; let n = 0;
+  const show = () => { const [get, t, d] = steps[n], r = get().getBoundingClientRect(), rr = root.getBoundingClientRect(); Object.assign(ring.style, { left: r.left - rr.left - 6 + 'px', top: r.top - rr.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
+    card.querySelector('b').textContent = t; card.querySelector('p').textContent = d; card.querySelector('.l1').textContent = n < steps.length - 1 ? 'Next' : 'Got it'; card.classList.toggle('top', r.top - rr.top > rr.height * .55); };
+  card.querySelector('button').onclick = () => { sfx.click('click'); if (++n < steps.length) show(); else { localStorage.setItem('dta-tut', '1'); ring.remove(); card.remove(); tour = null; } };
+  show();
+}
 
 // ---------------- toasts / banner / modals ----------------
 function note(title, body, ms = 4000) {
@@ -183,24 +219,46 @@ function openModal(name) {
     const g = h('div', 'skins'); body.appendChild(g);
     SKIN_ORDER.forEach(id => { const K = SKINS[id], c = h('button', 'skin', `<img alt=""><span>${K.name}<small>${K.blurb}</small></span>`, { type: 'button' }); setSrc(c.firstChild, K.thumb); c.onclick = () => { applySkin(id); update(); g.querySelectorAll('.skin').forEach((e, j) => e.classList.toggle('on', SKIN_ORDER[j] === id)); }; c.classList.toggle('on', id === skinId); g.appendChild(c); });
     sheet('🎨 Skin', body);
+  } else if (name === 'stats') {
+    const st = h('div', 'stats'), tt = h('div', 'stats one'); body.append(st, h('h3', '', 'Per tab'), tt);
+    modalUpd = () => { const units = s.units.flat().reduce((x, y) => x.add(y.floor()), G.D(0)), got = G.ACHIEVEMENTS.filter(o => s.ach && s.ach[o.id]).length;
+      const rows = [['Time this run', clock(s.clock || 0)], ['⚡ this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(G.energyRate(s))], ['Units owned', fmt(units)], ['Tabs', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0], ['Achievements', `${got}/${G.ACHIEVEMENTS.length}`], ['Singularities', s.prestiges || 0], ['All-time Legacy', fmt(s.legacyTotal)]];
+      const f = r => r.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+      const h1 = f(rows), h2 = f(G.TABS.map((tb, j) => G.tabUnlocked(s, j) ? [`${tb.icon} ${tabName(tb)}`, `${fmt(s.earned[j])} · +${fmt(j ? G.resRate(s, j) : G.energyRate(s))}/s`] : [`🔒 ${tabName(tb)}`, '—']));
+      if (st._h !== h1) { st._h = h1; st.innerHTML = h1; } if (tt._h !== h2) { tt._h = h2; tt.innerHTML = h2; } };
+    sheet('📊 Stats', body);
+  } else if (name === 'era') {
+    const path = h('div', 'era'); body.appendChild(path);
+    modalUpd = () => { const html = G.TABS.map((tb, j) => { const v = G.tabUnlocked(s, j), nx = G.nextTab(s) === j; return `<button type="button" class="node ${v ? 'open' : nx ? 'next' : ''} ${tab === j ? 'here' : ''}" data-j="${j}"><i><img alt="" data-p="${A1(SKINS[skinId].tabIcon ? SKINS[skinId].tabIcon(j) : SKINS[skinId].hero(j))}"></i><b>${v ? tabName(tb) : nx ? tabName(tb) : '???'}</b><small>${v ? `${fmt(s.cur[j])} · ${tb.units[bestTier(j)]}` : nx ? 'Needs ' + tabReqShort(j) : 'Locked'}</small></button>`; }).join('');
+      if (path._h !== html) { path._h = html; path.innerHTML = html; path.querySelectorAll('img').forEach(im => setSrc(im, im.dataset.p)); } };
+    path.onclick = e => { const b = e.target.closest('.node.open'); if (b) { closeModal(); setTab(+b.dataset.j); sfx.click('click'); } };
+    sheet('🗺️ Eras', body);
+  } else if (name === 'opts') {
+    const st = h('div', 'stack'); body.appendChild(st);
+    const snd = mkBtn(st, '', () => { sndB.onclick(); }), skn = mkBtn(st, '', () => openModal('skins')), exp = mkBtn(st, '', () => { const t = G.serialize(s); navigator.clipboard?.writeText(t).then(() => note('Save copied', 'Paste it into Import on any device'), () => prompt('Copy your save', t)); });
+    const imp = mkBtn(st, '', () => { const t = prompt('Paste a save string'); if (!t) return; try { s = G.load(JSON.parse(t)); G.catchUp(s); setTab(0); save(); update(); closeModal(); note('Save loaded', 'Welcome back'); } catch { note('Import failed', 'That is not a valid save'); } });
+    const wipe = mkBtn(st, 'danger', async () => { const k = await dialog('<h2>Wipe save?</h2><p>This deletes your progress on this device.</p>', [{ key: 'y', label: 'Wipe it', cls: 'danger' }, { key: 'n', label: 'Keep playing' }]); if (k === 'y') { s = G.newState(); setTab(0); save(); closeModal(); update(); } });
+    exp.set('📋 Export save'); imp.set('📥 Import save'); wipe.set('Wipe save and start over');
+    const tut = mkBtn(st, '', () => { localStorage.removeItem('dta-tut'); closeModal(); startTour(); }); tut.set('❓ Show the tour again');
+    modalUpd = () => { snd.set(sndOn ? '🔊 Sound: on' : '🔇 Sound: off'); skn.set('🎨 Skin', SKINS[skinId].name); };
+    sheet('⚙️ Options', body);
   } else if (name === 'menu') {
-    const lt = h('p'), tree = h('div', 'stack'), stats = h('div', 'stats'), dev = h('p');
+    const lt = h('p'), tree = h('div', 'stack'), scr = h('div', 'stack'), dev = h('p');
+    for (const [lbl, nm] of [['📊 Stats', 'stats'], ['🗺️ Era map', 'era'], ['🏆 Achievements', 'ach'], ['⚙️ Options', 'opts']]) { const b = mkBtn(scr, '', () => openModal(nm)); b.set(lbl); }
     const treeAll = mkBtn(tree, 'gold', act(() => G.buyAllTree(s))), trB = G.TREE.map(n => mkBtn(tree, '', act(() => G.buyTree(s, n.id))));
-    const pre = mkBtn(null, 'gold', async () => { const g = G.prestigeGain(s); if (g.gte(1)) { const k = await dialog(`<h2>♾️ Singularity</h2><p>Reset everything for <b>+${fmt(g)} Legacy</b>. All-time Legacy multiplies all production, permanently.</p>`, [{ key: 'go', label: 'Do it', cls: 'gold' }, { key: 'no', label: 'Not yet' }]); if (k === 'go') { G.prestige(s); track('prestige', { n: s.prestiges }); sfx.prestige(); showBanner('Singularity', 'a new run begins — Legacy kept'); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); setTab(0); save(); closeModal(); update(); } } });
+    const pre = mkBtn(null, 'gold', async () => { const g = G.prestigeGain(s); if (g.gte(1)) { const k = await dialog(`<h2>♾️ Singularity</h2><p>Reset everything for <b>+${fmt(g)} Legacy</b>. All-time Legacy multiplies all production, permanently.</p>`, [{ key: 'go', label: 'Do it', cls: 'gold' }, { key: 'no', label: 'Not yet' }]); if (k === 'go') { const m0 = G.prestigeMult(s); G.prestige(s); track('prestige', { n: s.prestiges }); sfx.prestige(); reveal(g, m0, G.prestigeMult(s)); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); setTab(0); save(); closeModal(); update(); } } });
     const skinsB = mkBtn(null, '', () => openModal('skins')); skinsB.set('🎨 Change skin', SKINS[skinId].name);
     const reset = mkBtn(null, 'danger', async () => { const k = await dialog('<h2>Wipe save?</h2><p>This deletes your progress on this device.</p>', [{ key: 'y', label: 'Wipe it', cls: 'danger' }, { key: 'n', label: 'Keep playing' }]); if (k === 'y') { s = G.newState(); setTab(0); save(); closeModal(); update(); } });
     reset.set('Wipe save and start over');
     const wrap = (t, ...els) => { const d = h('div'); d.appendChild(h('h3', '', t)); els.forEach(e => d.appendChild(e)); return d; };
     const pst = h('div', 'stack'); pst.appendChild(pre);
     const sk = h('div', 'stack'); sk.appendChild(skinsB); const rs = h('div', 'stack'); rs.appendChild(reset);
-    body.append(wrap('Look', sk), wrap('🌳 Legacy tree', lt, tree), wrap('♾️ Prestige', pst), wrap('📊 Stats', stats), wrap('🗑️ Reset', rs), wrap('📺 Ads', dev));
+    body.append(wrap('Look', sk), wrap('🌳 Legacy tree', lt, tree), wrap('♾️ Prestige', pst), wrap('Screens', scr), wrap('🗑️ Reset', rs), wrap('📺 Ads', dev));
     modalUpd = () => {
       lt.textContent = `Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal)} = x${fmt(G.prestigeMult(s))} production)`;
       treeAll.set('⬆ Buy all affordable (cheapest first)'); setDis(treeAll, !G.TREE.some(n => G.treeLvl(s, n.id) < n.max && s.legacy.gte(G.treeCost(s, n.id))));
       G.TREE.forEach((n, j) => { const l = G.treeLvl(s, n.id), b = trB[j]; b.set(l >= n.max ? `✓ ${n.name} (max)` : `${n.name} L${l}/${n.max === Infinity ? '∞' : n.max} — ${fmt(G.treeCost(s, n.id))}`, n.desc); setDis(b, l >= n.max || s.legacy.lt(G.treeCost(s, n.id))); b.style.height = '48px'; });
       const pg = G.prestigeGain(s); pre.set(pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : '♾️ Singularity', pg.gte(1) ? 'ready' : `needs more Intelligence (${fmt(G.D(s.earned[G.AI]))} this run; first at 10K)`); setDis(pre, pg.lt(1)); pre.style.height = '48px';
-      const units = s.units.flat().reduce((a, b) => a.add(b.floor()), G.D(0)), got = G.ACHIEVEMENTS.filter(a => s.ach && s.ach[a.id]).length;
-      const html = [['Time this run', clock(s.clock || 0)], ['⚡ this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(G.energyRate(s))], ['Units owned', fmt(units)], ['Tabs', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0], ['Achievements', `${got}/${G.ACHIEVEMENTS.length}`], ['Singularities', s.prestiges || 0], ['All-time Legacy', fmt(s.legacyTotal)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(''); if (stats._h !== html) { stats._h = html; stats.innerHTML = html; }
       dev.textContent = `Ad provider: ${Ads.provider}${DEV ? ' (dev: 5s ads)' : ''}. Options: ?ads=sim|off, ?skin=clay|atelier|world, ?dev=1, #reset. Mechanics: src/game.js (upstream).`; };
     sheet('☰ Settings', body);
   }
@@ -209,7 +267,7 @@ function openModal(name) {
 
 // sound toggle + skin button
 sndB.onclick = () => { sndOn = sfx.toggle(); sndB.textContent = sndOn ? '🔊' : '🔇'; };
-skinB.onclick = () => openModal('skins');
+skinB.onclick = () => openModal('skins'); mapB.onclick = () => openModal('era'); statB.onclick = () => openModal('stats');
 
 // ---------------- rewarded ads (same rules as classic; limits live in game.js) ----------------
 const offered = new Set(); const offerOnce = pl => { if (!offered.has(pl)) { offered.add(pl); track('ad_offer', { pl }); } };
@@ -316,7 +374,7 @@ function updateInner() {
     if (mode === 'max') { const n = G.maxAfford(s, i, k); if (n > 0) { o.b.set(`Buy max ${fmt(n)}`, `${fmt(G.costN(s, i, k, n))} ⚡`, 100); setDis(o.b, false); } else { const c = G.unitCost(s, i, k); o.b.set('Buy 1', `${fmt(c)} ⚡`, pctOf(eHave, c)); setDis(o.b, true); } }
     else { const n = +mode, c = G.costN(s, i, k, n), ok = eHave.gte(c); o.b.set(`Buy x${n}`, `${fmt(c)} ⚡`, pctOf(eHave, c)); setDis(o.b, !ok); }
   });
-  if (modalUpd) modalUpd();
+  heroSet(); tickerUpd(); if (modalUpd) modalUpd();
 }
 // QA aid: ?auto=1 plays by itself (buys, upgrades, abilities) so layout can be sampled while numbers churn. Calls only game.js functions.
 function autoPlay() {
@@ -335,3 +393,4 @@ artURL('tex_paper.jpg').then(u => { if (u) list.style.backgroundImage = `linear-
 applySkin(skinId, true); applyView(true); update(); syncFolk();
 for (const m of ['click', 'pointerdown']) hero.addEventListener(m, () => {}, { passive: true });
 welcomeBack(); scheduleDrone();
+if (!fresh && !s.offline && s.clock < 60 && s.units.flat().every(u => u.lt(1))) setTimeout(startTour, 700); else if (fresh) setTimeout(startTour, 700);

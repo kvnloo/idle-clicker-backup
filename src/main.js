@@ -1,4 +1,4 @@
-import * as G from './game.js?v=28';
+import * as G from './game.js?v=29';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -44,7 +44,7 @@ const act = f => () => { f(); render(); save(); };
 $('office').onclick = act(() => G.upgradeOffice(s));
 $('expand').onclick = act(() => G.upgradeExpansion(s));
 $('research').onclick = act(() => G.research(s));
-$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
+$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
 for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => { if (['auto', 'autoInf'].includes(n.id) && G.treeLvl(s, n.id)) G.toggleAuto(s, n.id); else G.buyTree(s, n.id); }); $('tree').appendChild(b); }
 function toast(a) {
@@ -90,11 +90,11 @@ function render() {
       b.innerHTML = `${a.name} (${a.cost}⚡)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : a.desc}</small>`; b.disabled = (s.power || 0) < a.cost; b.classList.toggle('active', left > 0); }
   }
   $('legacybox').style.display = (s.legacyTotal || s.legacy || s.prestiges) ? '' : 'none';
-  $('legacytxt').textContent = `🌳 Legacy: ${s.legacy || 0} to spend (all-time ${s.legacyTotal ?? s.legacy ?? 0} = x${G.prestigeMult(s).toFixed(1)} production)`;
+  $('legacytxt').textContent = `🌳 Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal ?? s.legacy ?? 0)} = x${fmt(G.prestigeMult(s))} production)`;
   for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
     const tog = ['auto', 'autoInf'].includes(n.id) && l;
     if (tog) { const off = s.autoOff && s.autoOff[n.id]; b.textContent = `${n.name}: ${off ? 'OFF' : 'ON'} (click to toggle) — ${n.desc}`; b.disabled = false; b.classList.toggle('off', !!off); continue; }
-    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${G.treeCost(s, n.id)} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
+    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${fmt(G.treeCost(s, n.id))} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
   const achGot = Object.keys(s.ach || {}).length;
   $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
   if ($('achbox').open) $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
@@ -109,7 +109,7 @@ function render() {
   const pg = G.prestigeGain(s);
   $('prestige').style.display = pg >= 1 || s.legacy ? '' : 'none';
   $('prestige').disabled = pg < 1;
-  $('prestige').textContent = `Singularity (prestige): +${pg} Legacy. Now ${s.legacy || 0} Legacy = x${G.prestigeMult(s).toFixed(1)} all production`;
+  $('prestige').textContent = `Singularity (prestige): +${fmt(pg)} Legacy. Now ${fmt(s.legacy || 0)} Legacy = x${G.prestigeMult(s).toFixed(1)} all production`;
   $('tabland').innerHTML = `<small>Land</small><b>${fmt(s.land)}</b>`; $('tabland').classList.toggle('on', tab === 'land');
   $('paneland').style.display = tab === 'land' ? '' : 'none';
   $('status').textContent = `$${fmt(s.cur[0])} (${G.curNet(s, 0) >= 0 ? '+' : ''}${fmt(G.curNet(s, 0))}/s) · Land ${fmt(s.land)} acres (+${fmt(G.landRate(s))}/s)`;
@@ -170,7 +170,7 @@ function render() {
     $('n' + id).textContent = `${fmt(s.units[i][k])}${g ? `  (+${fmt(g)}/s)` : ''}`;
     const what = k === 0 ? (!G.isConverter(i) ? t.cur : `${t.cur} (eats ${fmt(G.ratio(s, i) * G.rate(s, i, k))} ${prev})`) : t.units[k - 1];
     const P = G.rateParts(s, i, k), tot = P.output * P.unit * P.tab * P.all * P.legacy;
-    const parts = [P.ach > 1 && `🏆 x${P.ach.toFixed(2)}`, P.fork > 1 && `Fork x3`, P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${P.legacy.toFixed(1)}`].filter(Boolean);
+    const parts = [P.ach > 1 && `🏆 x${P.ach.toFixed(2)}`, P.fork > 1 && `Fork x3`, P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${fmt(P.legacy)}`].filter(Boolean);
     $('m' + id).innerHTML = `Multiplier: <b>x${fmt(tot)}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}`;
     $('d' + id).textContent = `Each makes ${fmt(G.rate(s, i, k))} ${what}/s. Cost: $${fmt(G.unitCost(i, k))}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre.`;
     const mb = G.maxBuy(s, i, k);

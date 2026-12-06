@@ -124,7 +124,7 @@ export function mount(E, root) {
   const left = h('div', 'left'); const read = h('div', 'read slab', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="eras"></div>`); left.appendChild(read); deck.appendChild(left);
   const eras = $('.eras', read); const eraB = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', `<img alt="${n}" src="${ASSET}hd/clay_${HERO[i]}.webp">`, { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; eras.appendChild(b); return b; });
   const mid = h('div', 'mid'); deck.appendChild(mid);
-  const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/clay_${HERO[i]}@1x.webp`, icon: (i, k) => `${ASSET}hd/clay_${k % 3 === 1 ? HERO[i] : FOLK[i]}@1x.webp` });
+  const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/clay_${HERO[i]}.webp`, icon: (i, k) => `${ASSET}hd/clay_${k % 3 === 1 ? HERO[i] : FOLK[i]}@1x.webp` });
   const rail = h('div', 'rail'); deck.appendChild(rail); const nav = h('div', 'nav'); rail.appendChild(nav);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; nav.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id)));
@@ -139,7 +139,7 @@ export function mount(E, root) {
   function hit(i, gain, starved) {
     const r = heroRect(); squash();
     fx.burst(r.x + rnd(-r.w * .1, r.w * .1), r.y, KIND[i], 9, DUST[i]); fx.burst(r.x, r.y, 'dust', 7, ['#e3c58f', '#c9a368']);
-    if (starved) floater(stage, r.x, r.y - r.h * .3, 'needs ' + ERA_NAMES[i - 1], ''); else floater(stage, r.x + rnd(-30, 30), r.y - r.h * .35, '+' + fmt(gain), ''); sfx.click('wood');
+    if (starved) floater(stage, r.x, r.y - r.h * .3, 'needs ' + ERA_NAMES[i - 1], ''); else floater(stage, r.x + rnd(-30, 30), r.y - r.h * .35, '+' + fmt(gain), ''); starved ? sfx.deny() : sfx.click('wood');
   }
   E.on('click', ({ i, gain, starved }) => { if (i === E.view) hit(i, gain, starved); });
   hero.addEventListener('pointerdown', e => { e.preventDefault(); E.manual(); E.handwork(E.view); });

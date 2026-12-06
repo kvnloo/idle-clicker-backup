@@ -1,6 +1,6 @@
 // Pretotype 3 · WORLD — a sunlit painterly floating island that fills with painted buildings and a sky of planets as game.js runs.
 import { G, fmt } from './engine.js';
-import { h, $, css, makeFX, floater, makeSfx, demoPill, makePanels, NAV, ERA_NAMES, ASSET, clamp, rnd, setText, toast } from './kit.js';
+import { RM, h, $, css, makeFX, floater, makeSfx, demoPill, makePanels, NAV, ERA_NAMES, ASSET, clamp, rnd, setText, toast } from './kit.js';
 
 const BLD = ['market', 'dig', 'mine', 'refinery', 'fab', 'datacenter', 'observatory', 'launchpad'];
 // plot centres (fractions of the 3:2 painting) — measured on world_land.jpg; 2 per era, back to front
@@ -107,14 +107,14 @@ export function mount(E, root) {
   const left = h('div', 'left'); left.style.cssText = 'display:flex;flex-direction:column;gap:8px';
   const read = h('div', 'read', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="chips"></div>`); left.appendChild(read); dock.appendChild(left);
   const chips = ERA_NAMES.map((n, i) => { const c = h('button', 'chip lock', `<img alt="${n}" src="${ASSET}hd/world_${BLD[i]}.webp">`, { type: 'button', title: n }); c.onclick = () => { E.manual(); E.setView(i); }; $('.chips', read).appendChild(c); return c; });
-  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/world_${BLD[i]}@1x.webp`, icon: (i) => `${ASSET}hd/world_${BLD[i]}.webp` });
+  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/world_${BLD[i]}.webp`, icon: (i) => `${ASSET}hd/world_${BLD[i]}.webp` });
   const rail = h('div', 'rail'); dock.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');
 
   // clicking the island works the viewed tab, from where you tapped
-  land.addEventListener('pointerdown', e => { E.manual(); const r = sky.getBoundingClientRect(); E.handwork(E.view); const g = fx; fx.burst(e.clientX - r.left, e.clientY - r.top, 'dust', 10, ['#f5deb0', '#d9b078']); });
-  E.on('click', ({ i, gain, starved }) => { const [x, y] = PLOTS[ERA_PLOTS[i][0]]; const p = pos(x, y); fx.burst(p.x, p.y - 20, KIND[i], 12, [COL[i], '#fff3c8']); floater(sky, p.x, p.y - 36, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); sfx.click('wood'); const b = slot[ERA_PLOTS[i][0]]; if (b) b.animate([{ transform: 'translate(-50%,-88%) scale(1.1,.88)' }, { transform: 'translate(-50%,-88%) scale(1)' }], { duration: 280, easing: 'cubic-bezier(.3,1.6,.5,1)' }); });
+  land.addEventListener('pointerdown', e => { E.manual(); E.handwork(E.view); });
+  E.on('click', ({ i, gain, starved }) => { const [x, y] = PLOTS[ERA_PLOTS[i][0]]; const p = pos(x, y); fx.burst(p.x, p.y - 20, KIND[i], 12, [COL[i], '#fff3c8']); floater(sky, p.x, p.y - 36, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); starved ? sfx.deny() : sfx.click('wood'); const b = slot[ERA_PLOTS[i][0]]; if (b && !RM) { const nw = performance.now(); if (nw - (b._sq || 0) > 450) { b._sq = nw; b.animate([{ transform: 'translate(-50%,-88%) scale(1.045,.94)' }, { transform: 'translate(-50%,-88%) scale(.99,1.012)', offset: .6 }, { transform: 'translate(-50%,-88%) scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); } } });
   function showBanner(t, sub) { banner.innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; banner.classList.add('in'); clearTimeout(banner._t); banner._t = setTimeout(() => banner.classList.remove('in'), 2600); }
   E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} era`, `${G.TABS[i].units[0]} break ground`); sfx.unlock(); syncWorld(); });
   E.on('tier', ({ i, k }) => { toast(toasts, `<b>New: ${G.TABS[i].units[k]}</b><small>${ERA_NAMES[i]}</small>`); syncWorld(); });

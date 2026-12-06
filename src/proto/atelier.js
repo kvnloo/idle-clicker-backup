@@ -101,14 +101,14 @@ export function mount(E, root) {
   const erow = h('div', 'era-row'); const eb = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', String(i + 1), { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; erow.appendChild(b); return b; }); left.appendChild(erow);
   const meter = $('.meter', lcd); for (let i = 0; i < 20; i++) meter.appendChild(h('i'));
   bench.appendChild(left);
-  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/atelier_${ST[i]}@1x.webp`, icon: (i, k) => `${ASSET}hd/atelier_${ST[i]}.webp` });
+  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { chain: i => `${ASSET}hd/atelier_${ST[i]}.webp`, icon: (i, k) => `${ASSET}hd/atelier_${ST[i]}.webp` });
   const rail = h('div', 'rail'); bench.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');
 
   const posPx = i => ({ x: top.clientWidth * POS[i][0] / 100, y: top.clientHeight * POS[i][1] / 100 });
   const KIND = ['coin', 'dust', 'dust', 'spark', 'chip', 'spark', 'bead', 'star'];
-  E.on('click', ({ i, gain, starved }) => { const p = posPx(i), st = stns[i]; st.classList.remove('press'); void st.offsetWidth; st.classList.add('press'); fx.burst(p.x, p.y, KIND[i], 12, [RES[i], '#fff3c8']); floater(top, p.x, p.y - 30, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); sfx.click('click'); });
+  E.on('click', ({ i, gain, starved }) => { if (i !== E.view) return; const p = posPx(i), st = stns[i]; st.classList.remove('press'); void st.offsetWidth; st.classList.add('press'); fx.burst(p.x, p.y, KIND[i], 12, [RES[i], '#fff3c8']); floater(top, p.x, p.y - 30, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); starved ? sfx.deny() : sfx.click('click'); });
   function showBanner(t, sub) { banner.innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; banner.classList.add('in'); clearTimeout(banner._t); banner._t = setTimeout(() => banner.classList.remove('in'), 2600); }
   E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} online`, `${G.TABS[i].units[0]} · ${G.TABS[i].units[2]}`); const p = posPx(i); fx.burst(p.x, p.y, 'spark', 36, [AMBER, '#fff3c8']); sfx.unlock(); });
   E.on('tier', ({ i, k }) => toast(toasts, `<b>+ ${G.TABS[i].units[k]}</b><small>${ERA_NAMES[i]} · tier ${k + 1}</small>`));

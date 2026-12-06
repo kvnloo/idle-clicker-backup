@@ -1,4 +1,4 @@
-// Entry for the three pretotypes: proto.html?p=clay|atelier|world&demo=1&speed=5  (index.html?p=... forwards here)
+// Entry for the three pretotypes: proto.html?p=clay|atelier|world&demo=1&speed=5  (also served as index.html)
 import { createEngine, attachRipple } from './engine.js';
 const q = new URLSearchParams(location.search);
 const THEME_IDS = ['clay', 'atelier', 'world'];
@@ -14,6 +14,7 @@ attachRipple(E);
 const mod = await import(`./${p}.js?v=p1`);
 mod.mount(E, document.getElementById('app'));
 const { mountFeel } = await import('./feel.js?v=p1'); mountFeel(E, document.getElementById('app'), p);
+const { mountTelemetry } = await import('./telemetry.js?v=p1'); mountTelemetry(E);
 if (q.has('era')) E.seedEra((+q.get('era')) | 0);
 const loop = () => { try { E.update(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }; loop();
 setInterval(() => E.save(), 5000); addEventListener('beforeunload', () => E.save());

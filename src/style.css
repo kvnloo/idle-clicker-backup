@@ -16,3 +16,8 @@ button{display:inline-block;vertical-align:top;min-width:200px}.wide,#upgrades b
 .toast.in{transform:none;opacity:1}.tt{font-size:.75rem;color:#e8c547;text-transform:uppercase;letter-spacing:.08em}.tn{font-size:1.15rem;font-weight:700;margin:.15rem 0}.td{color:#bbb}.tb{color:#56d364;font-size:.85rem;margin-top:.2rem}
 .achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.4rem;margin:.5rem 0}.ach{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:.4rem;opacity:.45}.ach.got{opacity:1;border-color:#e8c547}
 #abilities button{min-width:180px}button.active{background:#7b4fd5}
+
+/* keep numbers from jumping: same-width digits, fixed-width tabs */
+body{font-variant-numeric:tabular-nums}
+.tab{width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.card h3 span,#status{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95em}

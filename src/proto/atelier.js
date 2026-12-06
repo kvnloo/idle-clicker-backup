@@ -12,16 +12,16 @@ css(`
 .atelier .top{position:relative;flex:0 0 55%;overflow:hidden;background:#2b2824 url(${ASSET}atelier_bg.jpg) center/cover}
 .atelier .top::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(20,16,12,.25),rgba(20,16,12,.05) 40%,rgba(20,16,12,.35));pointer-events:none}
 .atelier svg.rails{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-.atelier .stn{position:absolute;z-index:3;width:9.2%;transform:translate(-50%,-50%);background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;transition:transform .25s cubic-bezier(.3,1.8,.5,1),filter .3s}
+.atelier .stn{position:absolute;z-index:3;width:9.2%;transform:translate(-50%,-50%);background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;transition:transform .25s var(--m-spring),filter .3s}
 .atelier .stn img{width:100%;display:block;filter:drop-shadow(0 10px 8px rgba(0,0,0,.55));pointer-events:none}
 .atelier .stn.lock{filter:grayscale(1) brightness(.5);opacity:.22;pointer-events:none}
 .atelier .stn.cur{transform:translate(-50%,-54%) scale(1.1)}
-.atelier .stn.hot{animation:hot 1.1s ease-in-out infinite}
-@keyframes hot{50%{filter:drop-shadow(0 0 14px rgba(255,90,40,.9)) brightness(1.12)}}
+.atelier .stn.hot{animation:hot 2.6s var(--m-inout) infinite}
+@keyframes hot{50%{filter:drop-shadow(0 0 8px rgba(255,120,50,.55)) brightness(1.04)}}
 .atelier .stn .lab{position:absolute;left:50%;top:100%;transform:translate(-50%,-4px);white-space:nowrap;font:700 10px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#f1dfba;background:rgba(30,24,18,.75);padding:4px 7px;border-radius:4px}
 .atelier .stn .cnt{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);font:800 12px/1 ui-monospace,"SF Mono",monospace;color:${AMBER};background:rgba(20,16,10,.85);padding:3px 7px;border-radius:5px;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,179,71,.35)}
 .atelier .stn.press{animation:prs .3s}
-@keyframes prs{40%{transform:translate(-50%,-46%) scale(1.14,.86)}}
+@keyframes prs{40%{transform:translate(-50%,-48%) scale(1.04,.95)}}
 .atelier canvas.fx{position:absolute;inset:0;z-index:6;pointer-events:none}
 .atelier .head{position:absolute;left:14px;top:10px;z-index:8;display:flex;flex-direction:column;gap:2px}
 .atelier .head b{font:800 12px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.28em;color:#f1dfba;text-transform:uppercase}
@@ -89,7 +89,7 @@ export function mount(E, root) {
     flow.setAttribute('pathLength', '100'); base.setAttribute('vector-effect', 'non-scaling-stroke'); brass.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.append(brass, base, flow); pipes.push({ flow, base, d, off: 0, rate: 0 });
   }
-  const stns = ERA_NAMES.map((n, i) => { const b = h('button', 'stn lock', `<img alt="${n}" draggable="false" src="${ASSET}atelier_${ST[i]}.png"><span class="cnt"></span><span class="lab">${n}</span>`, { type: 'button', title: n }); b.style.left = POS[i][0] + '%'; b.style.top = POS[i][1] + '%'; top.appendChild(b); b.onclick = () => { E.manual(); E.setView(i); E.handwork(i); }; return b; });
+  const stns = ERA_NAMES.map((n, i) => { const b = h('button', 'stn lock', `<img alt="${n}" draggable="false" src="${ASSET}hd/atelier_${ST[i]}.webp"><span class="cnt"></span><span class="lab">${n}</span>`, { type: 'button', title: n }); b.style.left = POS[i][0] + '%'; b.style.top = POS[i][1] + '%'; top.appendChild(b); b.onclick = () => { E.manual(); E.setView(i); E.handwork(i); }; return b; });
   const cv = h('canvas', 'fx'); top.appendChild(cv); const fx = makeFX(cv);
   const head = h('div', 'head', `<b>From Dirt to AI</b><span>SUPPLY CHAIN · MODEL 8</span>`); top.appendChild(head);
   const topr = h('div', 'topr'); top.appendChild(topr); demoPill(E, topr);
@@ -101,7 +101,7 @@ export function mount(E, root) {
   const erow = h('div', 'era-row'); const eb = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', String(i + 1), { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; erow.appendChild(b); return b; }); left.appendChild(erow);
   const meter = $('.meter', lcd); for (let i = 0; i < 20; i++) meter.appendChild(h('i'));
   bench.appendChild(left);
-  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}atelier_${ST[i]}.png` });
+  const mid = h('div', 'mid'); bench.appendChild(mid); const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}hd/atelier_${ST[i]}.webp` });
   const rail = h('div', 'rail'); bench.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');

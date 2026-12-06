@@ -15,16 +15,16 @@ css(`
 .world *{box-sizing:border-box}
 .world .sky{position:relative;flex:0 0 56%;overflow:hidden;background:#5bb7c9}
 .world .land{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);cursor:pointer}
-.world .land>img.base{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;animation:drift 14s ease-in-out infinite}
-@keyframes drift{50%{transform:translateY(-1.2%)}}
-.world .bld{position:absolute;width:11.5%;transform:translate(-50%,-88%);pointer-events:none;animation:rise .9s cubic-bezier(.3,1.7,.5,1) both;filter:drop-shadow(0 6px 5px rgba(60,30,10,.45))}
-.world .bld img{width:100%;display:block;animation:sway 5s ease-in-out infinite;animation-delay:var(--d);transform-origin:50% 100%}
-@keyframes rise{0%{opacity:0;transform:translate(-50%,-140%) scale(.3,1.4)}60%{opacity:1;transform:translate(-50%,-80%) scale(1.15,.85)}100%{opacity:1;transform:translate(-50%,-88%) scale(1)}}
+.world .land>img.base{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;animation:drift 26s var(--m-inout) infinite}
+@keyframes drift{50%{transform:translateY(-.6%)}}
+.world .bld{position:absolute;width:11.5%;transform:translate(-50%,-88%);pointer-events:none;animation:rise .9s var(--m-spring) both;filter:drop-shadow(0 6px 5px rgba(60,30,10,.45))}
+.world .bld img{width:100%;display:block;transform-origin:50% 100%}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-96%) scale(.94)}100%{opacity:1;transform:translate(-50%,-88%) scale(1)}}
 @keyframes sway{50%{transform:scale(1.015,.99)}}
-.world .orb{position:absolute;pointer-events:none;transform:translate(-50%,-50%);animation:orbit 9s ease-in-out infinite;animation-delay:var(--d);filter:drop-shadow(0 8px 10px rgba(30,40,80,.4))}
-.world .orb img{width:100%;display:block;animation:pin .8s cubic-bezier(.3,1.7,.5,1) both}
+.world .orb{position:absolute;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 8px 10px rgba(30,40,80,.4))}
+.world .orb img{width:100%;display:block;animation:pin .8s var(--m-spring) both}
 @keyframes orbit{50%{transform:translate(-50%,-56%)}}@keyframes pin{0%{transform:scale(0)}100%{transform:scale(1)}}
-.world .ring{position:absolute;pointer-events:none;transform:translate(-50%,-50%);animation:spin 40s linear infinite}@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.world .ring{position:absolute;pointer-events:none;transform:translate(-50%,-50%);animation:spin 120s linear infinite}@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .world .warm{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(70% 60% at 82% 6%,rgba(255,214,140,.5),transparent 70%);mix-blend-mode:soft-light}
 .world .tiltT{position:absolute;left:0;right:0;top:0;height:14%;z-index:4;pointer-events:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .world canvas.fx{position:absolute;inset:0;z-index:7;pointer-events:none}
@@ -48,11 +48,11 @@ css(`
 .world .read .big{font-weight:900;font-size:clamp(32px,5vw,56px);line-height:1;color:#fff7e0;-webkit-text-stroke:5px #7a3f23;paint-order:stroke fill;text-shadow:0 4px 0 #5a2a14;font-variant-numeric:tabular-nums}
 .world .read .rate{font-weight:800;font-size:clamp(13px,1.7vw,18px);color:#4d8a3a}.world .read .sub{font-size:12px;font-weight:700;color:#8a6038}
 .world .chips{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:3px}
-.world .chip{aspect-ratio:1;border:0;border-radius:10px;padding:2px;cursor:pointer;background:#fff6de;box-shadow:0 2px 0 #c99a5a;transition:transform .2s cubic-bezier(.3,1.8,.5,1)}.world .chip img{width:100%;height:100%;object-fit:contain;pointer-events:none}.world .chip.cur{transform:translateY(-3px);box-shadow:0 0 0 2px #e08a2a,0 5px 0 #c99a5a}.world .chip.lock{filter:grayscale(1) brightness(.7);opacity:.6;pointer-events:none}
+.world .chip{aspect-ratio:1;border:0;border-radius:10px;padding:2px;cursor:pointer;background:#fff6de;box-shadow:0 2px 0 #c99a5a;transition:transform .2s var(--m-spring)}.world .chip img{width:100%;height:100%;object-fit:contain;pointer-events:none}.world .chip.cur{transform:translateY(-3px);box-shadow:0 0 0 2px #e08a2a,0 5px 0 #c99a5a}.world .chip.lock{filter:grayscale(1) brightness(.7);opacity:.6;pointer-events:none}
 .world .mid{overflow:auto;padding:10px;border-radius:20px;background:rgba(255,250,236,.92);box-shadow:inset 0 2px 8px rgba(120,80,30,.25),0 3px 0 #c99a5a;scrollbar-width:thin}
 .world .rail{display:flex;flex-direction:column;gap:6px}
-.world .navb{border:0;cursor:pointer;padding:9px 10px;border-radius:14px;font:800 13px/1 inherit;color:#5a2a14;text-align:left;background:#fff6de;box-shadow:0 3px 0 #c99a5a;transition:transform .14s cubic-bezier(.3,1.8,.5,1),box-shadow .14s}.world .navb:active{transform:translateY(3px);box-shadow:0 0 0 #c99a5a}.world .navb.on{background:#4aa3a8;color:#fff;box-shadow:0 3px 0 #2b6e73}
-.world .pn-btn{border:0;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(#5bb4b8,#3d9298);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 #266a70;transition:transform .14s cubic-bezier(.3,1.8,.5,1),box-shadow .14s}
+.world .navb{border:0;cursor:pointer;padding:9px 10px;border-radius:14px;font:800 13px/1 inherit;color:#5a2a14;text-align:left;background:#fff6de;box-shadow:0 3px 0 #c99a5a;transition:transform .14s var(--m-spring),box-shadow .14s}.world .navb:active{transform:translateY(3px);box-shadow:0 0 0 #c99a5a}.world .navb.on{background:#4aa3a8;color:#fff;box-shadow:0 3px 0 #2b6e73}
+.world .pn-btn{border:0;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(#5bb4b8,#3d9298);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 #266a70;transition:transform .14s var(--m-spring),box-shadow .14s}
 .world .pn-btn:active:not(:disabled){transform:translateY(3px) scale(.97,.94);box-shadow:0 0 0 #266a70}
 .world .pn-btn:disabled{background:#e3d6b8;color:#a99872;box-shadow:0 3px 0 #c4b38a}
 .world .pn-btn.buy1{background:linear-gradient(#f4a742,#e07f1c);box-shadow:inset 0 2px 0 rgba(255,240,200,.5),0 3px 0 #96520a}.world .pn-btn.buy1:disabled{background:#e3d6b8;box-shadow:0 3px 0 #c4b38a}
@@ -88,7 +88,7 @@ export function mount(E, root) {
   const pos = (fx_, fy_) => { const r = land.getBoundingClientRect(), s = sky.getBoundingClientRect(); return { x: r.left - s.left + fx_ * r.width, y: r.top - s.top + fy_ * r.height }; };
   function placeBuilding(era, which) {
     const pi = ERA_PLOTS[era][which]; if (slot[pi]) return; const [x, y] = PLOTS[pi];
-    const b = h('div', 'bld', `<img alt="" draggable="false" src="${ASSET}world_${BLD[era]}.png">`); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.style.zIndex = Math.round(y * 100); b.style.setProperty('--d', (-Math.random() * 4).toFixed(1) + 's'); land.appendChild(b); slot[pi] = b;
+    const b = h('div', 'bld', `<img alt="" draggable="false" src="${ASSET}hd/world_${BLD[era]}.webp">`); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.style.zIndex = Math.round(y * 100); b.style.setProperty('--d', (-Math.random() * 4).toFixed(1) + 's'); land.appendChild(b); slot[pi] = b;
     const p = pos(x, y); fx.burst(p.x, p.y, 'dust', 14, ['#f5deb0', '#d9b078', '#fff1cc']); fx.burst(p.x, p.y - 20, KIND[era], 8, [COL[era], '#fff3c8']);
   }
   function syncWorld() {
@@ -99,16 +99,16 @@ export function mount(E, root) {
     // sky: planets from colonies + Stars tiers
     const need = []; const pl = s.planets || 0; for (let k = 0; k < Math.min(3, pl + (G.tabVisible(s, 7) ? 1 : 0)); k++) need.push(SKY[k]);
     if (G.D(s.units[7][0]).gt(0)) need.push(SKY[3]);
-    need.forEach((o, k) => { const key = 'p' + k; if (skyEls[key]) return; const e = h('div', 'orb', `<img alt="" draggable="false" src="${ASSET}world_${o[2]}.png">`); e.style.left = o[0] * 100 + '%'; e.style.top = o[1] * 100 + '%'; e.style.width = o[3] + '%'; e.style.setProperty('--d', -k * 2.1 + 's'); sky.appendChild(e); skyEls[key] = e; });
+    need.forEach((o, k) => { const key = 'p' + k; if (skyEls[key]) return; const e = h('div', 'orb', `<img alt="" draggable="false" src="${ASSET}hd/world_${o[2]}.webp">`); e.style.left = o[0] * 100 + '%'; e.style.top = o[1] * 100 + '%'; e.style.width = o[3] + '%'; e.style.setProperty('--d', -k * 2.1 + 's'); sky.appendChild(e); skyEls[key] = e; });
     const stationOn = G.D(s.units[7][1]).gt(0), dysonOn = G.D(s.units[7][2]).gt(0);
-    for (const [key, name, on, x, y, w] of [['st', 'station', stationOn, .66, .13, 9], ['dy', 'dyson', dysonOn, .35, .12, 13], ['rg', 'ring', pl >= 2, .84, .26, 14]]) { if (on && !skyEls[key]) { const e = h('div', key === 'rg' ? 'ring' : 'orb', `<img alt="" draggable="false" src="${ASSET}world_${name}.png">`); e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%'; e.style.width = w + '%'; e.style.setProperty('--d', '-3s'); sky.appendChild(e); skyEls[key] = e; } else if (!on && skyEls[key]) { skyEls[key].remove(); delete skyEls[key]; } }
+    for (const [key, name, on, x, y, w] of [['st', 'station', stationOn, .66, .13, 9], ['dy', 'dyson', dysonOn, .35, .12, 13], ['rg', 'ring', pl >= 2, .84, .26, 14]]) { if (on && !skyEls[key]) { const e = h('div', key === 'rg' ? 'ring' : 'orb', `<img alt="" draggable="false" src="${ASSET}hd/world_${name}.webp">`); e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%'; e.style.width = w + '%'; e.style.setProperty('--d', '-3s'); sky.appendChild(e); skyEls[key] = e; } else if (!on && skyEls[key]) { skyEls[key].remove(); delete skyEls[key]; } }
     for (const k of Object.keys(skyEls)) if (/^p\d$/.test(k) && !need.some((_, j) => 'p' + j === k)) { skyEls[k].remove(); delete skyEls[k]; }
   }
 
   const left = h('div', 'left'); left.style.cssText = 'display:flex;flex-direction:column;gap:8px';
   const read = h('div', 'read', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="chips"></div>`); left.appendChild(read); dock.appendChild(left);
-  const chips = ERA_NAMES.map((n, i) => { const c = h('button', 'chip lock', `<img alt="${n}" src="${ASSET}world_${BLD[i]}.png">`, { type: 'button', title: n }); c.onclick = () => { E.manual(); E.setView(i); }; $('.chips', read).appendChild(c); return c; });
-  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { icon: (i) => `${ASSET}world_${BLD[i]}.png` });
+  const chips = ERA_NAMES.map((n, i) => { const c = h('button', 'chip lock', `<img alt="${n}" src="${ASSET}hd/world_${BLD[i]}.webp">`, { type: 'button', title: n }); c.onclick = () => { E.manual(); E.setView(i); }; $('.chips', read).appendChild(c); return c; });
+  const mid = h('div', 'mid'); dock.appendChild(mid); const pn = makePanels(E, mid, { icon: (i) => `${ASSET}hd/world_${BLD[i]}.webp` });
   const rail = h('div', 'rail'); dock.appendChild(rail);
   const navB = NAV.map(([id, label]) => { const b = h('button', 'navb', label, { type: 'button' }); b.onclick = () => { E.manual(); pn.show(id); sfx.click('click'); }; rail.appendChild(b); return b; });
   E.on('panel', ({ id }) => NAV.forEach(([k], i) => navB[i].classList.toggle('on', k === id))); navB[0].classList.add('on');

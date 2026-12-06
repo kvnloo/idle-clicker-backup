@@ -2,6 +2,8 @@
 // Panels only READ/CALL src/game.js through the engine. Each theme supplies its own skin + layout; the logic is shared so all three stay faithful.
 import { G, fmt, clock } from './engine.js';
 
+export const RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const E_SPEED = () => (window.__proto && window.__proto.E && window.__proto.E.demo ? window.__proto.E.speed : 1);
 export const $ = (s, r = document) => r.querySelector(s);
 export function h(tag, cls = '', html = '', attrs = {}) { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
 export function css(text) { const s = document.createElement('style'); s.textContent = text; document.head.appendChild(s); }
@@ -28,7 +30,7 @@ export function makeFX(canvas) {
     bead: (c) => ({ vx: rnd(-30, 30), vy: rnd(-30, 30), g: 0, life: rnd(.4, .8), size: rnd(2, 4), shape: 'round', c: c[0 | Math.random() * c.length], drag: 2 }),
     star: (c) => ({ vx: rnd(-200, 200), vy: rnd(-300, -60), g: 120, life: rnd(.8, 1.4), size: rnd(3, 7), shape: 'star', c: c[0 | Math.random() * c.length], drag: 1, spin: rnd(-6, 6) }),
   };
-  function burst(x, y, kind = 'dust', n = 12, colors = ['#fff']) { if (P.length > 700) return; for (let i = 0; i < n; i++) { const k = KINDS[kind](colors); P.push({ x, y, a: rnd(0, 6.28), max: k.life, t: 0, ...k }); } }
+  function burst(x, y, kind = 'dust', n = 12, colors = ['#fff']) { if (RM || P.length > 90) return; if (E_SPEED() >= 10 && kind !== 'star') return; if (kind === 'spark' && n <= 12) kind = 'dust'; n = Math.min(kind === 'spark' || kind === 'star' ? 14 : 8, Math.ceil(n * .4)); for (let i = 0; i < n; i++) { const k = KINDS[kind](colors); P.push({ x, y, a: rnd(0, 6.28), max: k.life, t: 0, ...k }); } }
   let last = performance.now();
   function frame() {
     const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n;
@@ -50,16 +52,19 @@ export function makeFX(canvas) {
 }
 
 // ---------------- floating text ----------------
-export function floater(host, x, y, text, cls = '') { const e = h('span', 'float ' + cls, text); e.style.left = x + 'px'; e.style.top = y + 'px'; host.appendChild(e); setTimeout(() => e.remove(), 1500); }
-css(`.float{position:absolute;pointer-events:none;z-index:30;font-weight:800;white-space:nowrap;transform:translate(-50%,-50%);animation:floatup 1.3s cubic-bezier(.2,.7,.3,1) forwards}
-@keyframes floatup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-260%) scale(1)}}`);
+export function floater(host, x, y, text, cls = '') { const old = host.querySelectorAll(':scope>.float'); if (old.length >= 2) old[0].remove(); if (E_SPEED() >= 10 && old.length) return; const e = h('span', 'float ' + cls, text); e.style.left = x + 'px'; e.style.top = y + 'px'; host.appendChild(e); setTimeout(() => e.remove(), 1700); }
+css(`.float{position:absolute;pointer-events:none;z-index:30;font-weight:800;white-space:nowrap;transform:translate(-50%,-50%);animation:floatup 1.6s var(--m-out) forwards}
+@keyframes floatup{0%{opacity:0;transform:translate(-50%,-50%) scale(.92)}18%{opacity:.92;transform:translate(-50%,-90%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+:root{--m-out:cubic-bezier(.22,.8,.26,1);--m-inout:cubic-bezier(.45,.05,.3,1);--m-spring:cubic-bezier(.3,1.25,.5,1);--m-fast:140ms;--m-base:240ms;--m-slow:520ms}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}`);
 
 // ---------------- code-rendered SFX (off by default) ----------------
 export function makeSfx() {
   let ac = null; const S = { on: false };
   const ctx = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
   function tone(f, d, type = 'sine', v = .12, t0 = 0, slide = 0) { if (!S.on) return; const c = ctx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .02); }
-  S.click = (kind = 'wood') => kind === 'wood' ? (tone(160, .09, 'triangle', .16, 0, -70), tone(420, .04, 'square', .03)) : kind === 'click' ? (tone(1800, .02, 'square', .05), tone(420, .05, 'triangle', .08, 0, -200)) : (tone(520, .12, 'sine', .08, 0, -200));
+  let rr = 0; const RR = [1, 1.06, .94, 1.12];
+  S.click = (kind = 'wood') => { const k = RR[rr++ % 4] * (1 + (Math.random() - .5) * .04); return kind === 'wood' ? (tone(150 * k, .1, 'triangle', .1, 0, -60), tone(380 * k, .03, 'sine', .018)) : kind === 'click' ? (tone(1500 * k, .018, 'square', .025), tone(380 * k, .05, 'triangle', .05, 0, -160)) : (tone(480 * k, .12, 'sine', .05, 0, -160)); };
   S.buy = () => { tone(520, .1, 'triangle', .09); tone(780, .14, 'triangle', .08, .06); };
   S.unlock = () => [392, 523, 659, 784].forEach((f, i) => tone(f, .35, 'triangle', .09, i * .09));
   S.big = () => [262, 392, 523, 784, 1047].forEach((f, i) => tone(f, .5, 'sine', .08, i * .1));
@@ -185,4 +190,4 @@ css(`.pn-btn{font:inherit;cursor:pointer;touch-action:manipulation}.pn-btn:disab
 
 // ---------------- toast ----------------
 export function toast(host, html, cls = '', ms = 4200) { const d = h('div', 'toast ' + cls, html); host.appendChild(d); requestAnimationFrame(() => d.classList.add('in')); setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, ms); return d; }
-css(`.toast{pointer-events:none;opacity:0;transform:translateY(10px) scale(.96);transition:all .35s cubic-bezier(.2,.9,.3,1.2)}.toast.in{opacity:1;transform:none}`);
+css(`.toast{pointer-events:none;opacity:0;transform:translateY(10px) scale(.96);transition:all .35s var(--m-spring)}.toast.in{opacity:1;transform:none}`);

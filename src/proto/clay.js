@@ -21,17 +21,17 @@ css(`
 .clay .glow{position:absolute;inset:0;pointer-events:none;z-index:2;mix-blend-mode:soft-light;background:radial-gradient(60% 50% at 70% 18%,rgba(255,196,110,.55),transparent 70%);animation:breathe 7s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.6}}
 .clay .folk-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
-.clay .folk{position:absolute;height:19%;transform:translate(-50%,-100%);filter:drop-shadow(0 6px 5px rgba(20,8,0,.45));animation:fpop .55s cubic-bezier(.3,1.8,.5,1) both}
-.clay .folk img{height:100%;display:block;animation:bob 2.4s ease-in-out infinite;animation-delay:var(--d);transform-origin:50% 100%}
-@keyframes fpop{0%{opacity:0;transform:translate(-50%,-160%) scale(.4)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}
+.clay .folk{position:absolute;height:19%;transform:translate(-50%,-100%);filter:drop-shadow(0 6px 5px rgba(20,8,0,.45));animation:fpop .55s var(--m-spring) both}
+.clay .folk img{height:100%;display:block;transform-origin:50% 100%}
+@keyframes fpop{0%{opacity:0;transform:translate(-50%,-120%) scale(.9)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}
 @keyframes bob{50%{transform:translateY(-3%) scaleY(1.03) scaleX(.985)}}
 .clay .hero{position:absolute;left:50%;bottom:2%;height:46%;aspect-ratio:1;transform:translateX(-50%);z-index:6;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.clay .hero img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 14px 10px rgba(20,8,0,.55));transform-origin:50% 100%;pointer-events:none;animation:idle 3.2s ease-in-out infinite}
-@keyframes idle{50%{transform:scale(1.018,.985)}}
+.clay .hero img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 14px 10px rgba(20,8,0,.55));transform-origin:50% 100%;pointer-events:none;animation:idle 9s var(--m-inout) infinite}
+@keyframes idle{50%{transform:scale(1.008,.994)}}
 .clay .hero:hover img{filter:drop-shadow(0 16px 12px rgba(20,8,0,.55)) brightness(1.06)}
 .clay .hero .ring{position:absolute;inset:-6%;border-radius:50%;border:3px solid rgba(255,230,160,.0);pointer-events:none}
-.clay .hero .tap{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);font:800 12px/1 inherit;color:#fbe9bd;text-shadow:0 1px 0 #6b3d1b;letter-spacing:.08em;text-transform:uppercase;opacity:.9;animation:tapn 2.2s ease-in-out infinite;pointer-events:none}
-@keyframes tapn{50%{opacity:.35}}
+.clay .hero .tap{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);font:800 12px/1 inherit;color:#fbe9bd;text-shadow:0 1px 0 #6b3d1b;letter-spacing:.08em;text-transform:uppercase;opacity:.9;animation:tapn 6s var(--m-out) 1 forwards;pointer-events:none}
+@keyframes tapn{0%,70%{opacity:.8}100%{opacity:0}}
 .clay canvas.fx{position:absolute;inset:0;z-index:7;pointer-events:none}
 .clay .plaque{position:absolute;left:12px;top:10px;z-index:9;padding:8px 18px 9px;border-radius:14px;background:linear-gradient(#7a4a2a,#5a3219);color:#f7e4b8;font-weight:900;font-size:clamp(15px,2.2vw,24px);letter-spacing:.01em;box-shadow:inset 0 2px 0 rgba(255,220,160,.35),inset 0 -3px 0 rgba(0,0,0,.3),0 5px 0 #331a0a,0 10px 14px rgba(0,0,0,.35);text-shadow:0 2px 0 #331a0a}
 .clay .plaque em{font-style:normal;color:#ffd36a}
@@ -56,29 +56,29 @@ css(`
 .clay .read{padding:10px 14px 12px;display:flex;flex-direction:column;gap:6px}
 .clay .read .cur{font-weight:900;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#8a5a2b}
 .clay .read .big{font-weight:900;font-size:clamp(34px,5.4vw,60px);line-height:1;color:#fbecc4;text-shadow:0 2px 0 #d6a85c,0 4px 0 #a8742f,0 6px 0 #7a4a1e,0 12px 12px rgba(60,30,8,.45);-webkit-text-stroke:1.5px #7a4a1e;font-variant-numeric:tabular-nums;letter-spacing:.01em;filter:drop-shadow(0 0 0 transparent)}
-.clay .read .big.pop{animation:npop .28s cubic-bezier(.2,1.6,.4,1)}
+.clay .read .big.pop{animation:npop .28s var(--m-spring)}
 @keyframes npop{40%{transform:scale(1.06)}}
 .clay .read .rate{font-weight:800;font-size:clamp(14px,1.8vw,19px);color:#6b7a2a}
 .clay .read .sub{font-size:12px;font-weight:700;color:#7a5a38}
 .clay .eras{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:2px}
-.clay .era{aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff5d6,#d9bd86);box-shadow:inset 0 2px 0 #fff,inset 0 -3px 4px rgba(120,80,30,.35),0 3px 0 #8d6636;transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+.clay .era{aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff5d6,#d9bd86);box-shadow:inset 0 2px 0 #fff,inset 0 -3px 4px rgba(120,80,30,.35),0 3px 0 #8d6636;transition:transform .25s var(--m-spring)}
 .clay .era img{width:78%;height:78%;object-fit:contain;pointer-events:none}
 .clay .era.cur{transform:translateY(-4px) scale(1.1);box-shadow:inset 0 2px 0 #fff,0 0 0 3px #c58a2c,0 6px 0 #8d6636}
 .clay .era.lock{filter:grayscale(1) brightness(.62);cursor:default;pointer-events:none}
 .clay .mid{overflow:auto;padding:10px;border-radius:20px;background:linear-gradient(rgba(243,227,188,.97),rgba(226,201,150,.97));box-shadow:inset 0 3px 8px rgba(120,80,30,.35),inset 0 0 0 3px #b07a3a,0 3px 0 #6a4220;scrollbar-width:thin;scrollbar-color:#b07a3a transparent}
 .clay .rail{display:flex;flex-direction:column;gap:8px}
 .clay .nav{display:flex;flex-direction:column;gap:6px}
-.clay .navb{border:0;cursor:pointer;padding:8px 10px;border-radius:14px;font:800 13px/1 inherit;color:#4a2a12;text-align:left;background:linear-gradient(#e8cf9a,#d4b676);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 3px 0 #8d6636;transition:transform .15s cubic-bezier(.3,1.8,.5,1),box-shadow .15s}
+.clay .navb{border:0;cursor:pointer;padding:8px 10px;border-radius:14px;font:800 13px/1 inherit;color:#4a2a12;text-align:left;background:linear-gradient(#e8cf9a,#d4b676);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 3px 0 #8d6636;transition:transform .15s var(--m-spring),box-shadow .15s}
 .clay .navb:active{transform:translateY(3px) scale(.98,.95);box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 0 0 #8d6636}
 .clay .navb.on{background:linear-gradient(#c9663d,#b24f2c);color:#fff0d0;box-shadow:inset 0 2px 0 rgba(255,200,150,.5),0 3px 0 #6e2f14}
 .clay .gauge{padding:8px 10px 10px;display:flex;gap:10px;align-items:stretch;flex:1;min-height:90px}
 .clay .tube{width:26px;border-radius:14px;background:linear-gradient(90deg,#b9a98c,#f4ecd8 40%,#b9a98c);position:relative;box-shadow:inset 0 0 0 3px #b07a3a,inset 0 3px 8px rgba(0,0,0,.35);overflow:hidden}
-.clay .tube i{position:absolute;left:3px;right:3px;bottom:3px;border-radius:10px;background:linear-gradient(#ffcf6b,#e08a1e);transition:height .6s cubic-bezier(.3,1.4,.5,1),background .5s;box-shadow:inset 0 3px 3px rgba(255,255,255,.55)}
+.clay .tube i{position:absolute;left:3px;right:3px;bottom:3px;border-radius:10px;background:linear-gradient(#ffcf6b,#e08a1e);transition:height .6s var(--m-spring),background .5s;box-shadow:inset 0 3px 3px rgba(255,255,255,.55)}
 .clay .tube.low i{background:linear-gradient(#ff9a6b,#c9402a)}
 .clay .gl{font-size:11px;font-weight:800;line-height:1.25;color:#6b4a28;display:flex;flex-direction:column;justify-content:center}
 .clay .gl b{font-size:18px;color:#4a2a12}
 /* panel skin */
-.clay .pn-btn{border:0;border-radius:12px;padding:8px 11px;color:#fff0d0;font-weight:800;font-size:12px;background:linear-gradient(#cf6e44,#b24f2c);box-shadow:inset 0 2px 0 rgba(255,210,170,.5),0 3px 0 #6e2f14;transition:transform .14s cubic-bezier(.3,1.8,.5,1),box-shadow .14s,filter .2s}
+.clay .pn-btn{border:0;border-radius:12px;padding:8px 11px;color:#fff0d0;font-weight:800;font-size:12px;background:linear-gradient(#cf6e44,#b24f2c);box-shadow:inset 0 2px 0 rgba(255,210,170,.5),0 3px 0 #6e2f14;transition:transform .14s var(--m-spring),box-shadow .14s,filter .2s}
 .clay .pn-btn:active:not(:disabled){transform:translateY(3px) scale(.97,.93);box-shadow:inset 0 2px 0 rgba(255,210,170,.4),0 0 0 #6e2f14}
 .clay .pn-btn:disabled{background:linear-gradient(#cdbf9d,#b9aa84);color:#8b7a55;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 3px 0 #8f8157}
 .clay .pn-btn.buyM,.clay .pn-btn.sm{background:linear-gradient(#8f9d46,#6e7c2c);box-shadow:inset 0 2px 0 rgba(230,240,160,.5),0 3px 0 #424b17}
@@ -123,7 +123,7 @@ export function mount(E, root) {
 
   // deck
   const left = h('div', 'left'); const read = h('div', 'read slab', `<div class="cur"></div><div class="big">0</div><div class="rate"></div><div class="sub"></div><div class="eras"></div>`); left.appendChild(read); deck.appendChild(left);
-  const eras = $('.eras', read); const eraB = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', `<img alt="${n}" src="${ASSET}clay_${HERO[i]}.png">`, { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; eras.appendChild(b); return b; });
+  const eras = $('.eras', read); const eraB = ERA_NAMES.map((n, i) => { const b = h('button', 'era lock', `<img alt="${n}" src="${ASSET}hd/clay_${HERO[i]}.webp">`, { type: 'button', title: n }); b.onclick = () => { E.manual(); E.setView(i); }; eras.appendChild(b); return b; });
   const mid = h('div', 'mid'); deck.appendChild(mid);
   const pn = makePanels(E, mid, { icon: (i, k) => `${ASSET}clay_${k % 3 === 0 ? FOLK[i] : k % 3 === 1 ? HERO[i] : FOLK[i]}.png` });
   const rail = h('div', 'rail'); deck.appendChild(rail); const nav = h('div', 'nav'); rail.appendChild(nav);
@@ -135,8 +135,8 @@ export function mount(E, root) {
   // ---------- reactions ----------
   const heroRect = () => { const r = hero.getBoundingClientRect(), s = stage.getBoundingClientRect(); return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * .55, w: r.width, h: r.height }; };
   let curPlate = -1;
-  function setEra(i) { if (i === curPlate) return; curPlate = i; plates.forEach((p, k) => p.classList.toggle('on', k === i)); $('img', hero).src = `${ASSET}clay_${HERO[i]}.png`; }
-  function squash() { const im = $('img', hero); im.getAnimations().forEach(a => { if (a.id === 'sq') a.cancel(); }); const a = im.animate([{ transform: 'scale(1.08,.86)' }, { transform: 'scale(.94,1.1)', offset: .45 }, { transform: 'scale(1.02,.98)', offset: .75 }, { transform: 'scale(1,1)' }], { duration: 340, easing: 'cubic-bezier(.3,1.6,.5,1)' }); a.id = 'sq'; }
+  function setEra(i) { if (i === curPlate) return; curPlate = i; plates.forEach((p, k) => p.classList.toggle('on', k === i)); $('img', hero).src = `${ASSET}hd/clay_${HERO[i]}.webp`; }
+  function squash() { const im = $('img', hero); im.getAnimations().forEach(a => { if (a.id === 'sq') a.cancel(); }); const a = im.animate([{ transform: 'scale(1.045,.94)' }, { transform: 'scale(.99,1.012)', offset: .6 }, { transform: 'scale(1,1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); a.id = 'sq'; }
   function hit(i, gain, starved) {
     const r = heroRect(); squash();
     fx.burst(r.x + rnd(-r.w * .1, r.w * .1), r.y, KIND[i], 9, DUST[i]); fx.burst(r.x, r.y, 'dust', 7, ['#e3c58f', '#c9a368']);
@@ -150,7 +150,7 @@ export function mount(E, root) {
     const s = E.s, i = E.view; let tot = 0; for (let k = 0; k < G.TIERS; k++) tot += G.D(s.units[i][k]).toNumber();
     const want = Math.min(SLOTS.length, tot < 1 ? 0 : Math.floor(1.7 * Math.log10(1 + tot)) + 1);
     if (folkEls.i !== i) { folkLayer.innerHTML = ''; folkEls.length = 0; folkEls.i = i; }
-    while (folkEls.length < want) { const n = folkEls.length, [x, y] = SLOTS[n]; const f = h('div', 'folk', `<img alt="" draggable="false" src="${ASSET}clay_${FOLK[i]}.png">`); f.style.left = x + '%'; f.style.top = y + '%'; f.style.setProperty('--d', (-Math.random() * 2.4).toFixed(2) + 's'); f.style.zIndex = Math.round(y); folkLayer.appendChild(f); folkEls.push(f); const hp = { x: stage.clientWidth * x / 100, y: stage.clientHeight * y / 100 }; fx.burst(hp.x, hp.y - 10, 'dust', 8, ['#e3c58f', '#c9a368']); sfx.buy(); }
+    while (folkEls.length < want) { const n = folkEls.length, [x, y] = SLOTS[n]; const f = h('div', 'folk', `<img alt="" draggable="false" src="${ASSET}hd/clay_${FOLK[i]}.webp">`); f.style.left = x + '%'; f.style.top = y + '%'; f.style.setProperty('--d', (-Math.random() * 2.4).toFixed(2) + 's'); f.style.zIndex = Math.round(y); folkLayer.appendChild(f); folkEls.push(f); const hp = { x: stage.clientWidth * x / 100, y: stage.clientHeight * y / 100 }; fx.burst(hp.x, hp.y - 10, 'dust', 8, ['#e3c58f', '#c9a368']); sfx.buy(); }
     while (folkEls.length > want) folkEls.pop().remove();
   }
   let nf = 0; E.on('frame', () => { if (++nf % 10 === 0) syncFolk(); });

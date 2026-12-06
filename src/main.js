@@ -1,4 +1,4 @@
-import * as G from './game.js?v=34';
+import * as G from './game.js?v=35';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -6,6 +6,12 @@ if (fresh) history.replaceState(null, '', location.pathname);
 // migrate saves from 3-tier versions
 for (const key of ['units', 'seen', 'prod']) if (s[key]) s[key] = s[key].map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(key === 'seen' ? false : 0); return r; });
 if (s.bonus && s.bonus.unit) s.bonus.unit = s.bonus.unit.map(row => { const r = [...row]; while (r.length < G.TIERS) r.push(1); return r; });
+if (!s.rebalanced1 && (s.legacyTotal || s.legacy || 0) > 1e4) {
+  const L = s.legacyTotal || s.legacy; s.legacyTotal = Math.round(100 * Math.log10(L)); s.legacy = s.legacyTotal; s.tree = { ...(s.tree || {}) };
+  for (const k of Object.keys(s.tree)) if (!['head', 'auto', 'autoInf', 'logi', 'land', 'power', 'cheapR'].includes(k)) delete s.tree[k];
+  s.cur = s.cur.map(() => 0); s.cur[0] = 1e4; s.units = s.units.map(r => r.map(() => 0)); s.units[0][0] = 200; s.bonus = null; s.research = 0; s.history = []; s.bt = [];
+}
+s.rebalanced1 = true;
 G.sanitize(s);
 G.catchUp(s);
 let tab = 0;
@@ -81,7 +87,8 @@ G.TABS.forEach((t, i) => {
 });
 { const b = document.createElement('button'); b.className = 'tab'; b.id = 'tabland'; b.onclick = () => { tab = 'land'; render(); }; $('tabs').appendChild(b); }
 
-function render() {
+function render() { try { renderInner(); } catch (e) { console.error(e); } }
+function renderInner() {
   while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); toast(G.ACHIEVEMENTS.find(a => a.id === id)); track('ach', { id }); }
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabVisible(s, i)) { maxTab = i; track('tab', { tab: i }); }
   const pv = G.tabVisible(s, G.COMP);
@@ -189,7 +196,7 @@ function render() {
   });
 }
 let last = performance.now();
-setInterval(() => { const n = performance.now(); G.tick(s, (n - last) / 1000); last = n; render(); }, 100);
+setInterval(() => { const n = performance.now(); try { G.tick(s, (n - last) / 1000); } catch (e) { console.error(e); } last = n; render(); }, 100);
 setInterval(save, 5000);
 window.addEventListener('beforeunload', save);
 window.__game = { G, get s() { return s; }, setTab: x => { tab = x; render(); } };

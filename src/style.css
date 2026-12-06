@@ -29,3 +29,18 @@ summary{cursor:pointer;padding:.3rem 0;list-style:revert}details.card>summary{fo
 /* fixed-height status lines so the layout below never shifts */
 [id^=intro]{min-height:3.2em;margin:.4rem 0}.flow{height:1.6em;line-height:1.6em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .row{display:flex;gap:.3rem;align-items:stretch}.row .wide{flex:1}.row button:last-child{min-width:70px}
+
+/* buy-amount toggle (AdCap x1/x10/x100/Max) */
+#buymode{display:flex;gap:.3rem;margin:.3rem 0 .6rem}#buymode .mode{min-width:0;background:#333}#buymode .mode.on{background:#2a6}
+/* locked tabs/cards */
+.tab.locked{background:#1b1b1b;color:#888;cursor:default}.tab .req{font-size:.7rem;font-weight:400;white-space:normal}
+.card.locked{opacity:.6;border-style:dashed}
+/* production cycle bar: fills over the cycle; solid with a /s rate when the cycle is under 0.5s */
+.cyc{position:relative;height:18px;background:#222;border-radius:4px;margin:.35rem 0;overflow:hidden}
+.cyc span{display:block;height:100%;background:linear-gradient(90deg,#c77d18,#e8c547)}
+.cyc em{position:absolute;inset:0;font-size:12px;font-style:normal;line-height:18px;text-align:center;color:#fff;text-shadow:0 0 3px #000;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+/* milestone bonuses on the Energy tab */
+.msgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.4rem;margin:.5rem 0}
+.ms{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:.4rem;font-size:.9rem}.ms.got{border-color:#e8c547}.ms small{color:#999}
+.ms .pb span{background:#e8c547}
+.bonus details summary{font-size:.9rem}

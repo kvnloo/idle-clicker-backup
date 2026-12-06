@@ -96,5 +96,8 @@ const L = [
 const S = summarize(L); assert.equal(S.players, 2); assert.equal(S.sessions, 3); assert.equal(S.returned_another_day, 1); assert.equal(S.furthest_tab.Chips, 1); assert.equal(S.avg_minutes_per_player, 0.8);
 console.log('metrics ok');
 const AU = G.newState(); AU.tree = { auto: 1 }; AU.cur[0] = 1000; AU.land = 100; G.tick(AU, 1);
-assert.ok(AU.cur[0] > 850, 'auto-hire spends only ~10%'); G.toggleAuto(AU, 'auto'); const w0 = AU.units[0][0]; AU.cur[0] = 1e6; G.tick(AU, 1); assert.equal(AU.units[0][0], w0, 'toggle off');
+assert.ok(AU.cur[0] >= 750, 'auto spends <=25%'); G.toggleAuto(AU, 'auto'); const w0 = AU.units[0][0]; AU.cur[0] = 1e6; G.tick(AU, 1); assert.equal(AU.units[0][0], w0, 'toggle off');
 console.log('auto ok');
+const BB = G.newState(); BB.seen.forEach(a => a.fill(true)); BB.units[3][0] = 100; BB.units[2][0] = 10; BB.units[1][0] = 1e4; BB.cur[0] = 1e9; BB.land = 1e6;
+assert.equal(G.bottleneck(BB).i, 2, 'ore is the bottleneck for silicon'); G.autoBalance(BB); assert.equal(G.bottleneck(BB)?.i === 2, false, 'auto-balance fixed ore');
+console.log('balance ok');

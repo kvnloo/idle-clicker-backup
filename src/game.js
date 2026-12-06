@@ -94,7 +94,7 @@ export function prestige(s) {
 // ---- Legacy tree (permanent, bought with unspent Legacy) -----------------------------------------
 export const TREE = [
   { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: () => 2 },
-  { id: 'auto',    name: 'Auto-Hire',          desc: 'Hires Workers with 10% of your Money each second (toggle)',                      max: 1,  cost: () => 4 },
+  { id: 'auto',    name: 'Auto-Balance',       desc: 'Each second, hires workers at your worst bottleneck (25% of Money budget; toggle)',                      max: 1,  cost: () => 4 },
   { id: 'autoInf', name: 'Auto-Build',         desc: 'Builds infrastructure with 10% of your Money each second (toggle)', max: 1, cost: () => 10 },
   { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => 3 * 2 ** l },
   { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => 1 + l },
@@ -109,6 +109,22 @@ export function buyTree(s, id) {
   s.legacy -= c; (s.tree || (s.tree = {}))[id] = treeLvl(s, id) + 1;
   if (id === 'head') applyHeadStart(s);
   return true;
+}
+// Find the most upstream bottleneck: a tab making less than the next tab's workers want.
+export function bottleneck(s) {
+  for (let i = 1; i < NT - 1; i++) {
+    if (!tabVisible(s, i) || !tabVisible(s, i + 1) || !isConverter(i + 1)) continue;
+    const want = workerOut(s, i + 1) * ratio(s, i + 1), make = workerOut(s, i);
+    if (want > make * 1.0001) return { i, need: Math.ceil((want - make) / rate(s, i, 0)) };
+  }
+  return null;
+}
+export function autoBalance(s) {
+  const b = bottleneck(s);
+  // no bottleneck: grow the furthest tab you have
+  let i = b ? b.i : [...Array(NT).keys()].filter(j => tabVisible(s, j) && !TABS[j].needs).pop();
+  const afford = Math.floor(Math.min(s.cur[0] * 0.25 / unitCost(i, 0), s.land * 0.5));
+  return buy(s, i, 0, b ? Math.min(b.need, afford) : Math.max(0, Math.min(afford, 1 + Math.floor(afford / 10))));
 }
 export const toggleAuto = (s, id) => { (s.autoOff || (s.autoOff = {}))[id] = !s.autoOff[id]; return !s.autoOff[id]; };
 export function applyHeadStart(s) { if (treeLvl(s, 'head') && !s.headApplied) { s.cur[0] += 5e4; s.units[0][0] += 200; s.headApplied = true; } }
@@ -265,7 +281,7 @@ export function tick(s, dt, skipAuto = false) {
     const on = id => treeLvl(s, id) && !(s.autoOff && s.autoOff[id]);
     const budget = n => Math.floor(n);
     if (on('autoInf')) for (let i = 0; i < NT; i++) for (let k = TIERS - 1; k >= 1; k--) buy(s, i, k, budget(Math.min(s.cur[0] * 0.1 / unitCost(i, k), s.land * 0.25)));
-    if (on('auto')) buy(s, 0, 0, budget(Math.min(s.cur[0] * 0.1 / unitCost(0, 0), s.land * 0.25)));
+    if (on('auto')) autoBalance(s);
   }
   s.land += landRate(s) * dt;
   const before = [...s.cur];

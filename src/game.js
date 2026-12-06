@@ -7,7 +7,7 @@
 //  tier1 1/s; tier2 costs 810 currency + 100 tier1, makes 2/s (shows at 10 tier1); tier3 72,900 + 1,000 tier2, 3/s.
 export const RATIO = 2; // base input units consumed per output unit by converters
 // Logistics upgrades (per converter tab): ratio x0.9 per level, floor 0.5. Paid in that tab's own currency.
-export const ratio = (s, i) => Math.max(0.5, RATIO * 0.9 ** ((s.logi && s.logi[i]) || 0));
+export const ratio = (s, i) => Math.max(0.25, Math.max(0.5, RATIO * 0.9 ** ((s.logi && s.logi[i]) || 0)) * 0.9 ** treeLvl(s, 'logi') * (buffLeft(s, 'distill') > 0 ? 0.5 : 1));
 export const logiCost = (s, i) => 100 * 4 ** ((s.logi && s.logi[i]) || 0) * 5 ** (i - 2);
 export const logiMaxed = (s, i) => ratio(s, i) <= 0.5;
 export function upgradeLogistics(s, i) {
@@ -77,17 +77,101 @@ export function applyBreakthrough(s, b) {
 // Prestige ("Singularity"): reset everything except prestige for Legacy points.
 // Points = floor(cbrt(total Intelligence earned this run / 10,000)); each point = +10% to all production, forever.
 export const prestigeGain = s => Math.floor(Math.cbrt((s.intelEarned || 0) / 1e4));
-export const prestigeMult = s => 1 + 0.1 * (s.legacy || 0);
+export const prestigeMult = s => 1 + 0.1 * (s.legacyTotal ?? s.legacy ?? 0);
 export function prestige(s) {
   const gain = prestigeGain(s);
   if (gain < 1) return false;
   const fresh = newState();
-  fresh.legacy = (s.legacy || 0) + gain;
+  fresh.legacy = (s.legacy || 0) + gain;                         // unspent, for the Legacy tree
+  fresh.legacyTotal = (s.legacyTotal ?? s.legacy ?? 0) + gain;   // all-time, drives the multiplier
   fresh.prestiges = (s.prestiges || 0) + 1;
+  fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) }; // permanent
+  applyHeadStart(fresh);
   Object.keys(s).forEach(k => delete s[k]);
   Object.assign(s, fresh);
   return true;
 }
+// ---- Legacy tree (permanent, bought with unspent Legacy) -----------------------------------------
+export const TREE = [
+  { id: 'head',    name: 'Head Start',         desc: 'Start every run with $50k and 200 Workers',          max: 1,  cost: () => 2 },
+  { id: 'auto',    name: 'Auto-Hire',          desc: 'Buys max Workers every second',                      max: 1,  cost: () => 4 },
+  { id: 'autoInf', name: 'Auto-Build',         desc: 'Buys max infrastructure (tiers 2-3) in every tab each second', max: 1, cost: () => 10 },
+  { id: 'logi',    name: 'Supply Chains',      desc: 'All conversion ratios x0.9 per level',               max: 5,  cost: l => 3 * 2 ** l },
+  { id: 'land',    name: 'Land Grants',        desc: '+2 base acres/s per level',                          max: 10, cost: l => 1 + l },
+  { id: 'power',   name: 'Grid Capacity',      desc: '+50 max Power per level',                            max: 10, cost: l => 2 * 2 ** l },
+  { id: 'cheapR',  name: 'Open Research',      desc: 'AI Research costs x0.5',                             max: 1,  cost: () => 5 },
+];
+export const treeLvl = (s, id) => (s.tree && s.tree[id]) || 0;
+export const treeCost = (s, id) => TREE.find(t => t.id === id).cost(treeLvl(s, id));
+export function buyTree(s, id) {
+  const n = TREE.find(t => t.id === id); if (!n || treeLvl(s, id) >= n.max) return false;
+  const c = treeCost(s, id); if ((s.legacy || 0) < c) return false;
+  s.legacy -= c; (s.tree || (s.tree = {}))[id] = treeLvl(s, id) + 1;
+  if (id === 'head') applyHeadStart(s);
+  return true;
+}
+export function applyHeadStart(s) { if (treeLvl(s, 'head') && !s.headApplied) { s.cur[0] += 5e4; s.units[0][0] += 200; s.headApplied = true; } }
+
+// ---- Power & abilities (Swarm Sim energy) ------------------------------------------------------------
+// Power comes from Compute you hold: 0.2 x log10(1 + Compute) per second, capped.
+export const COMP = TABS.findIndex(t => t.id === 'comp');
+export const powerCap = s => 100 + 50 * treeLvl(s, 'power');
+export const powerRate = s => (tabVisible(s, COMP) ? 0.2 * Math.log10(1 + s.cur[COMP]) : 0);
+export const ABILITIES = [
+  { id: 'overclock', name: 'Overclock',   desc: 'Instantly gain 15 minutes of production', cost: 60 },
+  { id: 'fork',      name: 'Fork Models', desc: 'Intelligence output x3 for 2 minutes',    cost: 40, dur: 120 },
+  { id: 'distill',   name: 'Distill',     desc: 'All conversion ratios halved for 2 minutes', cost: 30, dur: 120 },
+];
+export const buffLeft = (s, id) => Math.max(0, ((s.buffs && s.buffs[id]) || 0) - (s.clock || 0));
+export function useAbility(s, id) {
+  const a = ABILITIES.find(x => x.id === id); if (!a || (s.power || 0) < a.cost) return false;
+  s.power -= a.cost; s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
+  if (id === 'overclock') { for (let n = 0; n < 900; n++) tick(s, 1, true); }
+  else (s.buffs || (s.buffs = {}))[id] = (s.clock || 0) + a.dur;
+  return true;
+}
+
+// ---- Achievements: each = +2% all production, permanent ---------------------------------------------
+const tot = s => s.units.flat().reduce((a, b) => a + b, 0);
+export const ACHIEVEMENTS = [
+  ['first_worker', '👷 First Hire', 'Hire a Worker', s => s.units[0][0] >= 1],
+  ['manager', '📋 Middle Management', 'Get a Manager', s => s.units[0][1] >= 1],
+  ['company', '🏢 Incorporated', 'Found a Company', s => s.units[0][2] >= 1],
+  ['m1', '💰 Millionaire', 'Hold $1M', s => s.cur[0] >= 1e6],
+  ['b1', '💎 Billionaire', 'Hold $1B', s => s.cur[0] >= 1e9],
+  ['t1', '🏦 Trillionaire', 'Hold $1T', s => s.cur[0] >= 1e12],
+  ['dirt', '🪏 Ground Breaking', 'Dig your first Dirt', s => s.cur[1] >= 1],
+  ['ore', '⛏️ Strike Ore', 'Produce Ore', s => s.cur[2] >= 1],
+  ['si', '🧪 Pure Silicon', 'Produce Silicon', s => s.cur[3] >= 1],
+  ['chip', '🔲 Tape-Out', 'Produce your first Chip', s => s.cur[4] >= 1],
+  ['comp', '🖥️ Online', 'Produce Compute', s => s.cur[5] >= 1],
+  ['intel', '🧠 It Thinks', 'Produce Intelligence', s => s.cur[6] >= 1],
+  ['comp1m', '⚡ Megawatt', 'Hold 1M Compute', s => s.cur[5] >= 1e6],
+  ['research1', '🔬 Eureka', 'Make an AI breakthrough', s => s.research >= 1],
+  ['research10', '📚 Research Lab', '10 breakthroughs in one run', s => s.research >= 10],
+  ['research25', '🧬 Singularity Near', '25 breakthroughs in one run', s => s.research >= 25],
+  ['space', '🚀 Liftoff', 'Discover Space Travel', s => s.found.includes('space')],
+  ['planet', '🪐 Colonist', 'Colonize a planet', s => (s.planets || 0) >= 1],
+  ['planet5', '🌌 Galactic', 'Colonize 5 planets', s => (s.planets || 0) >= 5],
+  ['acres1k', '🗺️ Landlord', 'Hold 1,000 acres', s => s.land >= 1e3],
+  ['units1m', '🐜 Swarm', 'Own 1M units total', s => tot(s) >= 1e6],
+  ['logi', '🚚 Just In Time', 'Buy a Logistics upgrade', s => (s.logi || []).some(x => x > 0)],
+  ['seller', '🛒 Open for Business', 'Turn on Auto-sell', s => (s.sell || []).some(Boolean)],
+  ['ability', '🔋 Power User', 'Use an ability', s => (s.abilitiesUsed || 0) >= 1],
+  ['ability25', '⚙️ Overclocker', 'Use 25 abilities', s => (s.abilitiesUsed || 0) >= 25],
+  ['prestige', '♾️ Singularity', 'Prestige once', s => (s.prestiges || 0) >= 1],
+  ['prestige5', '🌀 Eternal Return', 'Prestige 5 times', s => (s.prestiges || 0) >= 5],
+  ['tree', '🌳 Roots', 'Buy a Legacy upgrade', s => Object.keys(s.tree || {}).length >= 1],
+].map(([id, name, desc, test]) => ({ id, name, desc, test }));
+export const achMult = s => 1 + 0.02 * Object.keys(s.ach || {}).length;
+export function checkAchievements(s) {
+  if (s.noAch) return [];
+  const fresh = [];
+  for (const a of ACHIEVEMENTS) if (!(s.ach && s.ach[a.id]) && a.test(s)) { (s.ach || (s.ach = {}))[a.id] = Date.now(); fresh.push(a); }
+  if (fresh.length) (s.toasts || (s.toasts = [])).push(...fresh.map(a => a.id));
+  return fresh;
+}
+
 const grid = v => Array.from({ length: NT }, () => Array(TIERS).fill(v));
 
 export function newState() {
@@ -112,7 +196,7 @@ export function unitVisible(s, i, k) {
 }
 
 // ---- land -------------------------------------------------------------------------------------
-export const landRate = s => (1 + s.office) * 1.1 ** s.expansion * bonus(s).land * (1 + (s.planets || 0));
+export const landRate = s => (1 + s.office + 2 * treeLvl(s, 'land')) * 1.1 ** s.expansion * bonus(s).land * (1 + (s.planets || 0));
 export const officeCost = s => 300 * 4 ** s.office;
 export const expansionCost = s => Math.ceil(1e4 * 2.45 ** s.expansion);
 
@@ -122,10 +206,10 @@ export const payCur = () => 0;
 // Breakdown of every multiplier on unit (i,k), for the UI.
 export function rateParts(s, i, k) {
   const B = bonus(s);
-  return { base: baseRate(k), output: 2 ** s.prod[i][k], unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s) };
+  return { base: baseRate(k), output: 2 ** s.prod[i][k], unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s), ach: achMult(s), fork: i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1 };
 }
 export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || b.kind === 'all');
-export const rate = (s, i, k) => { const B = bonus(s); return baseRate(k) * 2 ** s.prod[i][k] * B.unit[i][k] * B.tab[i] * B.all * prestigeMult(s); };
+export const rate = (s, i, k) => { const B = bonus(s); return baseRate(k) * 2 ** s.prod[i][k] * B.unit[i][k] * B.tab[i] * B.all * prestigeMult(s) * achMult(s) * (i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1); };
 export const amountOf = (s, i, k) => s.units[i][k];
 
 export function maxBuy(s, i, k) {
@@ -149,7 +233,7 @@ export function buy(s, i, k, want = 1) {
 // 25 x8 per level, shows at 25 owned.
 export const prodCost = (s, i, k) => 25 * 8 ** s.prod[i][k];
 export const prodVisible = (s, i, k) => unitVisible(s, i, k) && (s.prod[i][k] > 0 || s.units[i][k] >= 25);
-export const researchCost = s => 1e3 * 3 ** s.research; // Intelligence
+export const researchCost = s => 1e3 * 3 ** s.research * (treeLvl(s, 'cheapR') ? 0.5 : 1); // Intelligence
 
 const payCurr = (s, i, c) => { if (s.cur[i] < c) return false; s.cur[i] -= c; return true; };
 const payUnit = (s, i, k, c) => { if (s.units[i][k] < c) return false; s.units[i][k] -= c; return true; };
@@ -171,7 +255,13 @@ export const curNet = (s, i) => (s.net ? s.net[i] : 0);
 export const unitGain = (s, i, k) => (k + 1 < TIERS && unitVisible(s, i, k + 1) ? s.units[i][k + 1] * rate(s, i, k + 1) : 0);
 
 // ---- time -------------------------------------------------------------------------------------
-export function tick(s, dt) {
+export function tick(s, dt, skipAuto = false) {
+  s.clock = (s.clock || 0) + dt;
+  s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
+  if (!skipAuto) {
+    if (treeLvl(s, 'autoInf')) for (let i = 0; i < NT; i++) for (let k = TIERS - 1; k >= 1; k--) buy(s, i, k, Infinity);
+    if (treeLvl(s, 'auto')) buy(s, 0, 0, Infinity);
+  }
   s.land += landRate(s) * dt;
   const before = [...s.cur];
   for (let i = 0; i < NT; i++) {
@@ -195,6 +285,7 @@ export function tick(s, dt) {
     const q = s.cur[i] * Math.min(1, SELL_RATE * dt); s.cur[i] -= q; s.cur[0] += q * price(i); if (dt > 0) s.soldPerSec[i] = q / dt;
   }
   if (dt > 0) s.net = s.cur.map((v, j) => (v - before[j]) / dt);
+  checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {
   let dt = Math.max(0, Math.min((now - s.t) / 1000, 8 * 3600));

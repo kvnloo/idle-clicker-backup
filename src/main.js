@@ -1,4 +1,4 @@
-import * as G from './game.js?v=15';
+import * as G from './game.js?v=16';
 const KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 let s = (!fresh && JSON.parse(localStorage.getItem(KEY) || 'null')) || G.newState();
@@ -22,6 +22,15 @@ $('office').onclick = act(() => G.upgradeOffice(s));
 $('expand').onclick = act(() => G.upgradeExpansion(s));
 $('research').onclick = act(() => G.research(s));
 $('prestige').onclick = () => { const g = G.prestigeGain(s); if (g >= 1 && confirm(`Singularity: reset everything for +${g} Legacy (each = +10% all production, permanent)?`)) { G.prestige(s); tab = 0; save(); render(); } };
+for (const a of G.ABILITIES) { const b = document.createElement('button'); b.id = 'ab_' + a.id; b.onclick = act(() => G.useAbility(s, a.id)); $('abilities').appendChild(b); }
+for (const n of G.TREE) { const b = document.createElement('button'); b.id = 'tr_' + n.id; b.className = 'wide'; b.onclick = act(() => G.buyTree(s, n.id)); $('tree').appendChild(b); }
+$('achbtn').onclick = () => { $('achpanel').style.display = $('achpanel').style.display === 'none' ? '' : 'none'; render(); };
+function toast(a) {
+  const d = document.createElement('div'); d.className = 'toast';
+  d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
+  $('toasts').appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
+  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, 5000);
+}
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; save(); render(); } };
 
 // Tabs (one per component) + a Land tab
@@ -48,6 +57,21 @@ G.TABS.forEach((t, i) => {
 { const b = document.createElement('button'); b.className = 'tab'; b.id = 'tabland'; b.onclick = () => { tab = 'land'; render(); }; $('tabs').appendChild(b); }
 
 function render() {
+  while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); toast(G.ACHIEVEMENTS.find(a => a.id === id)); }
+  const pv = G.tabVisible(s, G.COMP);
+  $('powerbox').style.display = pv ? '' : 'none';
+  if (pv) {
+    $('powertxt').innerHTML = `🔋 <b>Power ${Math.floor(s.power || 0)} / ${G.powerCap(s)}</b> <span class="muted">(+${(G.powerRate(s)).toFixed(2)}/s from Compute)</span>`;
+    for (const a of G.ABILITIES) { const b = $('ab_' + a.id), left = G.buffLeft(s, a.id);
+      b.innerHTML = `${a.name} (${a.cost}⚡)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : a.desc}</small>`; b.disabled = (s.power || 0) < a.cost; b.classList.toggle('active', left > 0); }
+  }
+  $('legacybox').style.display = (s.legacyTotal || s.legacy || s.prestiges) ? '' : 'none';
+  $('legacytxt').textContent = `🌳 Legacy: ${s.legacy || 0} to spend (all-time ${s.legacyTotal ?? s.legacy ?? 0} = x${G.prestigeMult(s).toFixed(1)} production)`;
+  for (const n of G.TREE) { const b = $('tr_' + n.id), l = G.treeLvl(s, n.id);
+    b.textContent = l >= n.max ? `✓ ${n.name} (max) — ${n.desc}` : `${n.name} L${l}/${n.max}: ${n.desc} — ${G.treeCost(s, n.id)} Legacy`; b.disabled = l >= n.max || (s.legacy || 0) < G.treeCost(s, n.id); }
+  const got = Object.keys(s.ach || {}).length;
+  $('achbtn').textContent = `🏆 ${got}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toFixed(2)})`;
+  if ($('achpanel').style.display !== 'none') $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
   G.TABS.forEach((t, i) => {
     const v = G.tabVisible(s, i), tb = $('tab' + i);
     tb.style.display = v ? '' : 'none';
@@ -85,12 +109,12 @@ function render() {
   const nx = i + 1 < G.NT && G.tabVisible(s, i + 1) && G.isConverter(i + 1) ? i + 1 : -1;
   const want = nx >= 0 ? G.workerOut(s, nx) * G.ratio(s, nx) : 0, got = nx >= 0 ? want * eff(nx) : 0;
   const need = Math.max(0, Math.ceil((want - make) / G.rate(s, i, 0)));
-  let f = `<b>${t.cur} flow:</b> ${t.units[0]} make ${fmt(make)}/s`;
-  if (G.isConverter(i)) f += ` <span class="muted">(${eff(i) < 0.999 ? `running at ${Math.floor(100 * eff(i))}%, short on ${prev}` : 'fully supplied'})</span>`;
-  if (nx >= 0) {
-    f += ` · ${G.TABS[nx].units[0]} (${G.TABS[nx].cur} tab) want <b>${fmt(want)}/s</b>, getting ${fmt(got)}/s`;
-    f += want > make * 1.0001 ? ` · <span class="warn">⚠ ${G.TABS[nx].cur} is capped by ${t.cur}: need ~${fmt(need)} more ${t.units[0]} (or output upgrades) to keep up</span>` : ` · <span class="ok">surplus ${fmt(make - want)}/s</span>`;
-  }
+  const detail = `${t.units[0]} make ${fmt(make)}/s` + (nx >= 0 ? `; ${G.TABS[nx].units[0]} want ${fmt(want)}/s, get ${fmt(got)}/s` : '');
+  let f;
+  if (G.isConverter(i) && eff(i) < 0.999) f = `<span class="warn">⚠ Starved: running at ${Math.floor(100 * eff(i))}%, need more ${prev}</span>`;
+  else if (nx >= 0 && want > make * 1.0001) f = `<span class="warn">⚠ Bottleneck for ${G.TABS[nx].cur}: +${fmt(need)} ${t.units[0]}</span>`;
+  else f = `<span class="ok">✓ Healthy</span>${nx >= 0 ? ` <span class="muted">· surplus ${fmt(make - want)}/s</span>` : ''}`;
+  $('flow' + i).title = detail;
   $('flow' + i).innerHTML = f + (s.sell && s.sell[i] && s.soldPerSec ? ` · <span class="ok">selling ${fmt(s.soldPerSec[i])}/s → +$${fmt(s.soldPerSec[i] * G.price(i))}/s</span>` : '');
   $('econ' + i).style.display = i === 0 ? 'none' : '';
   if (i > 0) {
@@ -120,7 +144,7 @@ function render() {
     $('n' + id).textContent = `${fmt(s.units[i][k])}${g ? `  (+${fmt(g)}/s)` : ''}`;
     const what = k === 0 ? (!G.isConverter(i) ? t.cur : `${t.cur} (eats ${fmt(G.ratio(s, i) * G.rate(s, i, k))} ${prev})`) : t.units[k - 1];
     const P = G.rateParts(s, i, k), tot = P.output * P.unit * P.tab * P.all * P.legacy;
-    const parts = [P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${P.legacy.toFixed(1)}`].filter(Boolean);
+    const parts = [P.ach > 1 && `🏆 x${P.ach.toFixed(2)}`, P.fork > 1 && `Fork x3`, P.output > 1 && `Output upgrades x${fmt(P.output)}`, P.unit > 1 && `⚡ Breakthroughs x${fmt(P.unit)}`, P.tab > 1 && `⚡ Tab x${fmt(P.tab)}`, P.all > 1 && `⚡ Global x${fmt(P.all)}`, P.legacy > 1 && `Legacy x${P.legacy.toFixed(1)}`].filter(Boolean);
     $('m' + id).innerHTML = `Multiplier: <b>x${fmt(tot)}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}`;
     $('d' + id).textContent = `Each makes ${fmt(G.rate(s, i, k))} ${what}/s. Cost: $${fmt(G.unitCost(i, k))}${k ? ` + ${fmt(G.prevCost(k))} ${t.units[k - 1]}` : ''} + 1 acre.`;
     const mb = G.maxBuy(s, i, k);

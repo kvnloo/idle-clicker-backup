@@ -10,3 +10,9 @@ button{display:inline-block;vertical-align:top;min-width:200px}.wide,#upgrades b
 .mult{color:#e8c547!important}.bonus{color:#e8c547;margin:.2rem 0}.bonus ul{margin:.3rem 0}
 .flow{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:.5rem .8rem;margin:.4rem 0}.warn{color:#ff7b72}.ok{color:#56d364}
 .econ{margin:.4rem 0}button.off{background:#555}
+
+#toasts{position:fixed;top:1rem;right:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:99}
+.toast{background:linear-gradient(135deg,#2b2410,#1a1608);border:2px solid #e8c547;border-radius:10px;padding:.7rem 1rem;min-width:260px;box-shadow:0 0 24px #e8c54755;transform:translateX(120%);opacity:0;transition:all .45s cubic-bezier(.2,1.4,.4,1)}
+.toast.in{transform:none;opacity:1}.tt{font-size:.75rem;color:#e8c547;text-transform:uppercase;letter-spacing:.08em}.tn{font-size:1.15rem;font-weight:700;margin:.15rem 0}.td{color:#bbb}.tb{color:#56d364;font-size:.85rem;margin-top:.2rem}
+.achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.4rem;margin:.5rem 0}.ach{background:#1a1a1a;border:1px solid #333;border-radius:6px;padding:.4rem;opacity:.45}.ach.got{opacity:1;border-color:#e8c547}
+#abilities button{min-width:180px}button.active{background:#7b4fd5}

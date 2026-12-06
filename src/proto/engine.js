@@ -70,7 +70,7 @@ export function makeDirector(rng) {
 
 // ---------------- the engine ----------------
 export function createEngine({ id, demo = false, speed = 1, seed = 7 }) {
-  const KEY = 'dta-proto-' + id;
+  const KEY = 'dta-proto'; // one save shared by all skins, so switching theme keeps progress
   let s = G.newState();
   if (!demo) { try { const raw = localStorage.getItem(KEY); if (raw) s = G.load(JSON.parse(raw)); } catch (e) { console.error(e); s = G.newState(); } }
   const subs = {}; const on = (k, f) => ((subs[k] || (subs[k] = [])).push(f), f); const emit = (k, d) => { (subs[k] || []).forEach(f => { try { f(d); } catch (e) { console.error(e); } }); (subs['*'] || []).forEach(f => { try { f(k, d); } catch (e) { console.error(e); } }); };

@@ -117,3 +117,5 @@ assert.ok(NG.cur.every(v => v >= 0), 'no negative currencies'); console.log('non
 const IF = G.newState(); IF.seen.forEach(a => a.fill(true)); IF.cur = IF.cur.map(() => null); IF.units[0][0] = 1e305; G.sanitize(IF);
 for (let n = 0; n < 100; n++) G.tick(IF, 1); assert.ok([...IF.cur, ...IF.units.flat()].every(v => isFinite(v) && v <= G.CAP), 'never Infinity');
 const big = G.newState(); big.intelEarned = 1e200; assert.ok(G.prestigeGain(big) < 1e6); console.log('overflow ok');
+
+const SL = G.newState(); SL.cur[0] = 0; SL.units[0] = SL.units[0].map(() => 0); G.tick(SL, 1); assert.ok(SL.cur[0] >= 10, 'unstuck'); console.log('unstick ok');

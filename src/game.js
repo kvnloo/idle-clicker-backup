@@ -314,7 +314,10 @@ export function sanitize(s) {
   if (s.bonus) { s.bonus.unit = s.bonus.unit.map(r => r.map(v => Math.max(1, fix(v)))); s.bonus.tab = s.bonus.tab.map(v => Math.max(1, fix(v))); for (const k of ['land', 'all']) s.bonus[k] = Math.max(1, fix(s.bonus[k])); }
   for (const k of ['legacy', 'legacyTotal', 'intelEarned']) if (k in s) s[k] = fix(s[k]);
   s.netS = null; s.effS = null; s.net = null;
+  unstick(s);
 }
+// Soft-lock guard: no income source and can't afford a Worker -> restore starting cash.
+export function unstick(s) { if (s.units[0].every(v => !(v > 0)) && !(s.cur[0] >= unitCost(0, 0))) s.cur[0] = 35; }
 export function tick(s, dt, skipAuto = false) {
   s.clock = (s.clock || 0) + dt;
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
@@ -370,6 +373,7 @@ export function tick(s, dt, skipAuto = false) {
     s.netS = s.net.map((v, j) => (s.netS && isFinite(s.netS[j]) ? s.netS[j] + a * (v - s.netS[j]) : v));
     s.effS = (s.eff || []).map((v, j) => (s.effS && isFinite(s.effS[j]) ? s.effS[j] + a * (v - s.effS[j]) : v));
   }
+  unstick(s);
   checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {

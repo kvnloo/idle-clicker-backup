@@ -61,7 +61,7 @@ const base = G.unitCost(F, E, 0); F.earned[COMP] = D(1e3); eq(G.unitCost(F, E, 0
 F.earned[AI] = D(1e3); eq(G.energyMult(F), 1.5 * 1.5 * 10, 'Intelligence ⚡x10 (with Biofuel + PV Cells)');
 F.tabSeen[DIRT] = true; eq(G.eupCost(F, DIRT), 5); F.cur[DIRT] = D(5004);
 assert.ok(G.buyEup(F, DIRT)); eq(F.cur[DIRT], 4999); eq(G.eupCost(F, DIRT), 5000); eq(G.energyMult(F), 45, 'eup x2');
-assert.ok(!G.buyEup(F, DIRT), 'cannot afford 5000'); F.cur[DIRT] = D(5000); assert.ok(G.buyEup(F, DIRT)); eq(G.eupCost(F, DIRT), 5e6); eq(G.eupMult(F), 4);
+assert.ok(!G.buyEup(F, DIRT), 'cannot afford 5000'); F.cur[DIRT] = D(5000); assert.ok(G.buyEup(F, DIRT)); eq(G.eupCost(F, DIRT), 5e8); eq(G.eupMult(F), 4);
 assert.ok(!G.buyEup(F, ORE), 'locked tab'); assert.ok(!G.buyEup(F, E), 'no energy upgrade on Energy');
 console.log('feedback ok');
 

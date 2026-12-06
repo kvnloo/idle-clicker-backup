@@ -140,7 +140,7 @@ const msProd = (s, f) => MILESTONES.reduce((a, m) => (f(m) && msReached(s, m) ? 
 export const costMult = s => msProd(s, m => m.kind === 'cost').mul(brickMult(s));
 export const genMult = (s, k) => msProd(s, m => m.kind === 'gen' && m.k === k);
 // (b) Energy upgrades: the n-th (from 0) costs 5 x 10^(3n) of the tab's own resource, each ⚡ x2.
-export const eupCost = (s, i) => pw(10, 3 * s.eup[i]).mul(5);
+export const eupCost = (s, i) => { const n = s.eup[i]; return pw(10, 3 * n + n * (n - 1)).mul(5); }; // 5, 5K, 5e8, 5e15, 5e24... (quadratic so polynomial growth cannot keep up)
 export function buyEup(s, i) {
   if (i === ENERGY || !tabUnlocked(s, i) || s.cur[i].lt(eupCost(s, i))) return false;
   s.cur[i] = fix(s.cur[i].sub(eupCost(s, i))); s.eup[i]++; return true;

@@ -15,16 +15,15 @@ css(`
 .world *{box-sizing:border-box}
 .world .sky{position:relative;flex:0 0 56%;overflow:hidden;background:#5bb7c9}
 .world .land{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);cursor:pointer}
-.world .land>img.base{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;animation:drift 26s var(--m-inout) infinite}
+.world .land>img.base{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;animation:drift 24s var(--m-inout) infinite}
 @keyframes drift{50%{transform:translateY(-.6%)}}
-.world .bld{position:absolute;width:11.5%;transform:translate(-50%,-88%);pointer-events:none;animation:rise .9s var(--m-spring) both;filter:drop-shadow(0 6px 5px rgba(60,30,10,.45))}
+.world .bld{position:absolute;width:11.5%;transform:translate(-50%,-88%);pointer-events:none;animation:rise .9s var(--m-out) both;filter:drop-shadow(0 6px 5px rgba(60,30,10,.45))}
 .world .bld img{width:100%;display:block;transform-origin:50% 100%}
 @keyframes rise{0%{opacity:0;transform:translate(-50%,-96%) scale(.94)}100%{opacity:1;transform:translate(-50%,-88%) scale(1)}}
-@keyframes sway{50%{transform:scale(1.015,.99)}}
 .world .orb{position:absolute;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 8px 10px rgba(30,40,80,.4))}
-.world .orb img{width:100%;display:block;animation:pin .8s var(--m-spring) both}
-@keyframes orbit{50%{transform:translate(-50%,-56%)}}@keyframes pin{0%{transform:scale(0)}100%{transform:scale(1)}}
-.world .ring{position:absolute;pointer-events:none;transform:translate(-50%,-50%);animation:spin 120s linear infinite}@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.world .orb img{width:100%;display:block;animation:pin .8s var(--m-out) both}
+@keyframes pin{0%{transform:scale(0)}100%{transform:scale(1)}}
+.world .ring{position:absolute;pointer-events:none;transform:translate(-50%,-50%);}
 .world .warm{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(70% 60% at 82% 6%,rgba(255,214,140,.5),transparent 70%);mix-blend-mode:soft-light}
 .world .tiltT{position:absolute;left:0;right:0;top:0;height:14%;z-index:4;pointer-events:none;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)}
 .world canvas.fx{position:absolute;inset:0;z-index:7;pointer-events:none}
@@ -47,7 +46,7 @@ css(`
 .world .read .cur{font-weight:900;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a9703a}
 .world .read .big{font-weight:900;font-size:clamp(32px,5vw,56px);line-height:1;color:#fff7e0;-webkit-text-stroke:5px #7a3f23;paint-order:stroke fill;text-shadow:0 4px 0 #5a2a14;font-variant-numeric:tabular-nums}
 .world .read .rate{font-weight:800;font-size:clamp(13px,1.7vw,18px);color:#4d8a3a}.world .read .sub{font-size:12px;font-weight:700;color:#8a6038}
-.world .chips{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:3px}
+.world .chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:3px}
 .world .chip{aspect-ratio:1;border:0;border-radius:10px;padding:2px;cursor:pointer;background:#fff6de;box-shadow:0 2px 0 #c99a5a;transition:transform .2s var(--m-spring)}.world .chip img{width:100%;height:100%;object-fit:contain;pointer-events:none}.world .chip.cur{transform:translateY(-3px);box-shadow:0 0 0 2px #e08a2a,0 5px 0 #c99a5a}.world .chip.lock{filter:grayscale(1) brightness(.7);opacity:.6;pointer-events:none}
 .world .mid{overflow:auto;padding:10px;border-radius:20px;background:rgba(255,250,236,.92);box-shadow:inset 0 2px 8px rgba(120,80,30,.25),0 3px 0 #c99a5a;scrollbar-width:thin}
 .world .rail{display:flex;flex-direction:column;gap:6px}

@@ -16,7 +16,7 @@ css(`
 .atelier .stn img{width:100%;display:block;filter:drop-shadow(0 10px 8px rgba(0,0,0,.55));pointer-events:none}
 .atelier .stn.lock{filter:grayscale(1) brightness(.5);opacity:.22;pointer-events:none}
 .atelier .stn.cur{transform:translate(-50%,-54%) scale(1.1)}
-.atelier .stn.hot{animation:hot 2.6s var(--m-inout) infinite}
+.atelier .stn.hot{filter:drop-shadow(0 0 10px rgba(255,150,60,.55))}
 @keyframes hot{50%{filter:drop-shadow(0 0 8px rgba(255,120,50,.55)) brightness(1.04)}}
 .atelier .stn .lab{position:absolute;left:50%;top:100%;transform:translate(-50%,-4px);white-space:nowrap;font:700 10px/1 ui-monospace,"SF Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#f1dfba;background:rgba(30,24,18,.75);padding:4px 7px;border-radius:4px}
 .atelier .stn .cnt{position:absolute;left:50%;top:-4px;transform:translate(-50%,-100%);font:800 12px/1 ui-monospace,"SF Mono",monospace;color:${AMBER};background:rgba(20,16,10,.85);padding:3px 7px;border-radius:5px;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,179,71,.35)}

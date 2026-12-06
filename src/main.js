@@ -1,5 +1,5 @@
-import * as G from './game.js?v=49';
-import * as Ads from './ads.js?v=49';
+import * as G from './game.js?v=50';
+import * as Ads from './ads.js?v=50';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -64,6 +64,19 @@ const act = f => () => { f(); render(); save(); };
 
 const DEV = new URLSearchParams(location.search).get('dev') === '1';
 const el = (tag, props = {}, parent) => { const e = Object.assign(document.createElement(tag), props); if (parent) parent.appendChild(e); return e; };
+function note(title, body) {
+  const d = document.createElement('div'); d.className = 'toast';
+  d.innerHTML = `<div class="tt">${title}</div><div class="td">${body}</div>`;
+  $('toasts').appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
+  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, 4000);
+}
+function drill() {
+  const i = tab, cur = G.TABS[i].cur, b0 = s.cur[i], c = G.drillCost(s);
+  if (G.cooldownLeft(s, 'drill') > 0) return note('🔩 Steel Drill', `Cooling down: ${clock(G.cooldownLeft(s, 'drill'))}`);
+  if (s.cur[G.ORE].lt(c)) return note('🔩 Steel Drill', `Need ${fmt(c)} Ore`);
+  if (!G.useDrill(s, i)) return note('🔩 Steel Drill', "Can't warp this tab");
+  note(`🔩 Warped ${G.TABS[i].id === 'energy' ? 'Energy' : cur} ${Math.round(G.drillSec(s) / 60)} min`, `+${fmt(s.cur[i].sub(b0).max(0))} ${i === G.ENERGY ? '⚡' : cur}`);
+}
 function toast(a) {
   const d = document.createElement('div'); d.className = 'toast';
   d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
@@ -90,7 +103,7 @@ $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab 
 
 // ---- footer: the current tab's Energy upgrade + power, Power abilities, buy amount ----
 for (const a of G.ABILITIES) el('button', { id: 'ab_' + a.id, onclick: act(() => G.useAbility(s, a.id)) }, $('abilities'));
-el('button', { id: 'drillgo', onclick: act(() => G.useDrill(s, tab)) }, $('abilities'));
+el('button', { id: 'drillgo', onclick: act(drill) }, $('abilities'));
 for (const m of ['1', '10', '100', 'max']) el('button', { id: 'mode' + m, className: 'mode', textContent: m === 'max' ? 'Max' : 'x' + m,
   onclick: () => { mode = m; localStorage.setItem('dta-buymode', m); render(); } }, $('buymode'));
 const POWER_OF = Object.fromEntries(Object.entries(G.POWERS).map(([id, p]) => [p.tab, id]));

@@ -101,3 +101,5 @@ button.danger{background:#a33}
   .fp>button{flex:1 1 100%}
   #ftr{max-height:40vh;padding:.3rem .5rem;gap:.3rem}
 }
+
+button * { pointer-events: none; }

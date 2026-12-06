@@ -1,5 +1,5 @@
-import * as G from './game.js?v=50';
-import * as Ads from './ads.js?v=50';
+import * as G from './game.js?v=51';
+import * as Ads from './ads.js?v=51';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -64,6 +64,7 @@ const act = f => () => { f(); render(); save(); };
 
 const DEV = new URLSearchParams(location.search).get('dev') === '1';
 const el = (tag, props = {}, parent) => { const e = Object.assign(document.createElement(tag), props); if (parent) parent.appendChild(e); return e; };
+const setHTML = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
 function note(title, body) {
   const d = document.createElement('div'); d.className = 'toast';
   d.innerHTML = `<div class="tt">${title}</div><div class="td">${body}</div>`;
@@ -182,11 +183,11 @@ function renderInner() {
   $('powertxt').innerHTML = `🔋 <b>${Math.floor(s.power || 0)}/${G.powerCap(s)}</b> <small class="muted">+${G.powerRate(s).toFixed(2)}/s</small>`;
   for (const a of G.ABILITIES) { const b = $('ab_' + a.id), left = G.buffLeft(s, a.id), cdl = G.cooldownLeft(s, a.id);
     b.style.display = pv ? '' : 'none'; b.title = a.desc;
-    b.innerHTML = `${a.name} (${a.cost}🔋)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : cdl > 0 ? `cooldown ${Math.ceil(cdl)}s` : 'ready'}</small>`;
+    setHTML(b, `${a.name} (${a.cost}🔋)<br><small>${left > 0 ? `active ${Math.ceil(left)}s` : cdl > 0 ? `cooldown ${Math.ceil(cdl)}s` : 'ready'}</small>`);
     b.disabled = (s.power || 0) < a.cost || cdl > 0; b.classList.toggle('active', left > 0); }
   { const b = $('drillgo'), cdl = G.cooldownLeft(s, 'drill'), c = G.drillCost(s); b.style.display = dv ? '' : 'none';
     b.title = 'Steel Drill: instantly simulate production for the current tab only (10 min cooldown)';
-    b.innerHTML = `🔩 Steel Drill: warp ${tabName(t)} ${Math.round(G.drillSec(s) / 60)} min<br><small>${cdl > 0 ? `cooldown ${clock(cdl)}` : `${fmt(c)} Ore`}</small>`;
+    setHTML(b, `🔩 Steel Drill: warp ${tabName(t)} ${Math.round(G.drillSec(s) / 60)} min<br><small>${cdl > 0 ? `cooldown ${clock(cdl)}` : `${fmt(c)} Ore`}</small>`);
     b.disabled = cdl > 0 || s.cur[G.ORE].lt(c); }
   for (const m of ['1', '10', '100', 'max']) $('mode' + m).classList.toggle('on', mode === m);
 

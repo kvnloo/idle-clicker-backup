@@ -51,7 +51,7 @@ css(`
 .clay .deck{position:relative;flex:1 1 auto;min-height:0;background:#4a2a17 url(${ASSET}clay_deck.jpg) center/cover;box-shadow:0 -10px 24px rgba(0,0,0,.45);display:grid;grid-template-columns:minmax(250px,320px) 1fr 138px;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
 .clay .deck::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(40,18,6,.35),rgba(40,18,6,.15));pointer-events:none}
 .clay .deck>*{position:relative;min-height:0}
-.clay .slab{border-radius:20px;background:linear-gradient(#f3e3bc,#e2c996);box-shadow:inset 0 3px 0 rgba(255,250,225,.8),inset 0 -6px 10px rgba(130,84,36,.28),0 4px 0 #8d6636,0 9px 14px rgba(0,0,0,.35)}
+.clay .slab{border-radius:20px;background:url(${ASSET}tex_clay.jpg) 0 0/720px auto,linear-gradient(#f6e6bf,#e8d09c);background-blend-mode:multiply,normal;box-shadow:inset 0 3px 0 rgba(255,250,225,.8),inset 0 -6px 10px rgba(130,84,36,.28),0 4px 0 #8d6636,0 9px 14px rgba(0,0,0,.35)}
 .clay .read{padding:10px 14px 12px;display:flex;flex-direction:column;gap:6px}
 .clay .read .cur{font-weight:900;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#8a5a2b}
 .clay .read .big{font-weight:900;font-size:clamp(34px,5.4vw,60px);line-height:1;color:#fbecc4;text-shadow:0 2px 0 #d6a85c,0 4px 0 #a8742f,0 6px 0 #7a4a1e,0 12px 12px rgba(60,30,8,.45);-webkit-text-stroke:1.5px #7a4a1e;font-variant-numeric:tabular-nums;letter-spacing:.01em;filter:drop-shadow(0 0 0 transparent)}
@@ -137,7 +137,9 @@ export function mount(E, root) {
   function setEra(i) { if (i === curPlate) return; curPlate = i; plates.forEach((p, k) => p.classList.toggle('on', k === i)); $('img', hero).src = `${ASSET}hd/clay_${HERO[i]}.webp`; }
   let lastSq = 0; function squash() { const nw = performance.now(); if (nw - lastSq < 450) return; lastSq = nw; if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const im = $('img', hero); im.getAnimations().forEach(a => { if (a.id === 'sq') a.cancel(); }); const a = im.animate([{ transform: 'scale(1.045,.94)' }, { transform: 'scale(.99,1.012)', offset: .6 }, { transform: 'scale(1,1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); a.id = 'sq'; }
   function hit(i, gain, starved) {
-    const r = heroRect(); squash();
+    const r = heroRect();
+    if (starved) { floater(stage, r.x, r.y - r.h * .3, 'needs ' + ERA_NAMES[i - 1], ''); sfx.deny(); return; }
+    squash();
     fx.burst(r.x + rnd(-r.w * .1, r.w * .1), r.y, KIND[i], 9, DUST[i]); fx.burst(r.x, r.y, 'dust', 7, ['#e3c58f', '#c9a368']);
     if (starved) floater(stage, r.x, r.y - r.h * .3, 'needs ' + ERA_NAMES[i - 1], ''); else floater(stage, r.x + rnd(-30, 30), r.y - r.h * .35, '+' + fmt(gain), ''); starved ? sfx.deny() : sfx.click('wood');
   }
@@ -155,14 +157,14 @@ export function mount(E, root) {
   let nf = 0; E.on('frame', () => { if (++nf % 10 === 0) syncFolk(); });
   E.on('buy', () => { syncFolk(); }); E.on('dir', e => { if (e.kind === 'buy') syncFolk(); });
   function showBanner(t, sub) { banner.innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; banner.classList.add('in'); clearTimeout(banner._t); banner._t = setTimeout(() => banner.classList.remove('in'), 2600); }
-  E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} era unlocked`, G.TABS[i].units[0] + ' arrive on the table'); const r = heroRect(); fx.burst(r.x, r.y - r.h * .2, 'star', 26, ['#ffd36a', '#fff3c8', '#ff9a5a']); fx.burst(r.x, r.y, 'spark', 22, ['#ffe08a', '#ffffff']); sfx.unlock(); setEra(E.view); syncFolk(); });
+  E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} era unlocked`, G.TABS[i].units[0] + ' arrive on the table'); const r = heroRect(); fx.burst(r.x, r.y - r.h * .2, 'star', 26, ['#ffd36a', '#fff3c8', '#ff9a5a']); sfx.unlock(); setEra(E.view); syncFolk(); });
   E.on('view', () => { setEra(E.view); syncFolk(); });
   E.on('era', ({ i, up }) => { if (E.follow) setEra(E.view); });
   E.on('tier', ({ i, k }) => { if (i === E.view) { const r = heroRect(); fx.burst(r.x, r.y, 'star', 10, ['#ffd36a', '#fff3c8']); toast(toasts, `<b>New: ${G.TABS[i].units[k]}</b><small>unlocked in ${ERA_NAMES[i]}</small>`); } });
   E.on('breakthrough', () => { const r = heroRect(); fx.burst(r.x, r.y - r.h * .3, 'paper', 24, ['#fff3c8', '#ffd9a0', '#ffffff']); const b = (E.s.history || [])[0]; toast(toasts, `<b>⚡ Breakthrough #${E.s.research}</b><small>${b || ''}</small>`); sfx.big(); });
-  E.on('ability', ({ id }) => { const r = heroRect(); fx.burst(r.x, r.y, 'spark', 40, ['#ffd36a', '#ff9a5a', '#ffffff']); showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); sfx.big(); });
+  E.on('ability', ({ id }) => { const r = heroRect(); fx.burst(r.x, r.y, 'spark', 40, ['#ffd36a', '#ff9a5a', '#ffffff']); showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); sfx.ability(); });
   E.on('planet', ({ n }) => { showBanner(`Planet #${n} colonised`, '+100% land income'); fx.burst(stage.clientWidth / 2, stage.clientHeight * .4, 'star', 30, ['#9fd0ff', '#ffffff', '#ffd36a']); sfx.big(); });
-  E.on('prestige', () => { showBanner('Singularity', 'a new run begins — Legacy kept'); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); setEra(0); });
+  E.on('prestige', () => { showBanner('Singularity', 'a new run begins — Legacy kept'); fx.burst(stage.clientWidth / 2, stage.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); sfx.prestige(); setEra(0); });
   E.on('ach', ({ a }) => { toast(toasts, `<b>🏆 ${a.name}</b><small>${a.desc}</small>`); sfx.unlock(); });
   E.on('land', () => sfx.click('click')); E.on('upgrade', () => sfx.buy());
   E.on('reset', () => { folkEls.i = -1; setEra(0); syncFolk(); });

@@ -40,18 +40,18 @@ css(`
 .world .welcome{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(30,40,50,.5);backdrop-filter:blur(3px)}
 .world .welcome .card{padding:20px 28px;border-radius:22px;background:#fff6de;text-align:center;font-weight:900;font-size:21px;box-shadow:0 7px 0 #b9814a,0 20px 40px rgba(0,0,0,.4);max-width:80%}.world .welcome small{display:block;font-weight:700;font-size:.62em;margin-top:6px;opacity:.75}.world .welcome button{margin-top:12px}
 /* dock */
-.world .dock{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(240px,310px) 1fr 132px;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#f7e9c8,#ecd3a0);box-shadow:0 -8px 20px rgba(60,40,10,.35),inset 0 4px 0 #fff7e0}
+.world .dock{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(240px,310px) 1fr 132px;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:url(${ASSET}tex_paper.jpg) 0 0/800px auto,linear-gradient(#f9ecce,#efd8a8);background-blend-mode:multiply,normal;box-shadow:0 -8px 20px rgba(60,40,10,.35),inset 0 4px 0 #fff7e0}
 .world .dock>*{min-height:0}
-.world .read{padding:10px 14px;border-radius:20px;background:linear-gradient(#fffaf0,#f6e4b8);box-shadow:0 4px 0 #c99a5a,0 8px 14px rgba(90,50,10,.25);display:flex;flex-direction:column;gap:4px}
+.world .read{padding:10px 14px;border-radius:20px;background:url(${ASSET}tex_paper.jpg) 0 0/700px auto,linear-gradient(#fffaf0,#f6e4b8);background-blend-mode:multiply,normal;box-shadow:0 4px 0 #c99a5a,0 8px 14px rgba(90,50,10,.25);display:flex;flex-direction:column;gap:4px}
 .world .read .cur{font-weight:900;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a9703a}
 .world .read .big{font-weight:900;font-size:clamp(32px,5vw,56px);line-height:1;color:#fff7e0;-webkit-text-stroke:5px #7a3f23;paint-order:stroke fill;text-shadow:0 4px 0 #5a2a14;font-variant-numeric:tabular-nums}
 .world .read .rate{font-weight:800;font-size:clamp(13px,1.7vw,18px);color:#4d8a3a}.world .read .sub{font-size:12px;font-weight:700;color:#8a6038}
 .world .chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:3px}
-.world .chip{aspect-ratio:1;border:0;border-radius:10px;padding:2px;cursor:pointer;background:#fff6de;box-shadow:0 2px 0 #c99a5a;transition:transform .2s var(--m-spring)}.world .chip img{width:100%;height:100%;object-fit:contain;pointer-events:none}.world .chip.cur{transform:translateY(-3px);box-shadow:0 0 0 2px #e08a2a,0 5px 0 #c99a5a}.world .chip.lock{filter:grayscale(1) brightness(.7);opacity:.6;pointer-events:none}
+.world .chip{aspect-ratio:1;border:0;border-radius:10px;padding:2px;cursor:pointer;background:#fff6de;box-shadow:0 2px 0 #c99a5a;transition:transform .2s var(--m-soft-spring)}.world .chip img{width:100%;height:100%;object-fit:contain;pointer-events:none}.world .chip.cur{transform:translateY(-3px);box-shadow:0 0 0 2px #e08a2a,0 5px 0 #c99a5a}.world .chip.lock{filter:grayscale(1) brightness(.7);opacity:.6;pointer-events:none}
 .world .mid{overflow:auto;padding:10px;border-radius:20px;background:rgba(255,250,236,.92);box-shadow:inset 0 2px 8px rgba(120,80,30,.25),0 3px 0 #c99a5a;scrollbar-width:thin}
 .world .rail{display:flex;flex-direction:column;gap:6px}
-.world .navb{border:0;cursor:pointer;padding:9px 10px;border-radius:14px;font:800 13px/1 inherit;color:#5a2a14;text-align:left;background:#fff6de;box-shadow:0 3px 0 #c99a5a;transition:transform .14s var(--m-spring),box-shadow .14s}.world .navb:active{transform:translateY(3px);box-shadow:0 0 0 #c99a5a}.world .navb.on{background:#4aa3a8;color:#fff;box-shadow:0 3px 0 #2b6e73}
-.world .pn-btn{border:0;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(#5bb4b8,#3d9298);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 #266a70;transition:transform .14s var(--m-spring),box-shadow .14s}
+.world .navb{border:0;cursor:pointer;padding:9px 10px;border-radius:14px;font:800 13px/1 inherit;color:#5a2a14;text-align:left;background:#fff6de;box-shadow:0 3px 0 #c99a5a;transition:transform .14s var(--m-soft-spring),box-shadow .14s}.world .navb:active{transform:translateY(3px);box-shadow:0 0 0 #c99a5a}.world .navb.on{background:#4aa3a8;color:#fff;box-shadow:0 3px 0 #2b6e73}
+.world .pn-btn{border:0;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(#5bb4b8,#3d9298);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 3px 0 #266a70;transition:transform .14s var(--m-soft-spring),box-shadow .14s}
 .world .pn-btn:active:not(:disabled){transform:translateY(3px) scale(.97,.94);box-shadow:0 0 0 #266a70}
 .world .pn-btn:disabled{background:#e3d6b8;color:#a99872;box-shadow:0 3px 0 #c4b38a}
 .world .pn-btn.buy1{background:linear-gradient(#f4a742,#e07f1c);box-shadow:inset 0 2px 0 rgba(255,240,200,.5),0 3px 0 #96520a}.world .pn-btn.buy1:disabled{background:#e3d6b8;box-shadow:0 3px 0 #c4b38a}
@@ -88,7 +88,7 @@ export function mount(E, root) {
   function placeBuilding(era, which) {
     const pi = ERA_PLOTS[era][which]; if (slot[pi]) return; const [x, y] = PLOTS[pi];
     const b = h('div', 'bld', `<img alt="" draggable="false" src="${ASSET}hd/world_${BLD[era]}.webp">`); b.style.left = x * 100 + '%'; b.style.top = y * 100 + '%'; b.style.zIndex = Math.round(y * 100); b.style.setProperty('--d', (-Math.random() * 4).toFixed(1) + 's'); land.appendChild(b); slot[pi] = b;
-    const p = pos(x, y); fx.burst(p.x, p.y, 'dust', 14, ['#f5deb0', '#d9b078', '#fff1cc']); fx.burst(p.x, p.y - 20, KIND[era], 8, [COL[era], '#fff3c8']);
+    const p = pos(x, y); fx.burst(p.x, p.y, 'dust', 10, ['#f5deb0', '#d9b078', '#fff1cc']);
   }
   function syncWorld() {
     const s = E.s;
@@ -114,14 +114,14 @@ export function mount(E, root) {
 
   // clicking the island works the viewed tab, from where you tapped
   land.addEventListener('pointerdown', e => { E.manual(); E.handwork(E.view); });
-  E.on('click', ({ i, gain, starved }) => { const [x, y] = PLOTS[ERA_PLOTS[i][0]]; const p = pos(x, y); fx.burst(p.x, p.y - 20, KIND[i], 12, [COL[i], '#fff3c8']); floater(sky, p.x, p.y - 36, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); starved ? sfx.deny() : sfx.click('wood'); const b = slot[ERA_PLOTS[i][0]]; if (b && !RM) { const nw = performance.now(); if (nw - (b._sq || 0) > 450) { b._sq = nw; b.animate([{ transform: 'translate(-50%,-88%) scale(1.045,.94)' }, { transform: 'translate(-50%,-88%) scale(.99,1.012)', offset: .6 }, { transform: 'translate(-50%,-88%) scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); } } });
+  E.on('click', ({ i, gain, starved }) => { const [x, y] = PLOTS[ERA_PLOTS[i][0]]; const p = pos(x, y); if (starved) { floater(sky, p.x, p.y - 36, 'needs ' + ERA_NAMES[i - 1]); sfx.deny(); return; } fx.burst(p.x, p.y - 20, KIND[i], 8, [COL[i], '#fff3c8']); floater(sky, p.x, p.y - 36, '+' + fmt(gain)); sfx.click('wood'); const b = slot[ERA_PLOTS[i][0]]; if (b && !RM) { const nw = performance.now(); if (nw - (b._sq || 0) > 450) { b._sq = nw; b.animate([{ transform: 'translate(-50%,-88%) scale(1.045,.94)' }, { transform: 'translate(-50%,-88%) scale(.99,1.012)', offset: .6 }, { transform: 'translate(-50%,-88%) scale(1)' }], { duration: 320, easing: 'cubic-bezier(.22,.8,.26,1)' }); } } });
   function showBanner(t, sub) { banner.innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; banner.classList.add('in'); clearTimeout(banner._t); banner._t = setTimeout(() => banner.classList.remove('in'), 2600); }
   E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} era`, `${G.TABS[i].units[0]} break ground`); sfx.unlock(); syncWorld(); });
   E.on('tier', ({ i, k }) => { toast(toasts, `<b>New: ${G.TABS[i].units[k]}</b><small>${ERA_NAMES[i]}</small>`); syncWorld(); });
   E.on('breakthrough', () => { const b = (E.s.history || [])[0]; toast(toasts, `<b>⚡ Breakthrough #${E.s.research}</b><small>${b || ''}</small>`); fx.burst(sky.clientWidth * .5, sky.clientHeight * .3, 'star', 26, ['#fff3c8', '#ffd36a']); sfx.big(); });
-  E.on('ability', ({ id }) => { showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); fx.burst(sky.clientWidth / 2, sky.clientHeight / 2, 'spark', 40, ['#ffd36a', '#fff']); sfx.big(); });
+  E.on('ability', ({ id }) => { showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); fx.burst(sky.clientWidth / 2, sky.clientHeight / 2, 'spark', 40, ['#ffd36a', '#fff']); sfx.ability(); });
   E.on('planet', ({ n }) => { showBanner(`Planet #${n} colonised`, '+100% land income'); syncWorld(); sfx.big(); });
-  E.on('prestige', () => { showBanner('Singularity', 'a new world begins'); fx.burst(sky.clientWidth / 2, sky.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); syncWorld(); });
+  E.on('prestige', () => { showBanner('Singularity', 'a new world begins'); fx.burst(sky.clientWidth / 2, sky.clientHeight / 2, 'star', 60, ['#fff3c8', '#ffd36a', '#c9a0ff']); sfx.prestige(); syncWorld(); });
   E.on('ach', ({ a }) => { toast(toasts, `<b>🏆 ${a.name}</b><small>${a.desc}</small>`); sfx.unlock(); });
   E.on('upgrade', () => sfx.buy()); E.on('land', () => sfx.click('click')); E.on('reset', syncWorld); E.on('seeded', syncWorld);
   E.on('buy', () => syncWorld()); E.on('dir', e => { if (e.kind === 'buy') syncWorld(); });

@@ -38,7 +38,7 @@ css(`
 .atelier .welcome{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(10,8,6,.6);backdrop-filter:blur(3px)}
 .atelier .welcome .card{padding:22px 28px;border-radius:10px;background:#d8d3c8;text-align:center;font-weight:800;font-size:20px;max-width:80%;box-shadow:0 20px 40px rgba(0,0,0,.5)}.atelier .welcome small{display:block;font-weight:600;font-size:.62em;margin-top:6px}.atelier .welcome button{margin-top:12px}
 /* bench */
-.atelier .bench{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(230px,300px) 1fr 132px;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#cfcabf,#bdb8ac);box-shadow:inset 0 6px 14px rgba(0,0,0,.25),0 -6px 18px rgba(0,0,0,.4)}
+.atelier .bench{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(230px,300px) 1fr 132px;gap:12px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:url(${ASSET}tex_metal.jpg) 0 0/900px auto,linear-gradient(#d6d1c5,#c4bfb2);background-blend-mode:multiply,normal;box-shadow:inset 0 6px 14px rgba(0,0,0,.25),0 -6px 18px rgba(0,0,0,.4)}
 .atelier .bench>*{min-height:0}
 .atelier .lcd{border-radius:8px;padding:10px 14px;background:#1c1914;color:${AMBER};font-family:ui-monospace,"SF Mono",monospace;box-shadow:inset 0 3px 10px #000,inset 0 0 0 2px #3a342b,0 1px 0 #f4f1ea;display:flex;flex-direction:column;gap:4px;position:relative;overflow:hidden}
 .atelier .lcd::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px);pointer-events:none}
@@ -108,14 +108,14 @@ export function mount(E, root) {
 
   const posPx = i => ({ x: top.clientWidth * POS[i][0] / 100, y: top.clientHeight * POS[i][1] / 100 });
   const KIND = ['coin', 'dust', 'dust', 'spark', 'chip', 'spark', 'bead', 'star'];
-  E.on('click', ({ i, gain, starved }) => { if (i !== E.view) return; const p = posPx(i), st = stns[i]; st.classList.remove('press'); void st.offsetWidth; st.classList.add('press'); fx.burst(p.x, p.y, KIND[i], 12, [RES[i], '#fff3c8']); floater(top, p.x, p.y - 30, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); starved ? sfx.deny() : sfx.click('click'); });
+  E.on('click', ({ i, gain, starved }) => { if (i !== E.view) return; const p = posPx(i), st = stns[i]; if (starved) { floater(top, p.x, p.y - 30, 'needs ' + ERA_NAMES[i - 1]); sfx.deny(); return; } st.classList.remove('press'); void st.offsetWidth; st.classList.add('press'); fx.burst(p.x, p.y, KIND[i], 12, [RES[i], '#fff3c8']); floater(top, p.x, p.y - 30, starved ? 'needs ' + ERA_NAMES[i - 1] : '+' + fmt(gain)); starved ? sfx.deny() : sfx.click('click'); });
   function showBanner(t, sub) { banner.innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; banner.classList.add('in'); clearTimeout(banner._t); banner._t = setTimeout(() => banner.classList.remove('in'), 2600); }
   E.on('unlock', ({ i }) => { if (i == null) return; showBanner(`${ERA_NAMES[i]} online`, `${G.TABS[i].units[0]} · ${G.TABS[i].units[2]}`); const p = posPx(i); fx.burst(p.x, p.y, 'spark', 36, [AMBER, '#fff3c8']); sfx.unlock(); });
   E.on('tier', ({ i, k }) => toast(toasts, `<b>+ ${G.TABS[i].units[k]}</b><small>${ERA_NAMES[i]} · tier ${k + 1}</small>`));
   E.on('breakthrough', () => { const b = (E.s.history || [])[0]; toast(toasts, `<b>⚡ Breakthrough #${E.s.research}</b><small>${b || ''}</small>`); const p = posPx(6); fx.burst(p.x, p.y, 'spark', 30, [AMBER, '#fff']); sfx.big(); });
-  E.on('ability', ({ id }) => { showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); for (let i = 0; i < 8; i++) { const p = posPx(i); fx.burst(p.x, p.y, 'spark', 8, [AMBER]); } sfx.big(); });
+  E.on('ability', ({ id }) => { showBanner(G.ABILITIES.find(a => a.id === id)?.name || 'Ability', 'power surge'); for (const i of [0, 3, 6]) { const p = posPx(i); fx.burst(p.x, p.y, 'spark', 8, [AMBER]); } sfx.ability(); });
   E.on('planet', ({ n }) => { showBanner(`Planet #${n}`, '+100% land income'); sfx.big(); });
-  E.on('prestige', () => { showBanner('Singularity', 'run reset · Legacy kept'); for (let i = 0; i < 8; i++) { const p = posPx(i); fx.burst(p.x, p.y, 'star', 10, ['#fff3c8', AMBER]); } });
+  E.on('prestige', () => { showBanner('Singularity', 'run reset · Legacy kept'); for (const i of [1, 4, 7]) { const p = posPx(i); fx.burst(p.x, p.y, 'star', 10, ['#fff3c8', AMBER]); } sfx.prestige(); });
   E.on('ach', ({ a }) => { toast(toasts, `<b>🏆 ${a.name}</b><small>${a.desc}</small>`); sfx.unlock(); });
   E.on('upgrade', () => sfx.buy()); E.on('land', () => sfx.click('click'));
   E.on('buy', ({ i }) => { const p = posPx(i); fx.burst(p.x, p.y + 10, 'bead', 6, [RES[i]]); });

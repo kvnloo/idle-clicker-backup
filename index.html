@@ -1,9 +1,9 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=64"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=66"></head>
 <body>
 <header id="hdr">
   <button id="ebtn" title="Go to the Energy tab">⚡ <b id="eamt"></b> <small id="erate"></small></button>
   <nav id="tabs"></nav>
-  <div id="hright"><button id="adboost"></button><button id="cardsbtn" class="icon" title="Cards">🃏 <small id="xpn"></small></button><button id="trophy" class="icon" title="Achievements">🏆 <small id="achn"></small></button><button id="menu" class="icon" title="Settings">☰</button></div>
+  <div id="hright"><button id="adboost"></button><button id="claimall" class="icon" hidden></button><button id="cardsbtn" class="icon" title="Cards">🃏 <small id="xpn"></small></button><button id="trophy" class="icon" title="Achievements">🏆 <small id="achn"></small></button><button id="menu" class="icon" title="Settings">☰</button></div>
 </header>
 <div id="dronebuff" class="mult"></div>
 <main id="panes"></main>
@@ -16,8 +16,8 @@
 <div id="achmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="achsum"><button class="modal-x off" aria-label="Close">✕</button>
   <h2 id="achsum"></h2><div id="achpanel" class="achgrid"></div></div></div>
 <div id="cardmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-label="Cards"><button class="modal-x off" aria-label="Close">✕</button>
-  <h2>🃏 Founder cards</h2><p class="muted">Every unit tier you reach (25, 50, 100, 200… owned) gives 1 XP. A card is pulled automatically when XP reaches the pull cost, which grows 7% with every pull ever made. Your first pull is always Prometheus · Campfire. Lv1 (1 copy) makes that unit auto-buy; each further level (3, 6, 10… copies, no cap) doubles its speed. Logistics cards cut what a tab eats from the tab below. Cards are permanent.</p>
-  <details class="sec" open><summary><h3 id="colsum"></h3></summary><div id="collection" class="cardgrid"></div></details>
+  <h2>🃏 Founder cards</h2><p class="muted">Every unit tier you reach (25, 50, 100, 200… owned) gives 1 XP: the ring turns solid gold, tap the orb (or ⭐ Claim) to collect, stacked tiers all at once. A card is pulled automatically when XP reaches the pull cost, which grows 7% with every pull ever made. Your first pull is always Prometheus · Campfire. Lv1 (1 copy) makes that unit auto-buy; each further level (3, 6, 10… copies) doubles its speed, up to Lv20 (x524,288); maxed cards stop dropping. Logistics cards cut what a tab eats from the tab below. Cards are permanent.</p>
+  <button id="adpack" class="wide"></button><details class="sec" open><summary><h3 id="colsum"></h3></summary><div id="collection" class="cardgrid"></div></details>
   <details class="sec"><summary><h3>📖 All cards — who is tied to what</h3></summary><div id="cardindex"></div></details>
   <details class="sec"><summary><h3>🕘 Recent pulls</h3></summary><div id="packres" class="cardgrid"></div></details></div></div>
 <div id="setmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-label="Settings"><button class="modal-x off" aria-label="Close">✕</button>
@@ -28,4 +28,4 @@
   <details class="sec"><summary><h3>🗑️ Reset save</h3></summary><button id="reset" class="wide danger">Wipe save and start over</button></details>
   <details class="sec"><summary><h3>📺 Ads &amp; dev</h3></summary><div id="devinfo" class="muted"></div></details>
 </div></div>
-<script type="module" src="src/main.js?v=65"></script></body></html>
+<script type="module" src="src/main.js?v=66"></script></body></html>

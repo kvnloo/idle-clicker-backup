@@ -95,6 +95,8 @@ for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.que
 addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
 $('trophy').onclick = () => openModal('achmodal');
 $('cardsbtn').onclick = () => openModal('cardmodal');
+$('claimall').onclick = act(() => G.claimAllXP(s));
+$('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
   return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}" loading="lazy"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
@@ -155,7 +157,8 @@ G.TABS.forEach((t, i) => {
         <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div></div>`).join('') + '</div>';
   t.units.forEach((u, k) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, mode === 'max' ? Infinity : +mode));
-    for (const pre of ['r', 'cy']) $(`${pre}${i}_${k}`).onclick = act(() => G.startCycle(s, i, k));
+    $(`r${i}_${k}`).onclick = act(() => G.pendingXP(s, i, k) ? G.claimXP(s, i, k) : G.startCycle(s, i, k));
+    $(`cy${i}_${k}`).onclick = act(() => G.startCycle(s, i, k));
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
     $(`q${i}_${k}`).onkeydown = e => { if (e.key === 'Enter') $(`bq${i}_${k}`).click(); };
   });
@@ -241,6 +244,8 @@ function renderInner() {
 
   // ---- popups (only drawn while open) ----
   pullToasts();
+  const tp = G.totalPending(s); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
+  $('adpack').disabled = !adOk() || !G.poolSize(s); $('adpack').textContent = !G.poolSize(s) ? '📺 Every card in reach is maxed' : adOk() ? `📺 Watch an ad: free pack (${G.PACK_SIZE} cards)` : `📺 Ad pack in ${Math.ceil(G.adCooldown(s) / 1000)}s`;
   $('xpn').textContent = `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
   if (!$('cardmodal').hidden) {
     if ($('cardindex').dataset.k !== JSON.stringify(s.cards)) { $('cardindex').dataset.k = JSON.stringify(s.cards); $('cardindex').innerHTML = cardIndex(); }
@@ -305,8 +310,10 @@ function renderInner() {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
-      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next +1 XP at ${fmt(G.nextMilestone(s, i, k))}`;
-      $('r' + id).style.setProperty('--p', (100 * G.tierProgress(s, i, k)).toFixed(1) + '%');
+      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl}${G.pendingXP(s, i, k) ? ` · ⭐ tap orb: +${G.pendingXP(s, i, k)} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`;
+      const px = G.pendingXP(s, i, k), ring = $('r' + id);
+      ring.style.setProperty('--p', px ? '100%' : (100 * G.tierProgress(s, i, k)).toFixed(1) + '%'); ring.classList.toggle('claim', px > 0);
+      ring.title = px ? `Tap to claim ${px} XP` : '';
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');

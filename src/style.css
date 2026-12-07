@@ -135,3 +135,6 @@ button * { pointer-events: none; }
 @keyframes cin{from{transform:translateX(120%)}}
 
 .row.manual .ico,.row.manual .cyc{cursor:pointer}.row.idle .cyc{outline:2px dashed #e8c547;animation:glow 1.5s infinite}.row.idle .cyc em{color:#e8c547}
+
+.row .ico.claim{background:#e8c547;box-shadow:0 0 14px #e8c547;animation:glow 1s infinite;cursor:pointer}
+#claimall{background:#e8c547;color:#111;font-weight:700;animation:glow 1.2s infinite}

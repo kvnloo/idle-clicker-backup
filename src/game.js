@@ -100,12 +100,16 @@ export function tierProgress(s, i, k) {
 // Pull cost grows forever with total pulls ever made (PULL_BASE x PULL_GROWTH^pulls), so pulls can't flood.
 export const PULLS_PER_STEP = 20, PULL_BASE = 2, PULL_GROWTH = 1.07;
 export const pullCost = s => Math.ceil(PULL_BASE * PULL_GROWTH ** (s.pullsTotal || 0));
+// XP from tiers waits on the unit until you claim it (tap the orb); stacked tiers claim all at once.
+export const pendingXP = (s, i, k) => Math.max(0, tierLevel(s, i, k) - s.tierSeen[i][k]);
+export const totalPending = s => { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += pendingXP(s, i, k); return n; };
+export function claimXP(s, i, k, rng = Math.random) {
+  const n = pendingXP(s, i, k); if (!n) return 0;
+  s.xp = (s.xp || 0) + n; s.tierSeen[i][k] += n; awardCards(s, rng); return n;
+}
+export function claimAllXP(s, rng = Math.random) { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += claimXP(s, i, k, rng); return n; }
 function awardCards(s, rng = Math.random) {
-  for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) {
-    const t = tierLevel(s, i, k), seen = s.tierSeen[i][k];
-    if (t > seen) { s.xp = (s.xp || 0) + (t - seen); s.tierSeen[i][k] = t; }
-  }
-  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s); n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; pullCard(s, rng); }
+  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; pullCard(s, rng); }
 }
 // speed now comes only from that unit's common card: x2 per card level above 1
 export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
@@ -638,14 +642,20 @@ export const CARDS = [
 ];
 export const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
 // copies needed for level L: 1, 3, 6, 10, ... (L-th level costs L more copies)
-export const levelOf = n => Math.floor((Math.sqrt(8 * n + 1) - 1) / 2 + 1e-9);
+export const levelOf = n => Math.min(MAX_CARD_LEVEL, Math.floor((Math.sqrt(8 * n + 1) - 1) / 2 + 1e-9));
 export const copiesFor = L => L * (L + 1) / 2;
 export const cardLevel = (s, id) => levelOf((s.cards && s.cards[id]) || 0);
 export const packCost = s => Math.floor(10 * 1.35 ** (s.packs || 0));
 export const PACK_SIZE = 3, RARE_CHANCE = 0.15;
+// 📺 Ad pack: watch a rewarded ad for 3 free pulls (doesn't raise the XP pull cost). Ad rate limit is the global one.
+export function adPack(s, rng = Math.random) { const got = []; for (let n = 0; n < PACK_SIZE; n++) { const g = pullCard(s, rng); if (g) got.push(g); } return got; }
+// Cards stop dropping once maxed (Lv MAX_CARD_LEVEL = x2^(MAX-1) speed); the pool shrinks, so pulls always help.
+export const MAX_CARD_LEVEL = 20;
+export const isMaxed = (s, id) => cardLevel(s, id) >= MAX_CARD_LEVEL;
+export const poolSize = s => { const p = cardPool(s); return p.common.length + p.rare.length; };
 export function cardPool(s) {
-  const common = CARDS.filter(c => c.rarity === 'common' && unitVisible(s, c.i, c.k));
-  const rare = CARDS.filter(c => c.rarity === 'rare' && tabUnlocked(s, c.i));
+  const common = CARDS.filter(c => c.rarity === 'common' && unitVisible(s, c.i, c.k) && !isMaxed(s, c.id));
+  const rare = CARDS.filter(c => c.rarity === 'rare' && tabUnlocked(s, c.i) && !isMaxed(s, c.id));
   return { common, rare };
 }
 export function openPack(s, rng = Math.random) {

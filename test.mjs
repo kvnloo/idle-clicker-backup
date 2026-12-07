@@ -49,9 +49,11 @@ T.units[E][1] = D(49); assert.equal(G.tierLevel(T, E, 1), 1); T.units[E][1] = D(
 T.units[E][1] = D(75); assert.ok(Math.abs(G.tierProgress(T, E, 1) - Math.log2(1.5)) < 1e-9, 'ring fill');
 assert.equal(G.speedLevel(T, E, 1), 0, 'tiers no longer give speed'); assert.equal(G.cycleTime(T, E, 1), 3);
 T.units[E][1] = D(0);
-{ const X = NS(); X.units[E][3] = D(100); G.tick(X, 0); eq(X.xp, 1, '3 tiers = 3 XP, minus 2 for the first pull'); assert.equal(X.pullsTotal, 1); assert.equal(G.pullCost(X), 3);
+{ const X = NS(); X.units[E][3] = D(100); G.tick(X, 0); eq(X.xp || 0, 0, 'XP waits to be claimed'); assert.equal(G.pendingXP(X, E, 3), 3); assert.equal(G.claimXP(X, E, 3), 3, 'stacked tiers claim at once'); eq(X.xp, 1, '3 XP minus 2 for the first pull'); assert.equal(X.pullsTotal, 1); assert.equal(G.pullCost(X), 3); assert.equal(G.pendingXP(X, E, 3), 0);
   assert.ok(X.cards[G.FIRST_CARD] >= 1, 'first pull is the Campfire card'); assert.equal(G.CARD[G.FIRST_CARD].who, 'Prometheus'); assert.equal(G.CARD[G.cardId(E, 1)].who, 'Vitruvius'); assert.equal(new Set(G.CARDS.filter(c => c.rarity === 'common').map(c => c.who)).size, 96, '96 distinct people');
-  G.tick(X, 0); eq(X.xp, 1, 'tiers pay once per run');
+  G.tick(X, 0); assert.equal(G.claimAllXP(X), 0, 'tiers pay once per run');
+  { const M = NS(); M.cards = { [G.FIRST_CARD]: 1e6 }; assert.equal(G.cardLevel(M, G.FIRST_CARD), G.MAX_CARD_LEVEL); assert.ok(!G.cardPool(M).common.some(c => c.id === G.FIRST_CARD), 'maxed card leaves the pool'); assert.equal(G.adPack(M).length, 0, 'empty pool: nothing to pull');
+    M.units[E][1] = D(1); G.unitVisible(M, E, 2); M.units[E][1] = D(1); assert.ok(G.adPack(M).length >= 1); }
   X.cards = { [G.cardId(E, 3)]: 3 }; assert.equal(G.cardLevel(X, G.cardId(E, 3)), 2); assert.equal(G.speedLevel(X, E, 3), 1); assert.equal(G.cycleTime(X, E, 3), 10);
   assert.equal(G.levelOf(0), 0); assert.equal(G.levelOf(1), 1); assert.equal(G.levelOf(5), 2); assert.equal(G.levelOf(6), 3);
   X.cards['l2'] = 1; eq(G.chainIn(X, 2), 1.6, 'logistics cuts Dirt per Ore');
@@ -177,7 +179,7 @@ console.log('save/load ok');
 
 // ---- bot playthrough: greedy cheapest-first buyer, Energy upgrades, research ----
 function botStep(b) {
-  for (let i = 1; i < G.SPACE; i++) G.unlockTab(b, i); while (G.openPack(b));
+  for (let i = 1; i < G.SPACE; i++) G.unlockTab(b, i); G.claimAllXP(b);
   for (let i = 1; i < G.NT; i++) while (G.buyEup(b, i));
   G.research(b);
   // prices only change for the unit just bought (milestones/costMult move between ticks), so cache them per step

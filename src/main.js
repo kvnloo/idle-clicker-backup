@@ -232,7 +232,7 @@ function renderInner() {
     $('treeall').disabled = !G.TREE.some(n => G.treeLvl(s, n.id) < n.max && s.legacy.gte(G.treeCost(s, n.id)));
     const pg = G.prestigeGain(s);
     $('prestige').disabled = pg.lt(1);
-    $('prestige').textContent = pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : `♾️ Singularity: needs more Intelligence (${fmt(G.D(s.earned[G.AI]))} made this run; first Legacy at 10K)`;
+    $('prestige').textContent = pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : `♾️ Singularity: first Legacy at 10T ⚡ or 10K Intelligence made this run (now ${fmt(G.D(s.earned[G.ENERGY]))} ⚡)`;
     const units = s.units.flat().reduce((a, b) => a.add(b.floor()), G.D(0));
     $('stats').innerHTML = [['Time this run', clock(s.clock || 0)], ['⚡ made this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(eRate)], ['Units owned', fmt(units)],
       ['Tabs unlocked', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0],

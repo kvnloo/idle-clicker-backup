@@ -98,8 +98,11 @@ $('trophy').onclick = () => openModal('achmodal');
 $('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); pullsShown = (s.pulls || []).length; save(); render(); revealCards(got); } else openModal('cardmodal'); };
 // card-opening animation: face-down cards flip one by one
 function revealCards(got) {
+  // merge duplicates: one card face per id with xN, keeping the highest level reached
+  const by = new Map(); for (const g of got) { const o = by.get(g.id); by.set(g.id, o ? { ...g, n: o.n + 1, up: o.up || g.up } : { ...g, n: 1 }); }
+  const total = got.length; got = [...by.values()];
   const bg = el('div', { className: 'modal-bg reveal' }, document.body);
-  bg.innerHTML = `<div class="modal"><h2>🃏 ${got.length} new card${got.length > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + n * 0.45}s"><div class="back">🃏</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
+  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + Math.min(n, 12) * 0.3}s"><div class="back">🃏</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
   const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
 }
 $('claimall').onclick = act(() => G.claimAllXP(s));

@@ -154,3 +154,6 @@ button * { pointer-events: none; }
 @keyframes dealin{from{transform:translateY(40px) scale(.8);opacity:0}}
 @keyframes flipout{to{transform:scaleX(0)}}
 @keyframes flipshow{to{transform:scaleX(1)}}
+
+.reveal .modal{max-height:90vh;overflow:auto}.flip{width:140px;height:auto;min-height:250px}.flip .back{height:230px}.flip .front{position:relative}
+.flip .xn{position:absolute;top:6px;right:6px;background:#e8c547;color:#111;font-weight:800;border-radius:8px;padding:0 .4rem}

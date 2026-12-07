@@ -126,14 +126,15 @@ G.TABS.forEach((t, i) => {
 // ---- panes: the current tab's unit cards ----
 G.TABS.forEach((t, i) => {
   const pane = el('div', { id: 'pane' + i, className: 'pane' }, $('panes'));
-  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card" open><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
+  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
   pane.innerHTML = `<p class="muted intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
-    <div class="card unit" id="c${i}_${k}"><h3><span id="h${i}_${k}">${u}</span> <span id="n${i}_${k}" class="num"></span></h3><p id="d${i}_${k}"></p>
-    <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
-    <p class="mult" id="m${i}_${k}"></p>
-    <button id="b${i}_${k}"></button>
-    <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div>`).join('') + '</div>';
+    <div class="row unit" id="c${i}_${k}">
+      <div class="ico"><span class="ie">${G.TABS[i].icon}</span><span id="n${i}_${k}" class="cnt"></span></div>
+      <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
+        <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
+        <div class="bot"><button id="b${i}_${k}" class="buy"></button><small class="mult" id="m${i}_${k}"></small></div>
+        <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div></div>`).join('') + '</div>';
   t.units.forEach((u, k) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, mode === 'max' ? Infinity : +mode));
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
@@ -279,7 +280,7 @@ function renderInner() {
       $('d' + id).textContent = `${lvl ? `⏩ x${fmt(G.Decimal.pow(2, lvl))} speed · ` : ''}next x2 at ${fmt(G.nextMilestone(s, i, k))}`;
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
-      $('m' + id).innerHTML = parts.length ? `Multiplier: <b>x${fmt(mult)}</b> = ${parts.join(' · ')}` : '';
+      $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
       if (!has) { f.style.width = '0%'; tx.textContent = `${secs(cyc)} cycle`; }

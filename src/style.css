@@ -114,3 +114,5 @@ button.danger{background:#a33}
 
 button * { pointer-events: none; }
 .row .buy .pb{height:4px;margin-top:3px}.row .buy .pb em{display:none}
+
+.wide-modal details.sec{border-top:1px solid #333;padding:.3rem 0}.wide-modal details.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}.wide-modal details.sec>summary::before{content:"▸";color:#888}.wide-modal details.sec[open]>summary::before{content:"▾"}.wide-modal details.sec>summary h3{display:inline;margin:.3rem 0}.wide-modal details.sec>summary .mult{font-size:.9rem}

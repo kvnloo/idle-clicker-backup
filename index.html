@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=53"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=54"></head>
 <body>
 <header id="hdr">
   <button id="ebtn" title="Go to the Energy tab">⚡ <b id="eamt"></b> <small id="erate"></small></button>
@@ -17,10 +17,10 @@
   <h2 id="achsum"></h2><div id="achpanel" class="achgrid"></div></div></div>
 <div id="setmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-label="Settings"><button class="modal-x off" aria-label="Close">✕</button>
   <h2>☰ Settings</h2>
-  <section id="legacybox"><h3>🌳 Legacy tree</h3><p id="legacytxt" class="mult"></p><div id="tree"></div></section>
-  <section><h3>♾️ Prestige / Singularity</h3><p class="muted">Reset this run for Legacy. All-time Legacy multiplies all production, permanently; spend it in the Legacy tree.</p><button id="prestige" class="wide"></button></section>
-  <section><h3>📊 Stats</h3><div id="stats" class="stats"></div></section>
-  <section><h3>🗑️ Reset save</h3><button id="reset" class="wide danger">Wipe save and start over</button></section>
-  <section><h3>📺 Ads &amp; dev</h3><div id="devinfo" class="muted"></div></section>
+  <details id="legacybox" class="sec"><summary><h3>🌳 Legacy tree</h3> <span id="legacytxt" class="mult"></span></summary><div id="tree"></div></details>
+  <details class="sec" open><summary><h3>♾️ Prestige / Singularity</h3></summary><p class="muted">Reset this run for Legacy. All-time Legacy multiplies all production, permanently; spend it in the Legacy tree.</p><button id="prestige" class="wide"></button></details>
+  <details class="sec"><summary><h3>📊 Stats</h3></summary><div id="stats" class="stats"></div></details>
+  <details class="sec"><summary><h3>🗑️ Reset save</h3></summary><button id="reset" class="wide danger">Wipe save and start over</button></details>
+  <details class="sec"><summary><h3>📺 Ads &amp; dev</h3></summary><div id="devinfo" class="muted"></div></details>
 </div></div>
-<script type="module" src="src/main.js?v=52"></script></body></html>
+<script type="module" src="src/main.js?v=54"></script></body></html>

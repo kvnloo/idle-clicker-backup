@@ -98,7 +98,20 @@ $('cardsbtn').onclick = () => openModal('cardmodal');
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
   return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}" loading="lazy"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
-$('openpack').onclick = () => { const got = G.openPack(s); if (got) { save(); render(); showPack(got, '🃏 Pack opened'); } };
+// card index: every card, grouped by tab, with person -> unit and owned level
+function cardIndex() {
+  return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
+    return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Person</th><th>Card for</th><th>Type</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
+      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" loading="lazy"></td><td>${c.who}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
+let pullsShown = 0;
+function pullToasts() {
+  const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }
+  const fresh = p.slice(pullsShown); pullsShown = p.length;
+  for (const g of fresh.slice(-5)) { const c = G.CARD[g.id], t = el('div', { className: 'ctoast' }, document.body);
+    t.innerHTML = `<img src="src/img/${c.img}"><div><b>🃏 ${c.who}</b><br><small>${c.rarity === 'rare' ? G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]} · Lv${g.level}${g.up ? (g.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small></div>`;
+    setTimeout(() => t.remove(), 4000); }
+  if (fresh.length > 5) { const t = el('div', { className: 'ctoast' }, document.body); t.textContent = `+${fresh.length - 5} more cards`; setTimeout(() => t.remove(), 4000); }
+}
 $('menu').onclick = () => openModal('setmodal');
 
 // ---- settings popup: Legacy tree, Singularity, stats, reset ----
@@ -226,11 +239,11 @@ function renderInner() {
   }
 
   // ---- popups (only drawn while open) ----
-  $('xpn').textContent = `${fmt(G.D(Math.floor(s.xp || 0)))} XP`;
-  $('cardsbtn').classList.toggle('ready', (s.xp || 0) >= G.packCost(s));
+  pullToasts();
+  $('xpn').textContent = `${G.CARDS.filter(c => s.cards[c.id]).length}/${G.CARDS.length}`;
   if (!$('cardmodal').hidden) {
-    const pc = G.packCost(s); $('xptxt').textContent = `XP: ${fmt(G.D(Math.floor(s.xp || 0)))} · packs opened: ${s.packs || 0}`;
-    $('openpack').textContent = `🃏 Open pack (${G.PACK_SIZE} cards): ${fmt(G.D(pc))} XP`; $('openpack').disabled = (s.xp || 0) < pc;
+    if ($('cardindex').dataset.k !== JSON.stringify(s.cards)) { $('cardindex').dataset.k = JSON.stringify(s.cards); $('cardindex').innerHTML = cardIndex(); }
+    const pk = (s.pulls || []).length; if ($('packres').dataset.k !== String(pk)) { $('packres').dataset.k = pk; $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }
     const own = G.CARDS.filter(c => s.cards[c.id]); $('colsum').textContent = `Collection ${own.length}/${G.CARDS.length}`;
     const key = JSON.stringify(s.cards); if ($('collection').dataset.k !== key) { $('collection').dataset.k = key; $('collection').innerHTML = own.map(c => cardHtml(c.id)).join(''); }
   }
@@ -291,7 +304,7 @@ function renderInner() {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
-      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next at ${fmt(G.nextMilestone(s, i, k))} (+${tl + 1} XP)`;
+      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next 🃏 at ${fmt(G.nextMilestone(s, i, k))}`;
       $('r' + id).style.setProperty('--p', (100 * G.tierProgress(s, i, k)).toFixed(1) + '%');
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);

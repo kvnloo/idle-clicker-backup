@@ -95,10 +95,13 @@ export function tierProgress(s, i, k) {
   if (t === 0) return Math.min(1, u.div(st).toNumber());
   return Math.min(1, Math.max(0, u.div(st).log10() / Math.log10(2) - (t - 1)));
 }
-function awardXP(s) {
+// Every new tier (first time this run) = one random card pull. Capped per settle so a huge jump can't flood.
+export const PULLS_PER_STEP = 50;
+function awardCards(s, rng = Math.random) {
+  let budget = PULLS_PER_STEP;
   for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) {
     const t = tierLevel(s, i, k), seen = s.tierSeen[i][k];
-    if (t > seen) { s.xp = (s.xp || 0) + (t * (t + 1) - seen * (seen + 1)) / 2; s.tierSeen[i][k] = t; }
+    if (t > seen) { const n = Math.min(t - seen, budget); for (let j = 0; j < n; j++) pullCard(s, rng); budget -= n; s.tierSeen[i][k] = t; }
   }
 }
 // speed now comes only from that unit's common card: x2 per card level above 1
@@ -136,7 +139,7 @@ export function unlockTab(s, i, rng = Math.random) {
   if (!canUnlock(s, i)) return null;
   s.cur[ENERGY] = fix(s.cur[ENERGY].sub(unlockCost(s, i))); s.tabSeen[i] = true;
   const pool = CARDS.filter(c => c.rarity === 'common' && c.i === i && c.k < 3), got = [];
-  for (let n = 0; n < PACK_SIZE; n++) { const c = n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
+  for (let n = 0; n < PACK_SIZE; n++) { const c = !Object.keys(s.cards).length ? CARD[FIRST_CARD] : n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
     const b = cardLevel(s, c.id); s.cards[c.id] = (s.cards[c.id] || 0) + 1; got.push({ id: c.id, up: cardLevel(s, c.id) > b, level: cardLevel(s, c.id) }); }
   return got;
 }
@@ -378,7 +381,7 @@ export function newState() {
     tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
     power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0,
     pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0,
-    tierSeen: grid(0), xp: 0, packs: 0, cards: { [cardId(ENERGY, 0)]: 1 }, autoAcc: 0 };
+    tierSeen: grid(0), xp: 0, packs: 0, cards: {}, autoAcc: 0 };
 }
 // Soft-lock guard: nothing making ⚡ and can't afford a Campfire -> top up to one Campfire.
 export function unstick(s) {
@@ -430,7 +433,7 @@ function settle(s) {
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
   unstick(s);
-  awardXP(s);
+  awardCards(s);
   checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {
@@ -534,7 +537,7 @@ function autoBuy(s, dt) {
 }
 
 // ---- save / load ------------------------------------------------------------------------------------
-export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' || k === 'offline' ? undefined : v)); // Decimals -> strings
+export const serialize = s => JSON.stringify(s, (k, v) => (k === 'toasts' || k === 'offline' || k === 'pulls' ? undefined : v)); // Decimals -> strings
 const fixMult = v => Decimal.max(1, fix(v));
 const rows = (a, f, d) => Array.from({ length: NT }, (_, i) => Array.from({ length: TIERS }, (_, k) => f(a && a[i] ? a[i][k] : d)));
 // Keep only what the current version knows; everything else falls back to a fresh state.
@@ -553,7 +556,7 @@ export function load(raw) {
   s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
   s.sensorAcc = Math.min(1, num(raw.sensorAcc));
   s.tierSeen = rows(raw.tierSeen, x => Math.floor(num(x)), 0); s.xp = num(raw.xp); s.packs = Math.floor(num(raw.packs));
-  s.cards = cleanCards(raw.cards); if (!s.cards[cardId(ENERGY, 0)]) s.cards[cardId(ENERGY, 0)] = 1;
+  s.cards = cleanCards(raw.cards);
   s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
   s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
   s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
@@ -592,8 +595,19 @@ export const PEOPLE = [['Steve Jobs','steve_jobs.jpg'],['Bill Gates','bill_gates
 const LOGI = [['Tim Cook','tim_cook.jpg'],['Morris Chang','morris_chang.jpg'],['Andy Grove','andy_grove.jpg'],['Lisa Su','lisa_su.jpg'],
   ['Jensen Huang','jensen_huang.jpg'],['Jeff Bezos','jeff_bezos.jpg'],['Elon Musk','elon_musk.jpg']];
 export const cardId = (i, k) => `c${i}_${k}`;
+// The very first pull is always Prometheus · Campfire (he brought fire); after that, random from the pool.
+export const FIRST_CARD = 'c0_0';
+export function pullCard(s, rng = Math.random) {
+  let id;
+  if (!Object.keys(s.cards || {}).length) id = FIRST_CARD;
+  else { const { common, rare } = cardPool(s); const list = rare.length && rng() < RARE_CHANCE ? rare : common; if (!list.length) return null; id = list[Math.floor(rng() * list.length)].id; }
+  const before = cardLevel(s, id); (s.cards || (s.cards = {}))[id] = (s.cards[id] || 0) + 1;
+  const g = { id, up: cardLevel(s, id) > before, level: cardLevel(s, id) };
+  (s.pulls || (s.pulls = [])).push(g); if (s.pulls.length > 200) s.pulls.splice(0, s.pulls.length - 200);
+  return g;
+}
 export const CARDS = [
-  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = PEOPLE[(i * 12 + k) % PEOPLE.length];
+  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = i === 0 && k === 0 ? ['Prometheus', 'prometheus.jpg'] : PEOPLE[(i * 12 + k) % PEOPLE.length];
     return { id: cardId(i, k), rarity: 'common', i, k, who, img, title: `${who} · ${u}`, desc: `Lv1: auto-buys ${u}. Each level after: ${u} x2 speed` }; })),
   ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [who, img] = LOGI[n % LOGI.length];
     return { id: 'l' + i, rarity: 'rare', i, who, img, title: `${who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),

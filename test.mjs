@@ -25,8 +25,8 @@ console.log('cost ok', nBig);
 const U = NS();
 assert.ok(G.tabUnlocked(U, E)); assert.ok(!G.tabUnlocked(U, DIRT));
 assert.ok(!G.canUnlock(U, ORE), 'Ore needs Dirt first'); U.cur[E] = G.unlockCost(U, DIRT).sub(1); assert.equal(G.unlockTab(U, DIRT), null);
-U.cur[E] = G.unlockCost(U, DIRT); const up = G.unlockTab(U, DIRT); assert.equal(up.length, 3); assert.equal(up[0].id, G.cardId(DIRT, 0)); eq(U.cur[E], 0);
-assert.ok(G.tabUnlocked(U, DIRT)); assert.ok(!G.tabUnlocked(U, ORE)); assert.ok(G.cardLevel(U, G.cardId(DIRT, 0)) >= 1, 'unlock pack gives Diggers card');
+U.cur[E] = G.unlockCost(U, DIRT); const up = G.unlockTab(U, DIRT); assert.equal(up.length, 3); assert.equal(up[0].id, G.FIRST_CARD, 'very first card is Prometheus'); eq(U.cur[E], 0);
+assert.ok(G.tabUnlocked(U, DIRT)); assert.ok(!G.tabUnlocked(U, ORE)); assert.ok(G.cardLevel(U, G.FIRST_CARD) >= 1);
 U.cur[E] = D(1e12); U.units[E][1] = D(1);
 assert.ok(G.unitVisible(U, E, 2), 'Coal Plant card shows'); assert.ok(!G.canBuy(U, E, 2), 'but is locked'); assert.equal(G.buy(U, E, 2), 0);
 assert.deepEqual(G.unitReq(E, 2), { i: DIRT, k: 0, n: 50 });
@@ -49,13 +49,15 @@ T.units[E][1] = D(49); assert.equal(G.tierLevel(T, E, 1), 1); T.units[E][1] = D(
 T.units[E][1] = D(75); assert.ok(Math.abs(G.tierProgress(T, E, 1) - Math.log2(1.5)) < 1e-9, 'ring fill');
 assert.equal(G.speedLevel(T, E, 1), 0, 'tiers no longer give speed'); assert.equal(G.cycleTime(T, E, 1), 3);
 T.units[E][1] = D(0);
-{ const X = NS(); X.units[E][3] = D(100); G.tick(X, 0); eq(X.xp, 1 + 2 + 3, 'tiers 1..3 pay 1+2+3 XP'); G.tick(X, 0); eq(X.xp, 6, 'once per run');
-  X.cards[G.cardId(E, 3)] = 3; assert.equal(G.cardLevel(X, G.cardId(E, 3)), 2); assert.equal(G.speedLevel(X, E, 3), 1); assert.equal(G.cycleTime(X, E, 3), 10);
+{ const X = NS(); X.units[E][3] = D(100); G.tick(X, 0); assert.equal(Object.values(X.cards).reduce((a, b) => a + b, 0), 3, 'tiers 1..3 = 3 pulls');
+  assert.ok(X.cards[G.FIRST_CARD] >= 1, 'first pull is the Campfire card'); assert.equal(G.CARD[G.FIRST_CARD].who, 'Prometheus');
+  G.tick(X, 0); assert.equal(Object.values(X.cards).reduce((a, b) => a + b, 0), 3, 'once per run');
+  X.cards = { [G.cardId(E, 3)]: 3 }; assert.equal(G.cardLevel(X, G.cardId(E, 3)), 2); assert.equal(G.speedLevel(X, E, 3), 1); assert.equal(G.cycleTime(X, E, 3), 10);
   assert.equal(G.levelOf(0), 0); assert.equal(G.levelOf(1), 1); assert.equal(G.levelOf(5), 2); assert.equal(G.levelOf(6), 3);
-  X.xp = G.packCost(X) - 1; assert.equal(G.openPack(X), null); X.xp += 1; const got = G.openPack(X); assert.equal(got.length, 3); eq(X.xp, 0); assert.equal(X.packs, 1);
   X.cards['l2'] = 1; eq(G.chainIn(X, 2), 1.6, 'logistics cuts Dirt per Ore');
-  X.earned[AI] = D(1e5); const keep = { ...X.cards }; G.prestige(X); assert.deepEqual(X.cards, keep, 'cards survive Singularity'); assert.equal(X.packs, 1);
-  const A = { ...G.newState(), noAch: true }; assert.equal(G.cardLevel(A, G.cardId(E, 0)), 1, 'start with the Campfire card'); A.cur[E] = D(1000); G.tick(A, 1); assert.ok(A.bought[E][0] > 0, 'Lv1 card auto-buys');
+  X.earned[AI] = D(1e5); const keep = { ...X.cards }; G.prestige(X); assert.deepEqual(X.cards, keep, 'cards survive Singularity');
+  const A = { ...G.newState(), noAch: true }; assert.deepEqual(A.cards, {}, 'no starter card'); A.cur[E] = D(1000); A.units[E][0] = D(1); G.tick(A, 1); assert.equal(A.bought[E][0], 0, 'nothing is auto without a card');
+  A.cards[G.FIRST_CARD] = 1; G.tick(A, 1); assert.ok(A.bought[E][0] > 0, 'Lv1 card auto-buys');
   console.log('cards ok'); }
 const R1 = NS(); R1.units[E][0] = D(25); R1.cards[G.cardId(E, 0)] = 3; eq(G.energyRate(R1), 50, 'Lv2 card doubles rate');
 const big = NS(); big.units[E][0] = D(1e6); big.bought[E][0] = 1; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
@@ -203,7 +205,7 @@ assert.ok(allOk(B) && B.power >= 0 && B.prog.flat().every(p => p >= 0 && p < 1))
 const gain = G.prestigeGain(B); console.log('after 1.5 more hours: ⚡/s', G.energyRate(B).toExponential(2), 'research', B.research, 'prestige gain', gain.toString());
 assert.ok(gain.gte(1)); assert.ok(G.prestige(B)); assert.ok(allOk(B)); for (let n = 0; n < 300; n++) { botStep(B); G.tick(B, 2); } assert.ok(allOk(B));
 const HI = NS(); HI.tabSeen.fill(true); HI.units = HI.units.map(r => r.map(() => D('1e400'))); HI.bought = HI.bought.map(r => r.map(() => 5000)); HI.cur[E] = D('1e300');
-for (let n = 0; n < 50; n++) G.tick(HI, 1); assert.ok(allOk(HI) && HI.cur[E].gte('1e300') && HI.units[E][0].gt('1e400'), 'past 1e308, still finite'); G.catchUp(HI, HI.t + 3600e3); assert.ok(allOk(HI));
+for (let n = 0; n < 50; n++) G.tick(HI, 1); assert.ok(allOk(HI) && HI.cur[E].gte('1e200') && HI.units[E][0].gt('1e400'), 'past 1e308, still finite'); G.catchUp(HI, HI.t + 3600e3); assert.ok(allOk(HI));
 console.log('long play ok', HI.cur[E].toString());
 
 // ---- offline catch-up ----

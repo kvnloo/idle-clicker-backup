@@ -66,6 +66,12 @@ export function buy(s, i, k, want = 1) {
   return n;
 }
 
+// ---- production chain: Dirt -> Ore -> Silicon -> Chips -> Compute -> Intelligence -> Stars ----------
+// Making 1 Ore consumes 2 Dirt, 1 Silicon consumes 2 Ore, ... Output is capped by the input you hold.
+export const CHAIN_IN = 2;
+export const chainSrc = i => (i > DIRT && i < NT ? i - 1 : -1);
+export const isStarved = (s, i) => !!(s.starved && s.starved[i]);
+
 // ---- timed production ---------------------------------------------------------------------------------
 export const CYCLES = [1, 3, 8, 20, 45, 90, 150, 240, 360, 540, 800, 1200]; // base seconds per cycle
 // per cycle every unit makes 1 of its output (resource for tier 1, one unit of the tier above otherwise)
@@ -139,8 +145,8 @@ export const msReached = (s, m) => s.earned[m.i].gte(m.at);
 const msProd = (s, f) => MILESTONES.reduce((a, m) => (f(m) && msReached(s, m) ? a.mul(m.mult) : a), ONE);
 export const costMult = s => msProd(s, m => m.kind === 'cost').mul(brickMult(s));
 export const genMult = (s, k) => msProd(s, m => m.kind === 'gen' && m.k === k);
-// (b) Energy upgrades: the n-th (from 0) costs 5 x 10^(3n) of the tab's own resource, each ⚡ x2.
-export const eupCost = (s, i) => { const n = s.eup[i]; return pw(10, 3 * n + n * (n - 1)).mul(5); }; // 5, 5K, 5e8, 5e15, 5e24... (quadratic so polynomial growth cannot keep up)
+// (b) Energy upgrades: the n-th (from 0) costs 5 x 10^(n^3 + 2n) of the tab's own resource, each ⚡ x2.
+export const eupCost = (s, i) => { const n = s.eup[i]; return pw(10, n ** 3 + 2 * n).mul(5); }; // 5, 5e3, 5e12, 5e33, 5e72, 5e135 (cubic exponent: outruns the cascade's growth)
 export function buyEup(s, i) {
   if (i === ENERGY || !tabUnlocked(s, i) || s.cur[i].lt(eupCost(s, i))) return false;
   s.cur[i] = fix(s.cur[i].sub(eupCost(s, i))); s.eup[i]++; return true;
@@ -366,7 +372,12 @@ function produce(s, i, dt) {
     let m = shared.mul(bonus(s).unit[i][k]);
     if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
     const out = u.mul(perCycle(k)).mul(m).mul(whole);
-    if (k === 0) { s.cur[i] = s.cur[i].add(out); s.earned[i] = s.earned[i].add(out); }
+    if (k === 0) {
+      // Chain cost: each unit of this tab's resource is made from CHAIN_IN of the previous tab's resource.
+      let made = out; const src = chainSrc(i);
+      if (src >= 0) { const can = s.cur[src].div(CHAIN_IN).floor(); (s.starved || (s.starved = {}))[i] = made.gt(can); if (made.gt(can)) made = can; s.cur[src] = fix(s.cur[src].sub(made.mul(CHAIN_IN))); }
+      s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made);
+    }
     else s.units[i][k - 1] = s.units[i][k - 1].add(out);
   }
 }

@@ -61,7 +61,7 @@ const base = G.unitCost(F, E, 0); F.earned[COMP] = D(1e3); eq(G.unitCost(F, E, 0
 F.earned[AI] = D(1e3); eq(G.energyMult(F), 1.5 * 1.5 * 10, 'Intelligence ⚡x10 (with Biofuel + PV Cells)');
 F.tabSeen[DIRT] = true; eq(G.eupCost(F, DIRT), 5); F.cur[DIRT] = D(5004);
 assert.ok(G.buyEup(F, DIRT)); eq(F.cur[DIRT], 4999); eq(G.eupCost(F, DIRT), 5000); eq(G.energyMult(F), 45, 'eup x2');
-assert.ok(!G.buyEup(F, DIRT), 'cannot afford 5000'); F.cur[DIRT] = D(5000); assert.ok(G.buyEup(F, DIRT)); eq(G.eupCost(F, DIRT), 5e8); eq(G.eupMult(F), 4);
+assert.ok(!G.buyEup(F, DIRT), 'cannot afford 5000'); F.cur[DIRT] = D(5000); assert.ok(G.buyEup(F, DIRT)); eq(G.eupCost(F, DIRT), 5e12); eq(G.eupMult(F), 4);
 assert.ok(!G.buyEup(F, ORE), 'locked tab'); assert.ok(!G.buyEup(F, E), 'no energy upgrade on Energy');
 console.log('feedback ok');
 
@@ -255,3 +255,7 @@ console.log('metrics ok');
 { const W = G.newState(); W.units[0][1] = G.D(0.6); W.units[0][0] = G.D(0); W.prog[0][1] = 0; G.tick(W, 10); assert.ok(W.units[0][0].eq(0), 'fractional unit produces nothing'); console.log('whole units ok'); }
 const wall = (performance.now() - T0) / 1000;
 console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 30, 'suite must stay under 30s');
+// ---- chain: 2 Dirt per Ore, capped by Dirt held ----
+{ const C = { ...G.newState(), noAch: true }; C.tabSeen[DIRT] = C.tabSeen[ORE] = true; C.units[ORE][0] = D(10);
+  C.cur[DIRT] = D(8); G.tick(C, 1); eq(C.cur[ORE], 4, 'ore capped by dirt'); eq(C.cur[DIRT], 0); assert.ok(G.isStarved(C, ORE));
+  C.cur[DIRT] = D(100); G.tick(C, 1); eq(C.cur[ORE], 14); eq(C.cur[DIRT], 80); assert.ok(!G.isStarved(C, ORE)); console.log('chain ok'); }

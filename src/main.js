@@ -254,7 +254,8 @@ function renderInner() {
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
       return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : seen ? ICON[m.i] : '🔒'} ${seen ? m.name : '???'}</b>: ${seen ? m.desc : 'Locked'}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : '🔒 Locked'}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
-    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s)`;
+    const src = G.chainSrc(i), need = src >= 0 ? ` · each uses ${G.CHAIN_IN} ${G.TABS[src].cur}${G.isStarved(s, i) ? ` — ⚠️ short on ${G.TABS[src].cur}, output capped` : ''}` : '';
+    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s)${need}`;
   }
   const mine = G.breakthroughsFor(s, i);
   $('bonus' + i).innerHTML = mine.length ? `<details><summary>⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab</summary><ul>${mine.slice(-8).reverse().map(b => `<li>#${b.n}: ${b.text}</li>`).join('')}</ul></details>` : '';

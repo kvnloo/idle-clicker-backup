@@ -108,7 +108,7 @@ function revealCards(got) {
 $('claimall').onclick = act(() => G.claimAllXP(s));
 $('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
-  return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}" loading="lazy"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
+  return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
 // card index: every card, grouped by tab, with person -> unit and owned level
 function cardIndex() {

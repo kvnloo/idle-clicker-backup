@@ -97,13 +97,11 @@ console.log('abilities ok');
 
 // ---- tab powers ----
 const { CHIP } = G;
-// Dirt: Brickworks — 1K x10 per level, every unit's ⚡ cost x0.95^L, floor x0.1
-const BW = NS(); BW.tabSeen[DIRT] = true; const bw0 = G.unitCost(BW, E, 3);
-eq(G.powerCost(BW, 'brick'), 1e3); assert.ok(!G.buyPower(BW, 'brick'), 'needs Dirt');
-BW.cur[DIRT] = D(11e3); assert.ok(G.buyPower(BW, 'brick')); eq(BW.cur[DIRT], 1e4); eq(G.powerCost(BW, 'brick'), 1e4); assert.ok(G.buyPower(BW, 'brick')); eq(BW.cur[DIRT], 0);
-eq(G.unitCost(BW, E, 3), bw0.mul(0.95 ** 2), 'brick x0.95^2'); eq(G.unitCost(BW, DIRT, 0).div(G.baseCost(NS(), DIRT, 0)), 0.9025, 'all tabs');
-BW.pw.brick = 44; eq(G.brickMult(BW), 0.95 ** 44); BW.cur[DIRT] = D('1e100'); assert.ok(G.buyPower(BW, 'brick')); eq(G.brickMult(BW), 0.1, 'floor x0.1'); assert.ok(!G.buyPower(BW, 'brick'), 'maxed');
-BW.earned[COMP] = D(1e3); eq(G.costMult(BW), 0.09, 'stacks with milestone cost cut');
+// Dirt: Card pull — 1K x10 per pull, each buy pulls one card; no cost effect
+{ const BW = NS(); BW.tabSeen[DIRT] = true; const c0 = G.unitCost(BW, E, 3);
+  eq(G.powerCost(BW, 'brick'), 1e3); assert.ok(!G.buyPower(BW, 'brick'), 'needs Dirt');
+  BW.cur[DIRT] = D(11e3); assert.ok(G.buyPower(BW, 'brick')); eq(BW.cur[DIRT], 1e4); assert.equal(Object.values(BW.cards).reduce((a, b) => a + b, 0), 1, 'pulled a card');
+  eq(G.powerCost(BW, 'brick'), 1e4); assert.ok(G.buyPower(BW, 'brick')); assert.equal(Object.values(BW.cards).reduce((a, b) => a + b, 0), 2); eq(G.unitCost(BW, E, 3), c0, 'no cost effect'); }
 const OT = NS(); OT.tabSeen[ORE] = true; assert.ok(!G.buyPower(OT, 'brick'), 'Dirt tab locked'); assert.ok(!G.buyPower(OT, 'bogus'));
 // Ore: Steel Drill — costs 60s of Ore income (min 100), warps one tab 30 min (+10/level), 10 min cooldown
 const DL = NS(); DL.tabSeen[DIRT] = DL.tabSeen[ORE] = true; DL.cur[E] = D(0); DL.units[DIRT][0] = D(2); DL.units[E][0] = D(1);

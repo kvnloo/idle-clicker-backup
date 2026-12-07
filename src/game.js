@@ -497,7 +497,7 @@ export function freeResearch(s, now = Date.now(), rng = Math.random) {
 // ---- tab powers: each resource tab's own sink besides its Energy upgrade -----------------------------
 // Leveled powers cost base x 10^level of the tab's resource. Reset on Singularity like everything bought in a run.
 export const POWERS = {
-  brick: { tab: DIRT, icon: '🧱', name: 'Brickworks',       base: 1e3, max: 45, desc: 'All unit ⚡ costs x0.95 per level (floor x0.1)' },
+  brick: { tab: DIRT, icon: '🃏', name: 'Card pull',        base: 1e3, max: Infinity, desc: 'Spend Dirt to pull 1 random card (cost x10 per pull)' },
   drill: { tab: ORE,  icon: '🔩', name: 'Steel Drill',      base: 1e4, max: Infinity, desc: '+10 min Steel Drill warp per level' },
   micro: { tab: CHIP, icon: '🎲', name: 'Microcontrollers', base: 1e3, max: 25, desc: '+2% lucky-cycle chance (x10 output) per level, cap 50%' },
   dc:    { tab: COMP, icon: '🏢', name: 'Data Centers',     base: 1e4, max: Infinity, desc: '+25% Power cap and Power regen per level' },
@@ -507,10 +507,12 @@ export const powerCost = (s, id) => pw(10, powerLvl(s, id)).mul(POWERS[id].base)
 export function buyPower(s, id) {
   const p = POWERS[id]; if (!p || !tabUnlocked(s, p.tab) || powerLvl(s, id) >= p.max) return false;
   const c = powerCost(s, id); if (s.cur[p.tab].lt(c)) return false;
-  s.cur[p.tab] = fix(s.cur[p.tab].sub(c)); (s.pw || (s.pw = {}))[id] = powerLvl(s, id) + 1; return true;
+  s.cur[p.tab] = fix(s.cur[p.tab].sub(c)); (s.pw || (s.pw = {}))[id] = powerLvl(s, id) + 1;
+  if (id === 'brick') pullCard(s);
+  return true;
 }
-// Dirt — Brickworks
-export const brickMult = s => new Decimal(Math.max(0.1, 0.95 ** powerLvl(s, 'brick')));
+// Dirt — Card pull (power id kept as 'brick' for saves): each buy pulls a card. No cost effect any more.
+export const brickMult = s => ONE;
 // Chips — Microcontrollers: chance p that a cycle pays x10, taken as its expected value 1 + 9p (deterministic)
 export const luckyChance = s => Math.min(0.5, 0.02 * powerLvl(s, 'micro'));
 export const luckyMult = s => new Decimal(1 + 9 * luckyChance(s));

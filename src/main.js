@@ -212,13 +212,13 @@ function renderInner() {
   for (const m of ['1', '10', '100', 'max']) $('mode' + m).classList.toggle('on', mode === m);
 
   // ---- footer: this tab's Energy upgrade + power ----
-  if (i === G.ENERGY) $('fhint').textContent = `⚡ production x${fmt(G.energyMult(s))}. Every resource tab has its own power down here: Brickworks, Steel Drill, Sensors, Microcontrollers, Data Centers.`;
+  if (i === G.ENERGY) $('fhint').textContent = `⚡ production x${fmt(G.energyMult(s))}. Every resource tab has its own power down here: Card pull, Steel Drill, Sensors, Microcontrollers, Data Centers.`;
   else {
     const r = G.resRate(s, i);
     costBtn($('eup' + i), `🔌 Energy upgrade #${s.eup[i] + 1}: ⚡ x2 — ${fmt(G.eupCost(s, i))} ${t.cur}`, G.eupCost(s, i), s.cur[i], r);
     const pid = POWER_OF[i];
     if (pid) { const P = G.POWERS[pid], l = G.powerLvl(s, pid), b = $('pw_' + pid), eff = {
-        brick: () => `costs x${G.brickMult(s).toNumber().toFixed(2)}`, drill: () => `warp ${Math.round(G.drillSec(s) / 60)} min`,
+        brick: () => `${G.powerLvl(s, 'brick')} pulled`, drill: () => `warp ${Math.round(G.drillSec(s) / 60)} min`,
         micro: () => `${Math.round(100 * G.luckyChance(s))}% lucky → output x${G.luckyMult(s).toNumber().toFixed(2)}`, dc: () => `Power x${G.dcMult(s).toFixed(2)}` }[pid]();
       b.title = P.desc;
       if (l >= P.max) { b.innerHTML = `${P.icon} ${P.name} L${l} (max): ${eff}`; b.disabled = true; }

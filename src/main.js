@@ -42,7 +42,7 @@ const fmt = x => {
   if (typeof x === 'number' && !isFinite(x)) return '∞';
   const n = G.D(x); if (!isFinite(n.mantissa) || !isFinite(n.exponent)) return '∞';
   const neg = n.lt(0) ? '-' : '', a = n.abs();
-  if (a.lt(1000)) { const v = a.toNumber(); return neg + (v < 10 && v % 1 ? v.toFixed(2) : v < 100 && v % 1 ? v.toFixed(1) : Math.floor(v).toString()); }
+  if (a.lt(1000)) return neg + Math.floor(a.toNumber() + 1e-9).toString(); // whole numbers only under 1K
   if (a.exponent < 303) { const i = Math.floor(a.exponent / 3); return neg + (a.mantissa * 10 ** (a.exponent - 3 * i)).toFixed(2) + ' ' + SUF[i]; }
   let m = +a.mantissa.toFixed(2), e = a.exponent; if (m >= 10) { m /= 10; e++; }
   return neg + m.toFixed(2) + 'e' + e;

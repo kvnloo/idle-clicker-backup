@@ -437,7 +437,9 @@ function produce(s, i, dt) {
     if (!D(whole).gt(0)) continue;
     let m = shared.mul(bonus(s).unit[i][k]);
     if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
-    const out = u.mul(perCycle(k)).mul(m).mul(whole);
+    let out = u.mul(perCycle(k)).mul(m).mul(whole);
+    // whole units/resources only: keep the fraction as carry for the next cycle
+    if (out.lt(1e15)) { const f = out.toNumber() + ((s.carry && s.carry[i][k]) || 0), w = Math.floor(f + 1e-9); (s.carry || (s.carry = grid(0)))[i][k] = f - w; out = new Decimal(w); } else out = out.floor();
     if (k === 0 && i === ENERGY) { // apply the ceiling to this step's output via the rate ratio
       const raw = rawEnergyRate(s); const f = raw.gt(0) ? softcap(s, raw).div(raw) : ONE;
       const made = out.mul(f); s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made); continue;

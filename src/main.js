@@ -155,6 +155,7 @@ G.TABS.forEach((t, i) => {
         <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div></div>`).join('') + '</div>';
   t.units.forEach((u, k) => {
     $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, mode === 'max' ? Infinity : +mode));
+    for (const pre of ['r', 'cy']) $(`${pre}${i}_${k}`).onclick = act(() => G.startCycle(s, i, k));
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
     $(`q${i}_${k}`).onkeydown = e => { if (e.key === 'Enter') $(`bq${i}_${k}`).click(); };
   });
@@ -311,7 +312,10 @@ function renderInner() {
       $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
+      const manualIdle = has && !G.isRunning(s, i, k);
+      $('c' + id).classList.toggle('manual', has && !G.isAuto(s, i, k)); $('c' + id).classList.toggle('idle', manualIdle);
       if (!has) { f.style.width = '0%'; tx.textContent = `${secs(cyc)} cycle`; }
+      else if (manualIdle) { f.style.width = '0%'; tx.textContent = `▶ Tap to run: +${fmt(per)} ${what} in ${secs(cyc)} (get the card to automate)`; }
       else if (cyc < 0.5) { f.style.width = '100%'; tx.textContent = `+${fmt(G.ratePerSec(s, i, k, mult))} ${what}/s`; }
       else { const p = s.prog[i][k] || 0; f.style.width = (100 * p).toFixed(1) + '%'; tx.textContent = `+${fmt(per)} ${what} in ${secs(cyc * (1 - p))}`; }
     }

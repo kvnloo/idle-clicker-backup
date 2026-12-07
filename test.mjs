@@ -1,7 +1,7 @@
 const T0 = performance.now();
 import * as G from './src/game.js'; import assert from 'node:assert';
 const { Decimal, D, ENERGY: E, DIRT, ORE, SI, COMP, AI, SPACE } = G;
-const NS = () => ({ ...G.newState(), noAch: true, cards: {} }); // no starter card: keeps arithmetic tests free of auto-buy
+const NS = () => ({ ...G.newState(), noAch: true, cards: {}, allAuto: true }); // allAuto: production math tests skip manual tapping // no starter card: keeps arithmetic tests free of auto-buy
 // Decimal compare with a relative tolerance (float error from mantissa/exponent math)
 const close = (a, b, tol = 1e-9) => { a = D(a); b = D(b); return b.eq(0) ? a.abs().lte(tol) : Math.abs(a.div(b).toNumber() - 1) <= tol; };
 const eq = (a, b, msg = '') => assert.ok(close(a, b), `${msg} expected ${D(b)} got ${D(a)}`);
@@ -56,8 +56,11 @@ T.units[E][1] = D(0);
   assert.equal(G.levelOf(0), 0); assert.equal(G.levelOf(1), 1); assert.equal(G.levelOf(5), 2); assert.equal(G.levelOf(6), 3);
   X.cards['l2'] = 1; eq(G.chainIn(X, 2), 1.6, 'logistics cuts Dirt per Ore');
   X.earned[AI] = D(1e5); const keep = { ...X.cards }; G.prestige(X); assert.deepEqual(X.cards, keep, 'cards survive Singularity');
-  const A = { ...G.newState(), noAch: true }; assert.deepEqual(A.cards, {}, 'no starter card'); A.cur[E] = D(1000); A.units[E][0] = D(1); G.tick(A, 1); assert.equal(A.bought[E][0], 0, 'nothing is auto without a card');
-  A.cards[G.FIRST_CARD] = 1; G.tick(A, 1); assert.ok(A.bought[E][0] > 0, 'Lv1 card auto-buys');
+  const A = { ...G.newState(), noAch: true }; assert.deepEqual(A.cards, {}, 'no starter card'); A.units[E][0] = D(1); A.cur[E] = D(0);
+  G.tick(A, 2); eq(A.cur[E], 0, 'no card = no production until tapped'); assert.ok(!G.isAuto(A, E, 0));
+  assert.ok(G.startCycle(A, E, 0)); G.tick(A, 5); eq(A.cur[E], 1, 'a tap runs exactly one cycle'); assert.ok(!G.isRunning(A, E, 0));
+  A.cards[G.FIRST_CARD] = 1; assert.ok(G.isAuto(A, E, 0)); assert.ok(!G.startCycle(A, E, 0)); G.tick(A, 3); eq(A.cur[E], 4, 'card = runs on its own');
+  A.cards[G.FIRST_CARD] = 3; G.tick(A, 1); eq(A.cur[E], 6, 'Lv2 = x2 speed');
   console.log('cards ok'); }
 const R1 = NS(); R1.units[E][0] = D(25); R1.cards[G.cardId(E, 0)] = 3; eq(G.energyRate(R1), 50, 'Lv2 card doubles rate');
 const big = NS(); big.units[E][0] = D(1e6); big.bought[E][0] = 1; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
@@ -267,7 +270,7 @@ console.log('metrics ok');
 const wall = (performance.now() - T0) / 1000;
 console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 30, 'suite must stay under 30s');
 // ---- chain: 2 Dirt per Ore, capped by Dirt held ----
-{ const C = { ...G.newState(), noAch: true }; C.tabSeen[DIRT] = C.tabSeen[ORE] = true; C.units[ORE][0] = D(10);
+{ const C = { ...G.newState(), noAch: true, allAuto: true }; C.tabSeen[DIRT] = C.tabSeen[ORE] = true; C.units[ORE][0] = D(10);
   C.cur[DIRT] = D(8); G.tick(C, 1); eq(C.cur[ORE], 4, 'ore capped by dirt'); eq(C.cur[DIRT], 0); assert.ok(G.isStarved(C, ORE));
   C.cur[DIRT] = D(100); G.tick(C, 1); eq(C.cur[ORE], 14); eq(C.cur[DIRT], 80); assert.ok(!G.isStarved(C, ORE)); console.log('chain ok'); }
 

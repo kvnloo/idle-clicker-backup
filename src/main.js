@@ -102,7 +102,7 @@ const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="car
 function cardIndex() {
   return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
     return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Person</th><th>Card for</th><th>Type</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
-      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" loading="lazy"></td><td>${c.who}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
+      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}"></td><td>${c.who}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
 let pullsShown = 0;
 function pullToasts() {
   const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }

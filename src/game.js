@@ -105,12 +105,17 @@ export const pendingXP = (s, i, k) => Math.max(0, tierLevel(s, i, k) - s.tierSee
 export const totalPending = s => { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += pendingXP(s, i, k); return n; };
 export function claimXP(s, i, k, rng = Math.random) {
   const n = pendingXP(s, i, k); if (!n) return 0;
-  s.xp = (s.xp || 0) + n; s.tierSeen[i][k] += n; awardCards(s, rng); return n;
+  s.xp = (s.xp || 0) + n; s.tierSeen[i][k] += n; return n;
 }
 export function claimAllXP(s, rng = Math.random) { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += claimXP(s, i, k, rng); return n; }
-function awardCards(s, rng = Math.random) {
-  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; pullCard(s, rng); }
+// Pulls wait until the player opens them (🃏 button glows): returns the cards drawn, for the reveal animation.
+export const readyPulls = s => { let x = s.xp || 0, n = 0, p = s.pullsTotal || 0; while (n < PULLS_PER_STEP && x >= Math.ceil(PULL_BASE * PULL_GROWTH ** p)) { x -= Math.ceil(PULL_BASE * PULL_GROWTH ** p); p++; n++; } return poolSize(s) ? n : 0; };
+export function openPulls(s, rng = Math.random) {
+  const got = [];
+  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; for (let c = 0; c < PACK_SIZE; c++) { const g = pullCard(s, rng); if (g) got.push(g); } }
+  return got;
 }
+function awardCards() {}
 // speed now comes only from that unit's common card: x2 per card level above 1
 export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
 // A unit runs on its own only once you own its card; otherwise tap to run one cycle.
@@ -628,7 +633,9 @@ export const FIRST_CARD = 'c0_0';
 export function pullCard(s, rng = Math.random) {
   let id;
   if (!Object.keys(s.cards || {}).length) id = FIRST_CARD;
-  else { const { common, rare } = cardPool(s); const list = rare.length && rng() < RARE_CHANCE ? rare : common; if (!list.length) return null; id = list[Math.floor(rng() * list.length)].id; }
+  else { const { common, rare } = cardPool(s); const fresh = common.filter(c => !s.cards[c.id]);
+    // 60% of common draws go to a unit you haven't automated yet, so automation spreads instead of stacking
+    const list = rare.length && rng() < RARE_CHANCE ? rare : fresh.length && rng() < NEW_BIAS ? fresh : common; if (!list.length) return null; id = list[Math.floor(rng() * list.length)].id; }
   const before = cardLevel(s, id); (s.cards || (s.cards = {}))[id] = (s.cards[id] || 0) + 1;
   const g = { id, up: cardLevel(s, id) > before, level: cardLevel(s, id) };
   (s.pulls || (s.pulls = [])).push(g); if (s.pulls.length > 200) s.pulls.splice(0, s.pulls.length - 200);
@@ -646,7 +653,7 @@ export const levelOf = n => Math.min(MAX_CARD_LEVEL, Math.floor((Math.sqrt(8 * n
 export const copiesFor = L => L * (L + 1) / 2;
 export const cardLevel = (s, id) => levelOf((s.cards && s.cards[id]) || 0);
 export const packCost = s => Math.floor(10 * 1.35 ** (s.packs || 0));
-export const PACK_SIZE = 3, RARE_CHANCE = 0.15;
+export const PACK_SIZE = 3, RARE_CHANCE = 0.15, NEW_BIAS = 0.6;
 // 📺 Ad pack: watch a rewarded ad for 3 free pulls (doesn't raise the XP pull cost). Ad rate limit is the global one.
 export function adPack(s, rng = Math.random) { const got = []; for (let n = 0; n < PACK_SIZE; n++) { const g = pullCard(s, rng); if (g) got.push(g); } return got; }
 // Cards stop dropping once maxed (Lv MAX_CARD_LEVEL = x2^(MAX-1) speed); the pool shrinks, so pulls always help.

@@ -94,7 +94,13 @@ const closeModal = m => { m.hidden = true; };
 for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.querySelector('.modal-x').onclick = () => closeModal(m); m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); }
 addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
 $('trophy').onclick = () => openModal('achmodal');
-$('cardsbtn').onclick = () => openModal('cardmodal');
+$('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); pullsShown = (s.pulls || []).length; save(); render(); revealCards(got); } else openModal('cardmodal'); };
+// card-opening animation: face-down cards flip one by one
+function revealCards(got) {
+  const bg = el('div', { className: 'modal-bg reveal' }, document.body);
+  bg.innerHTML = `<div class="modal"><h2>🃏 ${got.length} new card${got.length > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + n * 0.45}s"><div class="back">🃏</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
+  const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+}
 $('claimall').onclick = act(() => G.claimAllXP(s));
 $('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
@@ -246,7 +252,9 @@ function renderInner() {
   pullToasts();
   const tp = G.totalPending(s); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
   $('adpack').disabled = !adOk() || !G.poolSize(s); $('adpack').textContent = !G.poolSize(s) ? '📺 Every card in reach is maxed' : adOk() ? `📺 Watch an ad: free pack (${G.PACK_SIZE} cards)` : `📺 Ad pack in ${Math.ceil(G.adCooldown(s) / 1000)}s`;
-  $('xpn').textContent = `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
+  const rp = G.readyPulls(s), xpf = Math.min(1, (s.xp || 0) / G.pullCost(s));
+  $('xpn').textContent = rp ? `${rp} card${rp > 1 ? 's' : ''} ready!` : `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
+  $('cardsbtn').classList.toggle('ready', rp > 0); $('cardsbtn').style.setProperty('--xp', (100 * xpf).toFixed(1) + '%');
   if (!$('cardmodal').hidden) {
     if ($('cardindex').dataset.k !== JSON.stringify(s.cards)) { $('cardindex').dataset.k = JSON.stringify(s.cards); $('cardindex').innerHTML = cardIndex(); }
     const pk = (s.pulls || []).length; if ($('packres').dataset.k !== String(pk)) { $('packres').dataset.k = pk; $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }

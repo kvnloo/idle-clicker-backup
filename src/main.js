@@ -154,7 +154,7 @@ function renderInner() {
   if (!G.tabUnlocked(s, tab)) tab = 0;
   const eRate = G.energyRate(s), i = tab, t = G.TABS[i];
   // ---- header ----
-  $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s`;
+  $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s${G.capped(s) ? ` 🧱 past ceiling ${fmt(G.energyCap(s))} (√) — Singularity or Overdrive raises it` : ''}`;
   $('ebtn').classList.toggle('on', tab === G.ENERGY);
   G.TABS.forEach((tb, j) => {
     const v = G.tabUnlocked(s, j), b = $('tab' + j);

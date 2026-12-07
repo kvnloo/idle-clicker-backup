@@ -79,12 +79,13 @@ export const perCycle = () => 1;
 // Speed milestones: owning 25, 250, 2500, ... (20, 200, ... with the tree node) each halve the cycle.
 // Counted on ALL units owned, bought or built by the tier below (AdVenture Ages style); capped.
 export const msStep = s => (treeLvl(s, 'speed20') ? 20 : 25);
-export const MS_CAP = 40;
+// Counted on units you BOUGHT (25, 50, 100, 200, ...) so the cascade can't speed itself up; capped at 10.
+export const MS_CAP = 10;
 export function speedLevel(s, i, k) {
-  const u = s.units[i][k], st = msStep(s); if (u.lt(st)) return 0;
-  return Math.min(MS_CAP, Math.floor(u.div(st).log10() + 1e-9) + 1);
+  const b = s.bought[i][k], st = msStep(s); if (b < st) return 0;
+  return Math.min(MS_CAP, Math.floor(Math.log2(b / st) + 1e-9) + 1);
 }
-export const nextMilestone = (s, i, k) => msStep(s) * 10 ** speedLevel(s, i, k);
+export const nextMilestone = (s, i, k) => msStep(s) * 2 ** speedLevel(s, i, k);
 export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k); };
 
 // ---- unlocks --------------------------------------------------------------------------------------------
@@ -173,7 +174,12 @@ export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a
 // What one unit type produces per second in total (resource for tier 1, units of the tier above otherwise).
 export const ratePerSec = (s, i, k, m = unitMult(s, i, k)) =>
   s.units[i][k].floor().mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).div(CYCLES[k]);
-export const energyRate = s => ratePerSec(s, ENERGY, 0);
+// ⚡ ceiling: above it, ⚡/s is square-rooted ((raw/cap)^0.5). Each Singularity and the Overdrive node raise it.
+export const energyCap = s => pw(1e3, (s.prestiges || 0) + 2 * treeLvl(s, "ceiling")).mul(1e18);
+export const softcap = (s, raw) => { const c = energyCap(s); return raw.lte(c) ? raw : c.mul(raw.div(c).sqrt()); };
+export const rawEnergyRate = s => ratePerSec(s, ENERGY, 0);
+export const energyRate = s => softcap(s, rawEnergyRate(s));
+export const capped = s => rawEnergyRate(s).gt(energyCap(s));
 export const resRate = (s, i) => ratePerSec(s, i, 0);
 
 // ---- AI Research: random breakthroughs paid in Intelligence -------------------------------------------
@@ -212,11 +218,14 @@ export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || 
 
 // ---- prestige ("Singularity") -----------------------------------------------------------------------
 // Legacy = floor(10 x log10(1 + Intelligence made this run / 10,000)).
-export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.earned && s.earned[AI]).div(1e4).add(1).log10()));
+// plus floor(log10(1 + ⚡ made this run / 1e12)) so a run that hits the ⚡ ceiling is always worth resetting.
+export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.earned && s.earned[AI]).div(1e4).add(1).log10())
+  + Math.floor(D(s.earned && s.earned[ENERGY]).div(1e12).add(1).log10()));
 // Multiplier 1.05^effective Legacy; past LEGACY_SOFT it only grows logarithmically (soft cap).
 export const LEGACY_SOFT = 100;
 export const legacyEff = L => (L <= LEGACY_SOFT ? L : LEGACY_SOFT * (1 + Math.log(L / LEGACY_SOFT)));
-export const prestigeMult = s => pw(1.05, legacyEff(Math.max(0, D(s.legacyTotal).toNumber())));
+// x(1 + 0.25 per effective Legacy) times 1.02^Legacy: 10 Legacy = x4.4, 40 = x24.
+export const prestigeMult = s => { const L = legacyEff(Math.max(0, D(s.legacyTotal).toNumber())); return pw(1.02, L).mul(1 + 0.25 * L); };
 export function prestige(s) {
   const gain = prestigeGain(s);
   if (gain.lt(1)) return false;
@@ -246,6 +255,7 @@ export const TREE = [
   { id: 'grid2',    name: 'Fusion Grid',     desc: 'Power regen x1.5 per level',                          max: Infinity, cost: l => pw(7, l).mul(20) },
   { id: 'offline',  name: 'Night Shift',     desc: '+4h offline progress cap per level (base 8h)',        max: 10,       cost: l => pw(4, l).mul(15) },
   { id: 'fastR',    name: 'Peer Review',     desc: 'AI Research costs x0.7 per level',                    max: 20,       cost: l => pw(5, l).mul(30) },
+  { id: 'ceiling',  name: 'Overdrive',       desc: '⚡ ceiling x1,000,000 per level',                      max: Infinity, cost: l => pw(4, l).mul(10) },
   { id: 'seed',     name: 'Seed Round',      desc: 'Start each run with x10 more ⚡ per level',            max: Infinity, cost: l => pw(8, l).mul(6) },
 ];
 export const treeLvl = (s, id) => (s.tree && s.tree[id]) || 0;
@@ -372,6 +382,10 @@ function produce(s, i, dt) {
     let m = shared.mul(bonus(s).unit[i][k]);
     if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
     const out = u.mul(perCycle(k)).mul(m).mul(whole);
+    if (k === 0 && i === ENERGY) { // apply the ceiling to this step's output via the rate ratio
+      const raw = rawEnergyRate(s); const f = raw.gt(0) ? softcap(s, raw).div(raw) : ONE;
+      const made = out.mul(f); s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made); continue;
+    }
     if (k === 0) {
       // Chain cost: each unit of this tab's resource is made from CHAIN_IN of the previous tab's resource.
       let made = out; const src = chainSrc(i);

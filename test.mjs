@@ -43,12 +43,14 @@ G.tick(T, 0.5); eq(T.cur[E], 0); assert.ok(Math.abs(T.prog[E][0] - 0.5) < 1e-9, 
 G.tick(T, 0.5); eq(T.cur[E], 1, 'one cycle -> 1 ⚡');
 T.units[E][1] = D(2); G.tick(T, 2.9); eq(T.units[E][0], 1, 'Water Wheel not done (3s cycle)'); G.tick(T, 0.1); eq(T.units[E][0], 3, 'wheel builds 1 campfire each');
 assert.equal(G.cycleTime(T, E, 1), 3);
-T.units[E][1] = D(24); assert.equal(G.speedLevel(T, E, 1), 0); T.units[E][1] = D(25); assert.equal(G.speedLevel(T, E, 1), 1); assert.equal(G.cycleTime(T, E, 1), 1.5);
-T.units[E][1] = D(249); assert.equal(G.speedLevel(T, E, 1), 1); T.units[E][1] = D(250); assert.equal(G.speedLevel(T, E, 1), 2);
-T.units[E][1] = D(25000); assert.equal(G.speedLevel(T, E, 1), 4); assert.equal(G.nextMilestone(T, E, 1), 250000); assert.equal(G.cycleTime(T, E, 1), 3 / 16);
+T.bought[E][1] = 24; assert.equal(G.speedLevel(T, E, 1), 0); T.bought[E][1] = 25; assert.equal(G.speedLevel(T, E, 1), 1); assert.equal(G.cycleTime(T, E, 1), 1.5);
+T.bought[E][1] = 49; assert.equal(G.speedLevel(T, E, 1), 1); T.bought[E][1] = 50; assert.equal(G.speedLevel(T, E, 1), 2);
+T.bought[E][1] = 200; assert.equal(G.speedLevel(T, E, 1), 4); assert.equal(G.nextMilestone(T, E, 1), 400); assert.equal(G.cycleTime(T, E, 1), 3 / 16);
+T.bought[E][1] = 1e9; assert.equal(G.speedLevel(T, E, 1), G.MS_CAP, 'capped'); T.bought[E][1] = 0;
+T.units[E][1] = D(1e6); assert.equal(G.speedLevel(T, E, 1), 0, 'produced units do not count');
 T.units[E][1] = D(0); T.units[E][0] = D(0); T.units[E][2] = D(0); assert.ok(!G.speedLevel(NS(), E, 0));
 T.units[E][1] = D(10); T.prog[E][1] = 0; const c0 = T.units[E][0]; G.tick(T, 3); eq(T.units[E][0].sub(c0), 10, '1 cycle of 10 wheels in 3s (no milestone under 25)');
-T.tree = { speed20: 1 }; T.units[E][1] = D(20); assert.equal(G.speedLevel(T, E, 1), 1, 'tree: every 20'); T.units[E][1] = D(200); assert.equal(G.speedLevel(T, E, 1), 2);
+T.tree = { speed20: 1 }; T.bought[E][1] = 20; assert.equal(G.speedLevel(T, E, 1), 1, 'tree: from 20'); T.bought[E][1] = 40; assert.equal(G.speedLevel(T, E, 1), 2); T.bought[E][1] = 0;
 const R1 = NS(); R1.units[E][0] = D(25); R1.bought[E][0] = 25; eq(G.energyRate(R1), 50, 'milestone doubles rate');
 const big = NS(); big.units[E][0] = D(1e6); big.bought[E][0] = 1; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
 console.log('cycles ok');
@@ -133,12 +135,12 @@ console.log('achievements ok');
 const P = NS(); assert.equal(G.prestige(P), false);
 P.earned[AI] = D(8e4); P.units[E][0] = D(99); P.ach = { campfire: 1 }; P.tree = { compound: 1 }; eq(G.prestigeGain(P), 9); assert.ok(G.prestige(P));
 eq(P.legacy, 9); eq(P.legacyTotal, 9); assert.equal(P.prestiges, 1); eq(P.units[E][0], 0); eq(P.cur[E], 10); assert.ok(P.ach.campfire); assert.equal(P.tree.compound, 1);
-P.units[E][0] = D(1); eq(G.energyRate(P), 1.05 ** 9 * 2 * 1.02);
+P.units[E][0] = D(1); eq(G.energyRate(P), 1.02 ** 9 * 3.25 * 2 * 1.02);
 assert.ok(G.buyTree(P, 'head')); eq(P.cur[E], 1000, 'head start: 1000 ⚡'); eq(P.legacy, 7);
 P.earned[AI] = D(8e4); G.prestige(P); eq(P.cur[E], 1000, 'head start every run'); eq(P.legacyTotal, 18);
 P.legacy = D(6); assert.ok(G.buyTree(P, 'seed')); eq(P.cur[E], 1e4);
 const LM = L => { const x = G.newState(); x.legacyTotal = D(L); return G.prestigeMult(x); };
-eq(LM(10), 1.05 ** 10); eq(LM(100), 1.05 ** 100); assert.ok(LM(1e3).gt(LM(100)) && LM(1e3).lt(1e8) && LM(1e6).lt(1e22), 'soft-capped');
+eq(LM(10), 1.02 ** 10 * 3.5); eq(LM(100), 1.02 ** 100 * 26); assert.ok(LM(1e3).gt(LM(100)) && LM(1e3).lt(1e8) && LM(1e6).lt(1e22), 'soft-capped');
 assert.ok(G.prestigeGain({ earned: [0, 0, 0, 0, 0, 0, D('1e1000')] }).lt(1e5), 'gain is logarithmic');
 const TT = G.newState(); TT.legacy = D(1e6); assert.ok(G.buyAllTree(TT) > 20); assert.ok(TT.legacy.gte(0)); assert.ok(G.treeMult(TT, 0).gt(100));
 assert.ok(G.TREE.filter(t => t.max === Infinity).length >= 10, 'endless nodes'); assert.ok(G.TREE.some(t => t.id === 'speed20'));
@@ -175,7 +177,7 @@ function botStep(b) {
     if (!best || best.c.gt(b.cur[E])) break; G.buy(b, best.i, best.k, 1); cost.delete(best.i * 16 + best.k); }
 }
 const B = NS(); let t = 0; const ms = {}; const w0 = Date.now();
-while (t < 4 * 3600 && !G.tabUnlocked(B, AI)) {
+while (t < 2 * 3600 && !G.tabUnlocked(B, AI)) {
   botStep(B); G.tick(B, 2); t += 2;
   G.TABS.forEach((tb, i) => { if (G.tabUnlocked(B, i) && ms[tb.cur] == null) ms[tb.cur] = t; });
   G.TABS[E].units.forEach((u, k) => { if (B.units[E][k].gt(0) && ms[u] == null) ms[u] = t; });
@@ -183,10 +185,10 @@ while (t < 4 * 3600 && !G.tabUnlocked(B, AI)) {
 }
 const mm = x => `${Math.floor(x / 60)}m${String(x % 60).padStart(2, '0')}s`;
 console.log('bot timings:', Object.entries(ms).sort((a, b) => a[1] - b[1]).map(([k, v]) => `${k} ${mm(v)}`).join(', '));
-assert.ok(G.tabUnlocked(B, AI), 'bot reaches Intelligence'); assert.ok(t <= 2 * 3600, 'within 2h simulated: ' + mm(t));
-assert.ok(ms.Dirt < ms.Ore && ms.Ore < ms.Silicon && ms.Silicon < ms.Chips && ms.Chips < ms.Compute && ms.Compute < ms.Intelligence, 'tabs in order');
+assert.ok(!G.tabUnlocked(B, AI), 'one run (no prestige) walls before Intelligence'); assert.ok(G.capped(B), 'run ends at the ⚡ ceiling');
+assert.ok(ms.Dirt < ms.Ore && ms.Ore < ms.Silicon && ms.Silicon < ms.Chips, 'tabs in order');
 assert.ok(ms.Dirt >= 10 && ms.Ore >= 60, 'not instant');
-console.log(`bot reached Intelligence at ${mm(t)} (${Date.now() - w0}ms wall), ⚡/s ${G.energyRate(B).toExponential(2)}`);
+console.log(`bot walled at ${mm(t)} (${Date.now() - w0}ms wall), ⚡/s ${G.energyRate(B).toExponential(2)}`);
 
 // ---- long play: keep going 1.5 more hours incl. prestige; nothing NaN/negative; values past 1e308 stay finite ----
 for (let n = 0; n < 2700; n++) { botStep(B); G.tick(B, 2); if (n % 50 === 0) assert.ok(allOk(B), 'long play ' + n); }
@@ -194,7 +196,7 @@ assert.ok(allOk(B) && B.power >= 0 && B.prog.flat().every(p => p >= 0 && p < 1))
 const gain = G.prestigeGain(B); console.log('after 1.5 more hours: ⚡/s', G.energyRate(B).toExponential(2), 'research', B.research, 'prestige gain', gain.toString());
 assert.ok(gain.gte(1)); assert.ok(G.prestige(B)); assert.ok(allOk(B)); for (let n = 0; n < 300; n++) { botStep(B); G.tick(B, 2); } assert.ok(allOk(B));
 const HI = NS(); HI.tabSeen.fill(true); HI.units = HI.units.map(r => r.map(() => D('1e400'))); HI.bought = HI.bought.map(r => r.map(() => 5000)); HI.cur[E] = D('1e300');
-for (let n = 0; n < 50; n++) G.tick(HI, 1); assert.ok(allOk(HI) && HI.cur[E].gt('1e400') && HI.units[E][0].gt('1e400'), 'past 1e308, still finite'); G.catchUp(HI, HI.t + 3600e3); assert.ok(allOk(HI));
+for (let n = 0; n < 50; n++) G.tick(HI, 1); assert.ok(allOk(HI) && HI.cur[E].gte('1e300') && HI.units[E][0].gt('1e400'), 'past 1e308, still finite'); G.catchUp(HI, HI.t + 3600e3); assert.ok(allOk(HI));
 console.log('long play ok', HI.cur[E].toString());
 
 // ---- offline catch-up ----
@@ -259,3 +261,10 @@ console.log(`ALL TESTS PASSED in ${wall.toFixed(2)}s wall`); assert.ok(wall < 30
 { const C = { ...G.newState(), noAch: true }; C.tabSeen[DIRT] = C.tabSeen[ORE] = true; C.units[ORE][0] = D(10);
   C.cur[DIRT] = D(8); G.tick(C, 1); eq(C.cur[ORE], 4, 'ore capped by dirt'); eq(C.cur[DIRT], 0); assert.ok(G.isStarved(C, ORE));
   C.cur[DIRT] = D(100); G.tick(C, 1); eq(C.cur[ORE], 14); eq(C.cur[DIRT], 80); assert.ok(!G.isStarved(C, ORE)); console.log('chain ok'); }
+
+// ---- ⚡ ceiling: square root above the cap; Singularity raises it x1000; ⚡-based Legacy ----
+{ const C = NS(); const cap = G.energyCap(C); eq(cap, 1e18);
+  C.units[E][0] = cap.mul(100); eq(G.energyRate(C), cap.mul(10), 'sqrt past cap'); assert.ok(G.capped(C));
+  C.cur[E] = D(0); C.units[E][0] = cap.mul(100); G.tick(C, 1); eq(C.cur[E], cap.mul(10), 'tick honours cap');
+  C.prestiges = 1; eq(G.energyCap(C), 1e21); C.tree = { ceiling: 1 }; eq(G.energyCap(C), 1e27);
+  const PG = NS(); PG.earned[E] = D(1e20); eq(G.prestigeGain(PG), 8, '⚡ legacy'); console.log('ceiling ok'); }

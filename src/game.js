@@ -96,13 +96,16 @@ export function tierProgress(s, i, k) {
   return Math.min(1, Math.max(0, u.div(st).log10() / Math.log10(2) - (t - 1)));
 }
 // Every new tier (first time this run) = one random card pull. Capped per settle so a huge jump can't flood.
-export const PULLS_PER_STEP = 50;
+// Each new tier pays 1 XP; a card is pulled automatically whenever XP covers the next pull's cost.
+// Pull cost grows forever with total pulls ever made (PULL_BASE x PULL_GROWTH^pulls), so pulls can't flood.
+export const PULLS_PER_STEP = 20, PULL_BASE = 2, PULL_GROWTH = 1.07;
+export const pullCost = s => Math.ceil(PULL_BASE * PULL_GROWTH ** (s.pullsTotal || 0));
 function awardCards(s, rng = Math.random) {
-  let budget = PULLS_PER_STEP;
   for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) {
     const t = tierLevel(s, i, k), seen = s.tierSeen[i][k];
-    if (t > seen) { const n = Math.min(t - seen, budget); for (let j = 0; j < n; j++) pullCard(s, rng); budget -= n; s.tierSeen[i][k] = t; }
+    if (t > seen) { s.xp = (s.xp || 0) + (t - seen); s.tierSeen[i][k] = t; }
   }
+  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s); n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; pullCard(s, rng); }
 }
 // speed now comes only from that unit's common card: x2 per card level above 1
 export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
@@ -139,7 +142,7 @@ export function unlockTab(s, i, rng = Math.random) {
   if (!canUnlock(s, i)) return null;
   s.cur[ENERGY] = fix(s.cur[ENERGY].sub(unlockCost(s, i))); s.tabSeen[i] = true;
   const pool = CARDS.filter(c => c.rarity === 'common' && c.i === i && c.k < 3), got = [];
-  for (let n = 0; n < PACK_SIZE; n++) { const c = !Object.keys(s.cards).length ? CARD[FIRST_CARD] : n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
+  for (let n = 0; n < 1; n++) { const c = !Object.keys(s.cards).length ? CARD[FIRST_CARD] : n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
     const b = cardLevel(s, c.id); s.cards[c.id] = (s.cards[c.id] || 0) + 1; got.push({ id: c.id, up: cardLevel(s, c.id) > b, level: cardLevel(s, c.id) }); }
   return got;
 }
@@ -264,7 +267,7 @@ export function prestige(s) {
   fresh.legacy = D(s.legacy).add(gain); fresh.legacyTotal = D(s.legacyTotal).add(gain);
   fresh.prestiges = (s.prestiges || 0) + 1;
   fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) };
-  fresh.cards = { ...(s.cards || {}) }; fresh.xp = s.xp || 0; fresh.packs = s.packs || 0; // cards & XP are permanent
+  fresh.cards = { ...(s.cards || {}) }; fresh.xp = s.xp || 0; fresh.packs = s.packs || 0; fresh.pullsTotal = s.pullsTotal || 0; // cards & XP are permanent
   // ad rewards were paid for with real attention: they survive a Singularity
   fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
   fresh.lastAd = s.lastAd || 0; fresh.freeResearchAt = s.freeResearchAt || 0;
@@ -555,7 +558,7 @@ export function load(raw) {
   s.tree = cleanTree(raw.tree); s.ach = cleanAch(raw.ach);
   s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
   s.sensorAcc = Math.min(1, num(raw.sensorAcc));
-  s.tierSeen = rows(raw.tierSeen, x => Math.floor(num(x)), 0); s.xp = num(raw.xp); s.packs = Math.floor(num(raw.packs));
+  s.tierSeen = rows(raw.tierSeen, x => Math.floor(num(x)), 0); s.xp = num(raw.xp); s.packs = Math.floor(num(raw.packs)); s.pullsTotal = Math.floor(num(raw.pullsTotal));
   s.cards = cleanCards(raw.cards);
   s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
   s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
@@ -594,6 +597,15 @@ export const PEOPLE = [['Steve Jobs','steve_jobs.jpg'],['Bill Gates','bill_gates
   ['Susan Wojcicki','susan_wojcicki.jpg'],['Marissa Mayer','marissa_mayer.jpg'],['Jack Dorsey','jack_dorsey.jpg'],['Brian Chesky','brian_chesky.jpg']];
 const LOGI = [['Tim Cook','tim_cook.jpg'],['Morris Chang','morris_chang.jpg'],['Andy Grove','andy_grove.jpg'],['Lisa Su','lisa_su.jpg'],
   ['Jensen Huang','jensen_huang.jpg'],['Jeff Bezos','jeff_bezos.jpg'],['Elon Musk','elon_musk.jpg']];
+export const UNIT_PEOPLE = [
+  [['Prometheus', 'prometheus.jpg'], ['Vitruvius', 'vitruvius.jpg'], ['Thomas Edison', 'thomas_edison.jpg'], ['Frank Whittle', 'frank_whittle.jpg'], ['Nikola Tesla', 'nikola_tesla.jpg'], ['Piero Ginori Conti', 'piero_ginori_conti.jpg'], ['Enrico Fermi', 'enrico_fermi.jpg'], ['Edmond Becquerel', 'edmond_becquerel.jpg'], ['Lyman Spitzer', 'lyman_spitzer.jpg'], ['Paul Dirac', 'paul_dirac.jpg'], ['Freeman Dyson', 'freeman_dyson.jpg'], ['Nikolai Kardashev', 'nikolai_kardashev.jpg']],
+  [['Gaia', 'gaia.png'], ['Imhotep', 'imhotep.jpg'], ['Heinrich Schliemann', 'heinrich_schliemann.jpg'], ['Benjamin Holt', 'benjamin_holt.jpg'], ['Daniel C. Jackling', 'daniel_c_jackling.jpg'], ['Michelangelo', 'michelangelo.jpg'], ['Marc Isambard Brunel', 'marc_isambard_brunel.jpg'], ['Gutzon Borglum', 'gutzon_borglum.jpg'], ['Edwin Drake', 'edwin_drake.jpg'], ['Walter Munk', 'walter_munk.jpg'], ['Carl Sagan', 'carl_sagan.jpg'], ['Jules Verne', 'jules_verne.jpg']],
+  [['Hephaestus', 'hephaestus.jpg'], ['Georgius Agricola', 'georgius_agricola.jpg'], ['James W. Marshall', 'james_w_marshall.jpg'], ['Abraham Darby I', 'abraham_darby_i.jpg'], ['George Stephenson', 'george_stephenson.jpg'], ['Andrew Carnegie', 'andrew_carnegie.jpg'], ['Malcom McLean', 'malcom_mclean.jpg'], ['Henry Bessemer', 'henry_bessemer.jpg'], ['Konstantin Tsiolkovsky', 'konstantin_tsiolkovsky.jpg'], ['Peter Diamandis', 'peter_diamandis.jpg'], ['Neil Armstrong', 'neil_armstrong.jpg'], ['Jeff Bezos', 'jeff_bezos.jpg']],
+  [['Jöns Jacob Berzelius', 'j_ns_jacob_berzelius.jpg'], ['Jan Czochralski', 'jan_czochralski.jpg'], ['Frederick Terman', 'frederick_terman.jpg'], ['Gordon Teal', 'gordon_teal.jpg'], ['Federico Faggin', 'federico_faggin.jpg'], ['Walter Houser Brattain', 'walter_houser_brattain.jpg'], ['William Shockley', 'william_shockley.jpg'], ['John Bardeen', 'john_bardeen.jpg'], ['Ernest Lawrence', 'ernest_lawrence.jpg'], ['Gerard K. O\'Neill', 'gerard_k_o_neill.jpg'], ['Wernher von Braun', 'wernher_von_braun.jpg'], ['Fred Hoyle', 'fred_hoyle.jpg']],
+  [['Jack Kilby', 'jack_kilby.png'], ['Robert Noyce', 'robert_noyce.png'], ['Morris Chang', 'morris_chang.jpg'], ['Peter Wennink', 'peter_wennink.jpg'], ['Gordon Moore', 'gordon_moore.png'], ['Andy Grove', 'andy_grove.jpg'], ['Lisa Su', 'lisa_su.jpg'], ['Charles K. Kao', 'charles_k_kao.jpg'], ['Richard Feynman', 'richard_feynman.jpg'], ['John Preskill', 'john_preskill.jpg'], ['Gwynne Shotwell', 'gwynne_shotwell.jpg'], ['Jensen Huang', 'jensen_huang.jpg']],
+  [['Ada Lovelace', 'ada_lovelace.png'], ['Charles Babbage', 'charles_babbage.jpg'], ['John von Neumann', 'john_von_neumann.jpg'], ['Andy Jassy', 'andy_jassy.jpg'], ['Seymour Cray', 'seymour_cray.jpg'], ['Vint Cerf', 'vint_cerf.jpg'], ['Satya Nadella', 'satya_nadella.jpg'], ['Mark Zuckerberg', 'mark_zuckerberg.jpg'], ['Sundar Pichai', 'sundar_pichai.jpg'], ['Buzz Aldrin', 'buzz_aldrin.jpg'], ['Isaac Asimov', 'isaac_asimov.jpg'], ['Douglas Adams', 'douglas_adams.jpg']],
+  [['Alan Turing', 'alan_turing.jpg'], ['John McCarthy', 'john_mccarthy_computer_scientist.jpg'], ['Geoffrey Hinton', 'geoffrey_hinton.jpg'], ['Andrej Karpathy', 'andrej_karpathy.png'], ['Demis Hassabis', 'demis_hassabis.jpg'], ['Sam Altman', 'sam_altman.jpg'], ['Ilya Sutskever', 'ilya_sutskever.jpg'], ['Dario Amodei', 'dario_amodei.jpg'], ['Yann LeCun', 'yann_lecun.jpg'], ['Ray Kurzweil', 'ray_kurzweil.jpg'], ['Nick Bostrom', 'nick_bostrom.jpg'], ['Talos', 'talos.jpg']],
+  [['Yuri Gagarin', 'yuri_gagarin.jpg'], ['Elon Musk', 'elon_musk.jpg'], ['Olaf Stapledon', 'olaf_stapledon.jpg'], ['Sergei Korolev', 'sergei_korolev.jpg'], ['Robert Zubrin', 'robert_zubrin.jpg'], ['Stephen Hawking', 'stephen_hawking.jpg'], ['Kip Thorne', 'kip_thorne.jpg'], ['Edwin Hubble', 'edwin_hubble.jpg'], ['Charles Messier', 'charles_messier.jpg'], ['Vera Rubin', 'vera_rubin.jpg'], ['Gérard de Vaucouleurs', 'g_rard_de_vaucouleurs.jpg'], ['Hugh Everett III', 'hugh_everett_iii.jpg']]];
 export const cardId = (i, k) => `c${i}_${k}`;
 // The very first pull is always Prometheus · Campfire (he brought fire); after that, random from the pool.
 export const FIRST_CARD = 'c0_0';
@@ -607,7 +619,7 @@ export function pullCard(s, rng = Math.random) {
   return g;
 }
 export const CARDS = [
-  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = i === 0 && k === 0 ? ['Prometheus', 'prometheus.jpg'] : PEOPLE[(i * 12 + k) % PEOPLE.length];
+  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = UNIT_PEOPLE[i][k];
     return { id: cardId(i, k), rarity: 'common', i, k, who, img, title: `${who} · ${u}`, desc: `Lv1: auto-buys ${u}. Each level after: ${u} x2 speed` }; })),
   ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [who, img] = LOGI[n % LOGI.length];
     return { id: 'l' + i, rarity: 'rare', i, who, img, title: `${who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),

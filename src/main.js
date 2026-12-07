@@ -240,11 +240,11 @@ function renderInner() {
 
   // ---- popups (only drawn while open) ----
   pullToasts();
-  $('xpn').textContent = `${G.CARDS.filter(c => s.cards[c.id]).length}/${G.CARDS.length}`;
+  $('xpn').textContent = `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
   if (!$('cardmodal').hidden) {
     if ($('cardindex').dataset.k !== JSON.stringify(s.cards)) { $('cardindex').dataset.k = JSON.stringify(s.cards); $('cardindex').innerHTML = cardIndex(); }
     const pk = (s.pulls || []).length; if ($('packres').dataset.k !== String(pk)) { $('packres').dataset.k = pk; $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }
-    const own = G.CARDS.filter(c => s.cards[c.id]); $('colsum').textContent = `Collection ${own.length}/${G.CARDS.length}`;
+    const own = G.CARDS.filter(c => s.cards[c.id]); $('colsum').textContent = `Collection ${own.length}/${G.CARDS.length} · XP ${Math.floor(s.xp || 0)}/${G.pullCost(s)} to next pull · ${s.pullsTotal || 0} pulls so far`;
     const key = JSON.stringify(s.cards); if ($('collection').dataset.k !== key) { $('collection').dataset.k = key; $('collection').innerHTML = own.map(c => cardHtml(c.id)).join(''); }
   }
   if (!$('achmodal').hidden) {
@@ -304,7 +304,7 @@ function renderInner() {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
-      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next 🃏 at ${fmt(G.nextMilestone(s, i, k))}`;
+      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next +1 XP at ${fmt(G.nextMilestone(s, i, k))}`;
       $('r' + id).style.setProperty('--p', (100 * G.tierProgress(s, i, k)).toFixed(1) + '%');
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);

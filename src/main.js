@@ -87,13 +87,18 @@ function toast(a) {
 
 // ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
 $('ebtn').onclick = () => { tab = G.ENERGY; render(); };
-G.TABS.forEach((t, i) => { el('button', { className: 'tab', id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } } }, $('tabs')); });
+G.TABS.forEach((t, i) => { el('button', { className: 'tab', id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } else if (G.canUnlock(s, i)) { const got = G.unlockTab(s, i); tab = i; save(); render(); showPack(got, `${G.TABS[i].icon} ${G.TABS[i].cur} unlocked!`); } } }, $('tabs')); });
 // popups: close with ✕, Escape or a click on the backdrop
 const openModal = id => { $(id).hidden = false; render(); };
 const closeModal = m => { m.hidden = true; };
-for (const id of ['achmodal', 'setmodal']) { const m = $(id); m.querySelector('.modal-x').onclick = () => closeModal(m); m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); }
-addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal')) closeModal(m); });
+for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.querySelector('.modal-x').onclick = () => closeModal(m); m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); }
+addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
 $('trophy').onclick = () => openModal('achmodal');
+$('cardsbtn').onclick = () => openModal('cardmodal');
+const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
+  return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}" loading="lazy"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
+const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
+$('openpack').onclick = () => { const got = G.openPack(s); if (got) { save(); render(); showPack(got, '🃏 Pack opened'); } };
 $('menu').onclick = () => openModal('setmodal');
 
 // ---- settings popup: Legacy tree, Singularity, stats, reset ----
@@ -130,7 +135,7 @@ G.TABS.forEach((t, i) => {
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
   pane.innerHTML = `<p class="muted intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
-      <div class="ico"><span class="ie">${G.TABS[i].icon}</span><span id="n${i}_${k}" class="cnt"></span></div>
+      <div class="ico" id="r${i}_${k}"><span class="ie">${G.TABS[i].icon}</span><span id="n${i}_${k}" class="cnt"></span></div>
       <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
         <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
         <div class="bot"><button id="b${i}_${k}" class="buy"></button><small class="mult" id="m${i}_${k}"></small></div>
@@ -145,8 +150,8 @@ G.TABS.forEach((t, i) => {
 for (const id of ['logbox', 'msbox']) { const d = document.getElementById(id), k = 'dta-open-' + id; if (localStorage.getItem(k) != null) d.open = localStorage.getItem(k) === '1'; d.addEventListener('toggle', () => localStorage.setItem(k, d.open ? '1' : '0')); }
 
 const reqText = r => !G.reqKnown(s, r) ? '🔒 Locked' : r.tab != null ? `🔒 Needs the ${tabName(G.TABS[r.tab])} tab` : `🔒 Needs ${fmt(r.n)} ${G.TABS[r.i].units[r.k]} (${fmt(s.units[r.i][r.k].min(r.n).floor())}/${fmt(r.n)})`;
-const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `${fmt(G.TAB_AT[i])} ⚡/s`;
-const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `${fmt(G.TAB_AT[i])} ⚡/s`;
+const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `🃏 unlock pack: ${fmt(G.unlockCost(s, i))} ⚡ (click the tab)`;
+const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `🃏 ${fmt(G.unlockCost(s, i))} ⚡`;
 
 function render() { try { renderInner(); } catch (e) { console.error(e); } }
 function renderInner() {
@@ -158,7 +163,7 @@ function renderInner() {
   $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s${G.capped(s) ? ` 🧱 past ceiling ${fmt(G.energyCap(s))} (√) — Singularity or Overdrive raises it` : ''}`;
   $('ebtn').classList.toggle('on', tab === G.ENERGY);
   G.TABS.forEach((tb, j) => {
-    const v = G.tabUnlocked(s, j), b = $('tab' + j);
+    const v = G.tabUnlocked(s, j), b = $('tab' + j); b.classList.toggle('canbuy', !v && G.canUnlock(s, j));
     b.classList.toggle('locked', !v); b.classList.toggle('on', tab === j);
     const nx = G.nextTab(s) === j;
     b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : nx ? `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}` : '🔒 Locked';
@@ -221,6 +226,14 @@ function renderInner() {
   }
 
   // ---- popups (only drawn while open) ----
+  $('xpn').textContent = `${fmt(G.D(Math.floor(s.xp || 0)))} XP`;
+  $('cardsbtn').classList.toggle('ready', (s.xp || 0) >= G.packCost(s));
+  if (!$('cardmodal').hidden) {
+    const pc = G.packCost(s); $('xptxt').textContent = `XP: ${fmt(G.D(Math.floor(s.xp || 0)))} · packs opened: ${s.packs || 0}`;
+    $('openpack').textContent = `🃏 Open pack (${G.PACK_SIZE} cards): ${fmt(G.D(pc))} XP`; $('openpack').disabled = (s.xp || 0) < pc;
+    const own = G.CARDS.filter(c => s.cards[c.id]); $('colsum').textContent = `Collection ${own.length}/${G.CARDS.length}`;
+    const key = JSON.stringify(s.cards); if ($('collection').dataset.k !== key) { $('collection').dataset.k = key; $('collection').innerHTML = own.map(c => cardHtml(c.id)).join(''); }
+  }
   if (!$('achmodal').hidden) {
     $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toNumber().toFixed(2)} all production)`;
     $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
@@ -277,7 +290,9 @@ function renderInner() {
     } else {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
-      $('d' + id).textContent = `${lvl ? `⏩ x${fmt(G.Decimal.pow(2, lvl))} speed · ` : ''}next x2 at ${fmt(G.nextMilestone(s, i, k))}`;
+      const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
+      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl} · next at ${fmt(G.nextMilestone(s, i, k))} (+${tl + 1} XP)`;
+      $('r' + id).style.setProperty('--p', (100 * G.tierProgress(s, i, k)).toFixed(1) + '%');
       const P = G.rateParts(s, i, k);
       const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');

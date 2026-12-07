@@ -116,3 +116,14 @@ button * { pointer-events: none; }
 .row .buy .pb{height:4px;margin-top:3px}.row .buy .pb em{display:none}
 
 .wide-modal details.sec{border-top:1px solid #333;padding:.3rem 0}.wide-modal details.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}.wide-modal details.sec>summary::before{content:"▸";color:#888}.wide-modal details.sec[open]>summary::before{content:"▾"}.wide-modal details.sec>summary h3{display:inline;margin:.3rem 0}.wide-modal details.sec>summary .mult{font-size:.9rem}
+
+.row .ico{border:0;background:conic-gradient(#e8c547 var(--p,0%),#333 0);padding:4px;box-sizing:border-box}
+.row .ico .ie{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3b4252,#1f232b);display:flex;align-items:center;justify-content:center}
+.cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.5rem;margin:.5rem 0}
+.gcard{background:#1a1d24;border:2px solid #777;border-radius:10px;padding:.4rem;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;position:relative}
+.gcard.rare{border-color:#5b8cff;box-shadow:0 0 10px #5b8cff55}.gcard.up{animation:glow 1s ease-in-out 3;border-color:#e8c547}
+@keyframes glow{50%{box-shadow:0 0 18px #e8c547}}
+.gcard img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:6px;filter:saturate(.9)}
+.gcard b{font-size:.85rem}.gcard small{font-size:.7rem;color:#aaa}.gcard .lv{position:absolute;top:8px;left:8px;background:#000c;color:#e8c547;font-weight:700;border-radius:6px;padding:0 .3rem;font-size:.75rem}
+.gcard .ef{color:#ccc}
+#cardsbtn.ready{background:#7a4dd8;animation:glow 1.5s infinite}.tab.canbuy{outline:2px solid #e8c547;animation:glow 1.5s infinite}

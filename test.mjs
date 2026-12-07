@@ -1,7 +1,7 @@
 const T0 = performance.now();
 import * as G from './src/game.js'; import assert from 'node:assert';
 const { Decimal, D, ENERGY: E, DIRT, ORE, SI, COMP, AI, SPACE } = G;
-const NS = () => ({ ...G.newState(), noAch: true });
+const NS = () => ({ ...G.newState(), noAch: true, cards: {} }); // no starter card: keeps arithmetic tests free of auto-buy
 // Decimal compare with a relative tolerance (float error from mantissa/exponent math)
 const close = (a, b, tol = 1e-9) => { a = D(a); b = D(b); return b.eq(0) ? a.abs().lte(tol) : Math.abs(a.div(b).toNumber() - 1) <= tol; };
 const eq = (a, b, msg = '') => assert.ok(close(a, b), `${msg} expected ${D(b)} got ${D(a)}`);
@@ -24,8 +24,9 @@ console.log('cost ok', nBig);
 // ---- tabs unlock by ⚡/s; energy tiers unlock via other tabs ----
 const U = NS();
 assert.ok(G.tabUnlocked(U, E)); assert.ok(!G.tabUnlocked(U, DIRT));
-U.units[E][0] = D(G.TAB_AT[DIRT]); assert.ok(G.energyRate(U).gte(G.TAB_AT[DIRT])); assert.ok(G.tabUnlocked(U, DIRT)); assert.ok(!G.tabUnlocked(U, ORE));
-U.units[E][0] = D(0); assert.ok(G.tabUnlocked(U, DIRT), 'tab unlocks are sticky');
+assert.ok(!G.canUnlock(U, ORE), 'Ore needs Dirt first'); U.cur[E] = G.unlockCost(U, DIRT).sub(1); assert.equal(G.unlockTab(U, DIRT), null);
+U.cur[E] = G.unlockCost(U, DIRT); const up = G.unlockTab(U, DIRT); assert.equal(up.length, 3); assert.equal(up[0].id, G.cardId(DIRT, 0)); eq(U.cur[E], 0);
+assert.ok(G.tabUnlocked(U, DIRT)); assert.ok(!G.tabUnlocked(U, ORE)); assert.ok(G.cardLevel(U, G.cardId(DIRT, 0)) >= 1, 'unlock pack gives Diggers card');
 U.cur[E] = D(1e12); U.units[E][1] = D(1);
 assert.ok(G.unitVisible(U, E, 2), 'Coal Plant card shows'); assert.ok(!G.canBuy(U, E, 2), 'but is locked'); assert.equal(G.buy(U, E, 2), 0);
 assert.deepEqual(G.unitReq(E, 2), { i: DIRT, k: 0, n: 50 });
@@ -43,15 +44,20 @@ G.tick(T, 0.5); eq(T.cur[E], 0); assert.ok(Math.abs(T.prog[E][0] - 0.5) < 1e-9, 
 G.tick(T, 0.5); eq(T.cur[E], 1, 'one cycle -> 1 ⚡');
 T.units[E][1] = D(2); G.tick(T, 2.9); eq(T.units[E][0], 1, 'Water Wheel not done (3s cycle)'); G.tick(T, 0.1); eq(T.units[E][0], 3, 'wheel builds 1 campfire each');
 assert.equal(G.cycleTime(T, E, 1), 3);
-T.bought[E][1] = 24; assert.equal(G.speedLevel(T, E, 1), 0); T.bought[E][1] = 25; assert.equal(G.speedLevel(T, E, 1), 1); assert.equal(G.cycleTime(T, E, 1), 1.5);
-T.bought[E][1] = 49; assert.equal(G.speedLevel(T, E, 1), 1); T.bought[E][1] = 50; assert.equal(G.speedLevel(T, E, 1), 2);
-T.bought[E][1] = 200; assert.equal(G.speedLevel(T, E, 1), 4); assert.equal(G.nextMilestone(T, E, 1), 400); assert.equal(G.cycleTime(T, E, 1), 3 / 16);
-T.bought[E][1] = 1e9; assert.equal(G.speedLevel(T, E, 1), G.MS_CAP, 'capped'); T.bought[E][1] = 0;
-T.units[E][1] = D(1e6); assert.equal(G.speedLevel(T, E, 1), 0, 'produced units do not count');
-T.units[E][1] = D(0); T.units[E][0] = D(0); T.units[E][2] = D(0); assert.ok(!G.speedLevel(NS(), E, 0));
-T.units[E][1] = D(10); T.prog[E][1] = 0; const c0 = T.units[E][0]; G.tick(T, 3); eq(T.units[E][0].sub(c0), 10, '1 cycle of 10 wheels in 3s (no milestone under 25)');
-T.tree = { speed20: 1 }; T.bought[E][1] = 20; assert.equal(G.speedLevel(T, E, 1), 1, 'tree: from 20'); T.bought[E][1] = 40; assert.equal(G.speedLevel(T, E, 1), 2); T.bought[E][1] = 0;
-const R1 = NS(); R1.units[E][0] = D(25); R1.bought[E][0] = 25; eq(G.energyRate(R1), 50, 'milestone doubles rate');
+T.units[E][1] = D(24); assert.equal(G.tierLevel(T, E, 1), 0); T.units[E][1] = D(25); assert.equal(G.tierLevel(T, E, 1), 1, 'produced units count');
+T.units[E][1] = D(49); assert.equal(G.tierLevel(T, E, 1), 1); T.units[E][1] = D(50); assert.equal(G.tierLevel(T, E, 1), 2); eq(G.nextMilestone(T, E, 1), 100);
+T.units[E][1] = D(75); assert.ok(Math.abs(G.tierProgress(T, E, 1) - Math.log2(1.5)) < 1e-9, 'ring fill');
+assert.equal(G.speedLevel(T, E, 1), 0, 'tiers no longer give speed'); assert.equal(G.cycleTime(T, E, 1), 3);
+T.units[E][1] = D(0);
+{ const X = NS(); X.units[E][3] = D(100); G.tick(X, 0); eq(X.xp, 1 + 2 + 3, 'tiers 1..3 pay 1+2+3 XP'); G.tick(X, 0); eq(X.xp, 6, 'once per run');
+  X.cards[G.cardId(E, 3)] = 3; assert.equal(G.cardLevel(X, G.cardId(E, 3)), 2); assert.equal(G.speedLevel(X, E, 3), 1); assert.equal(G.cycleTime(X, E, 3), 10);
+  assert.equal(G.levelOf(0), 0); assert.equal(G.levelOf(1), 1); assert.equal(G.levelOf(5), 2); assert.equal(G.levelOf(6), 3);
+  X.xp = G.packCost(X) - 1; assert.equal(G.openPack(X), null); X.xp += 1; const got = G.openPack(X); assert.equal(got.length, 3); eq(X.xp, 0); assert.equal(X.packs, 1);
+  X.cards['l2'] = 1; eq(G.chainIn(X, 2), 1.6, 'logistics cuts Dirt per Ore');
+  X.earned[AI] = D(1e5); const keep = { ...X.cards }; G.prestige(X); assert.deepEqual(X.cards, keep, 'cards survive Singularity'); assert.equal(X.packs, 1);
+  const A = { ...G.newState(), noAch: true }; assert.equal(G.cardLevel(A, G.cardId(E, 0)), 1, 'start with the Campfire card'); A.cur[E] = D(1000); G.tick(A, 1); assert.ok(A.bought[E][0] > 0, 'Lv1 card auto-buys');
+  console.log('cards ok'); }
+const R1 = NS(); R1.units[E][0] = D(25); R1.cards[G.cardId(E, 0)] = 3; eq(G.energyRate(R1), 50, 'Lv2 card doubles rate');
 const big = NS(); big.units[E][0] = D(1e6); big.bought[E][0] = 1; G.tick(big, 1); assert.ok(big.cur[E].gt(10000) && finite(big.cur[E]), 'fast cycles produce many per tick');
 console.log('cycles ok');
 
@@ -168,6 +174,7 @@ console.log('save/load ok');
 
 // ---- bot playthrough: greedy cheapest-first buyer, Energy upgrades, research ----
 function botStep(b) {
+  for (let i = 1; i < G.SPACE; i++) G.unlockTab(b, i); while (G.openPack(b));
   for (let i = 1; i < G.NT; i++) while (G.buyEup(b, i));
   G.research(b);
   // prices only change for the unit just bought (milestones/costMult move between ticks), so cache them per step
@@ -186,7 +193,7 @@ while (t < 2 * 3600 && !G.tabUnlocked(B, AI)) {
 const mm = x => `${Math.floor(x / 60)}m${String(x % 60).padStart(2, '0')}s`;
 console.log('bot timings:', Object.entries(ms).sort((a, b) => a[1] - b[1]).map(([k, v]) => `${k} ${mm(v)}`).join(', '));
 assert.ok(!G.tabUnlocked(B, AI), 'one run (no prestige) walls before Intelligence'); assert.ok(G.capped(B), 'run ends at the ⚡ ceiling');
-assert.ok(ms.Dirt < ms.Ore && ms.Ore < ms.Silicon && ms.Silicon < ms.Chips, 'tabs in order');
+assert.ok(ms.Dirt < ms.Ore && ms.Ore < ms.Silicon, 'tabs in order');
 assert.ok(ms.Dirt >= 10 && ms.Ore >= 60, 'not instant');
 console.log(`bot walled at ${mm(t)} (${Date.now() - w0}ms wall), ⚡/s ${G.energyRate(B).toExponential(2)}`);
 

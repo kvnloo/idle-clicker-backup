@@ -69,6 +69,8 @@ export function buy(s, i, k, want = 1) {
 // ---- production chain: Dirt -> Ore -> Silicon -> Chips -> Compute -> Intelligence -> Stars ----------
 // Making 1 Ore consumes 2 Dirt, 1 Silicon consumes 2 Ore, ... Output is capped by the input you hold.
 export const CHAIN_IN = 2;
+// Logistics cards cut it: x0.8 per level
+export const chainIn = (s, i) => CHAIN_IN * 0.8 ** cardLevel(s, 'l' + i);
 export const chainSrc = i => (i > DIRT && i < NT ? i - 1 : -1);
 export const isStarved = (s, i) => !!(s.starved && s.starved[i]);
 
@@ -79,13 +81,28 @@ export const perCycle = () => 1;
 // Speed milestones: owning 25, 250, 2500, ... (20, 200, ... with the tree node) each halve the cycle.
 // Counted on ALL units owned, bought or built by the tier below (AdVenture Ages style); capped.
 export const msStep = s => (treeLvl(s, 'speed20') ? 20 : 25);
-// Counted on units you BOUGHT (25, 50, 100, 200, ...) so the cascade can't speed itself up; capped at 10.
-export const MS_CAP = 10;
-export function speedLevel(s, i, k) {
-  const b = s.bought[i][k], st = msStep(s); if (b < st) return 0;
-  return Math.min(MS_CAP, Math.floor(Math.log2(b / st) + 1e-9) + 1);
+// ---- unit tiers -> XP (AdVenture Ages style) -----------------------------------------------------------
+// Tier t is reached at 25 x 2^(t-1) units OWNED (bought or produced). Reaching tier t the first time in a run
+// pays t XP. XP buys card packs; cards give the speed (see CARDS).
+export function tierLevel(s, i, k) {
+  const u = D(s.units[i][k]), st = msStep(s); if (u.lt(st)) return 0;
+  return Math.floor(u.div(st).log10() / Math.log10(2) + 1e-9) + 1;
 }
-export const nextMilestone = (s, i, k) => msStep(s) * 2 ** speedLevel(s, i, k);
+export const nextMilestone = (s, i, k) => pw(2, tierLevel(s, i, k)).mul(msStep(s));
+// 0..1 progress from the current tier to the next (log scale between doublings) — drawn as the ring.
+export function tierProgress(s, i, k) {
+  const u = D(s.units[i][k]), st = msStep(s), t = tierLevel(s, i, k);
+  if (t === 0) return Math.min(1, u.div(st).toNumber());
+  return Math.min(1, Math.max(0, u.div(st).log10() / Math.log10(2) - (t - 1)));
+}
+function awardXP(s) {
+  for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) {
+    const t = tierLevel(s, i, k), seen = s.tierSeen[i][k];
+    if (t > seen) { s.xp = (s.xp || 0) + (t * (t + 1) - seen * (seen + 1)) / 2; s.tierSeen[i][k] = t; }
+  }
+}
+// speed now comes only from that unit's common card: x2 per card level above 1
+export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
 export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k); };
 
 // ---- unlocks --------------------------------------------------------------------------------------------
@@ -112,11 +129,22 @@ export const unitUnlocked = (s, i, k) => reqMet(s, unitReq(i, k));
 // Resource tabs open in order once Energy production reaches these ⚡/s. Space comes from research or Intelligence.
 export const TAB_AT = [0, 20, 3e6, 1e14, 1e22, 1e32, 1e43];
 export const SPACE_INTEL = 1e6;
+// Unlock packs: pay ⚡ to open the next resource tab; it comes with a free pack of that tab's founder cards.
+export const unlockCost = (s, i) => new Decimal(TAB_AT[i]).mul(50).mul(costMult(s));
+export const canUnlock = (s, i) => i > ENERGY && i < SPACE && !s.tabSeen[i] && tabUnlocked(s, i - 1) && s.cur[ENERGY].gte(unlockCost(s, i));
+export function unlockTab(s, i, rng = Math.random) {
+  if (!canUnlock(s, i)) return null;
+  s.cur[ENERGY] = fix(s.cur[ENERGY].sub(unlockCost(s, i))); s.tabSeen[i] = true;
+  const pool = CARDS.filter(c => c.rarity === 'common' && c.i === i && c.k < 3), got = [];
+  for (let n = 0; n < PACK_SIZE; n++) { const c = n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
+    const b = cardLevel(s, c.id); s.cards[c.id] = (s.cards[c.id] || 0) + 1; got.push({ id: c.id, up: cardLevel(s, c.id) > b, level: cardLevel(s, c.id) }); }
+  return got;
+}
 export function tabUnlocked(s, i) {
   if (i === ENERGY || s.tabSeen[i]) return true;
   let ok;
   if (i === SPACE) ok = s.found.includes('space') || s.earned[AI].gte(SPACE_INTEL);
-  else ok = tabUnlocked(s, i - 1) && energyRate(s).gte(TAB_AT[i]);
+  else ok = false; // resource tabs open by buying their unlock pack (unlockTab)
   if (ok) s.tabSeen[i] = true;
   return !!ok;
 }
@@ -233,6 +261,7 @@ export function prestige(s) {
   fresh.legacy = D(s.legacy).add(gain); fresh.legacyTotal = D(s.legacyTotal).add(gain);
   fresh.prestiges = (s.prestiges || 0) + 1;
   fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) };
+  fresh.cards = { ...(s.cards || {}) }; fresh.xp = s.xp || 0; fresh.packs = s.packs || 0; // cards & XP are permanent
   // ad rewards were paid for with real attention: they survive a Singularity
   fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
   fresh.lastAd = s.lastAd || 0; fresh.freeResearchAt = s.freeResearchAt || 0;
@@ -246,7 +275,7 @@ export function prestige(s) {
 const c = v => () => new Decimal(v);
 export const TREE = [
   { id: 'head',     name: 'Head Start',      desc: 'Start every run with 1,000 ⚡',                       max: 1,  cost: c(2) },
-  { id: 'speed20',  name: 'Assembly Lines',  desc: 'Speed milestones start at 20 owned instead of 25',       max: 1,  cost: c(8) },
+  { id: 'speed20',  name: 'Assembly Lines',  desc: 'Unit tiers (XP) start at 20 owned instead of 25',       max: 1,  cost: c(8) },
   { id: 'power',    name: 'Grid Capacity',   desc: '+50 max Power per level',                             max: 10, cost: l => pw(2, l).mul(2) },
   { id: 'cheapR',   name: 'Open Research',   desc: 'AI Research costs x0.5',                              max: 1,  cost: c(5) },
   { id: 'compound', name: 'Compound Interest', desc: 'All production x2 per level',                       max: Infinity, cost: l => pw(10, l).mul(10) },
@@ -317,8 +346,8 @@ export const ACHIEVEMENTS = [
   ['comp', '🖥️ Online', 'Produce Compute', s => s.earned[COMP].gte(1)],
   ['intel', '🧠 It Thinks', 'Produce Intelligence', s => s.earned[AI].gte(1)],
   ['comp1m', '💾 Big Iron', 'Make 1M Compute in one run', s => s.earned[COMP].gte(1e6)],
-  ['speed', '⏩ Faster!', 'Reach a speed milestone', s => s.units.some((r, i) => r.some((_, k) => speedLevel(s, i, k) >= 1))],
-  ['speed8', '🏎️ Blur', 'Reach 8 speed milestones on one unit', s => s.units.some((r, i) => r.some((_, k) => speedLevel(s, i, k) >= 8))],
+  ['speed', '⏩ Tier Up', 'Reach a unit tier (25 owned)', s => s.units.some((r, i) => r.some((_, k) => tierLevel(s, i, k) >= 1))],
+  ['speed8', '🏎️ Blur', 'Reach tier 8 on one unit', s => s.units.some((r, i) => r.some((_, k) => tierLevel(s, i, k) >= 8))],
   ['eup', '🔌 Plugged In', 'Buy an Energy upgrade', s => s.eup.some(x => x > 0)],
   ['eup10', '🔋 Overcharged', 'Own 10 Energy upgrades', s => s.eup.reduce((a, b) => a + b, 0) >= 10],
   ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses', s => MILESTONES.filter(m => msReached(s, m)).length >= 5],
@@ -348,7 +377,8 @@ export function newState() {
   return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), prog: grid(0), seen: grid(false),
     tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
     power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0,
-    pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0 };
+    pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0,
+    tierSeen: grid(0), xp: 0, packs: 0, cards: { [cardId(ENERGY, 0)]: 1 }, autoAcc: 0 };
 }
 // Soft-lock guard: nothing making ⚡ and can't afford a Campfire -> top up to one Campfire.
 export function unstick(s) {
@@ -389,7 +419,7 @@ function produce(s, i, dt) {
     if (k === 0) {
       // Chain cost: each unit of this tab's resource is made from CHAIN_IN of the previous tab's resource.
       let made = out; const src = chainSrc(i);
-      if (src >= 0) { const can = s.cur[src].div(CHAIN_IN).floor(); (s.starved || (s.starved = {}))[i] = made.gt(can); if (made.gt(can)) made = can; s.cur[src] = fix(s.cur[src].sub(made.mul(CHAIN_IN))); }
+      if (src >= 0) { const ci = chainIn(s, i), can = s.cur[src].div(ci).floor(); (s.starved || (s.starved = {}))[i] = made.gt(can); if (made.gt(can)) made = can; s.cur[src] = fix(s.cur[src].sub(made.mul(ci))); }
       s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made);
     }
     else s.units[i][k - 1] = s.units[i][k - 1].add(out);
@@ -400,6 +430,7 @@ function settle(s) {
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
   unstick(s);
+  awardXP(s);
   checkAchievements(s);
 }
 export function catchUp(s, now = Date.now()) {
@@ -496,6 +527,7 @@ export function autoBuyOnce(s, i) {
   return best ? buy(s, i, best.k, 1) : 0;
 }
 function autoBuy(s, dt) {
+  cardAuto(s, dt);
   if (!s.sensor || !s.sensor.some(Boolean)) { s.sensorAcc = 0; return; }
   s.sensorAcc = (s.sensorAcc || 0) + dt; const n = Math.min(60, Math.floor(s.sensorAcc)); s.sensorAcc -= Math.floor(s.sensorAcc);
   for (let r = 0; r < n; r++) for (let i = 0; i < NT; i++) if (s.sensor[i] && s.sensorOn[i] && tabUnlocked(s, i)) autoBuyOnce(s, i);
@@ -520,6 +552,8 @@ export function load(raw) {
   s.tree = cleanTree(raw.tree); s.ach = cleanAch(raw.ach);
   s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
   s.sensorAcc = Math.min(1, num(raw.sensorAcc));
+  s.tierSeen = rows(raw.tierSeen, x => Math.floor(num(x)), 0); s.xp = num(raw.xp); s.packs = Math.floor(num(raw.packs));
+  s.cards = cleanCards(raw.cards); if (!s.cards[cardId(ENERGY, 0)]) s.cards[cardId(ENERGY, 0)] = 1;
   s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
   s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
   s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
@@ -532,6 +566,7 @@ export function load(raw) {
   return s;
 }
 const cleanTree = t => { const o = {}; if (t && typeof t === 'object') for (const n of TREE) { const l = Math.floor(num(t[n.id])); if (l > 0) o[n.id] = Math.min(l, n.max); } return o; };
+const cleanCards = c => { const o = {}; if (c && typeof c === 'object') for (const x of CARDS) { const n = Math.floor(num(c[x.id])); if (n > 0) o[x.id] = n; } return o; };
 const cleanPw = p => { const o = {}; if (p && typeof p === 'object') for (const [id, P] of Object.entries(POWERS)) { const l = Math.floor(num(p[id])); if (l > 0) o[id] = Math.min(l, P.max); } return o; };
 const cleanAch = a => { const o = {}; if (a && typeof a === 'object') for (const x of ACHIEVEMENTS) if (a[x.id]) o[x.id] = a[x.id]; return o; };
 // Old (Money/Land) saves: fresh run, keeping only achievements, Legacy, prestige count and the Legacy tree.
@@ -543,4 +578,53 @@ export function migrate(old) {
   s.prestiges = Math.floor(num(old.prestiges));
   applyHeadStart(s);
   return s;
+}
+
+// ---- cards (AdVenture Ages style): XP buys packs, copies level cards up. Cards and XP survive Singularity. ----
+// Common "founder" cards: one per unit. Level 1 = that unit auto-buys; each level above 1 = x2 speed.
+// Rare "logistics" cards: one per resource tab from Ore on; each level cuts the input it eats x0.8 (2 Dirt per Ore -> 1.6 -> 1.28 ...).
+export const PEOPLE = [['Steve Jobs','steve_jobs.jpg'],['Bill Gates','bill_gates.jpg'],['Steve Wozniak','steve_wozniak.jpg'],['Larry Page','larry_page.jpg'],
+  ['Sergey Brin','sergey_brin.jpg'],['Mark Zuckerberg','mark_zuckerberg.jpg'],['Sam Altman','sam_altman.jpg'],['Elon Musk','elon_musk.jpg'],
+  ['Gordon Moore','gordon_moore.png'],['Robert Noyce','robert_noyce.png'],['Bill Hewlett','william_redington_hewlett.jpg'],['Larry Ellison','larry_ellison.png'],
+  ['Satya Nadella','satya_nadella.jpg'],['Sundar Pichai','sundar_pichai.jpg'],['Geoffrey Hinton','geoffrey_hinton.jpg'],['Andrej Karpathy','andrej_karpathy.png'],
+  ['Ilya Sutskever','ilya_sutskever.jpg'],['Peter Thiel','peter_thiel.jpg'],['Marc Andreessen','marc_andreessen.jpg'],['Reid Hoffman','reid_hoffman.jpg'],
+  ['Susan Wojcicki','susan_wojcicki.jpg'],['Marissa Mayer','marissa_mayer.jpg'],['Jack Dorsey','jack_dorsey.jpg'],['Brian Chesky','brian_chesky.jpg']];
+const LOGI = [['Tim Cook','tim_cook.jpg'],['Morris Chang','morris_chang.jpg'],['Andy Grove','andy_grove.jpg'],['Lisa Su','lisa_su.jpg'],
+  ['Jensen Huang','jensen_huang.jpg'],['Jeff Bezos','jeff_bezos.jpg'],['Elon Musk','elon_musk.jpg']];
+export const cardId = (i, k) => `c${i}_${k}`;
+export const CARDS = [
+  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = PEOPLE[(i * 12 + k) % PEOPLE.length];
+    return { id: cardId(i, k), rarity: 'common', i, k, who, img, title: `${who} · ${u}`, desc: `Lv1: auto-buys ${u}. Each level after: ${u} x2 speed` }; })),
+  ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [who, img] = LOGI[n % LOGI.length];
+    return { id: 'l' + i, rarity: 'rare', i, who, img, title: `${who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),
+];
+export const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
+// copies needed for level L: 1, 3, 6, 10, ... (L-th level costs L more copies)
+export const levelOf = n => Math.floor((Math.sqrt(8 * n + 1) - 1) / 2 + 1e-9);
+export const copiesFor = L => L * (L + 1) / 2;
+export const cardLevel = (s, id) => levelOf((s.cards && s.cards[id]) || 0);
+export const packCost = s => Math.floor(10 * 1.35 ** (s.packs || 0));
+export const PACK_SIZE = 3, RARE_CHANCE = 0.15;
+export function cardPool(s) {
+  const common = CARDS.filter(c => c.rarity === 'common' && unitVisible(s, c.i, c.k));
+  const rare = CARDS.filter(c => c.rarity === 'rare' && tabUnlocked(s, c.i));
+  return { common, rare };
+}
+export function openPack(s, rng = Math.random) {
+  const c = packCost(s); if ((s.xp || 0) < c) return null;
+  const { common, rare } = cardPool(s); if (!common.length) return null;
+  s.xp -= c; s.packs = (s.packs || 0) + 1; const got = [];
+  for (let n = 0; n < PACK_SIZE; n++) {
+    const list = rare.length && rng() < RARE_CHANCE ? rare : common, card = list[Math.floor(rng() * list.length)];
+    const before = cardLevel(s, card.id); s.cards[card.id] = (s.cards[card.id] || 0) + 1;
+    got.push({ id: card.id, up: cardLevel(s, card.id) > before, level: cardLevel(s, card.id) });
+  }
+  return got;
+}
+// Level-1 common cards auto-buy their unit: once a second, as many as 10% of current ⚡ affords.
+function cardAuto(s, dt) {
+  s.autoAcc = (s.autoAcc || 0) + dt; const n = Math.min(60, Math.floor(s.autoAcc)); s.autoAcc -= n;
+  if (!n) return;
+  for (const id in s.cards) { const c = CARD[id]; if (!c || c.rarity !== 'common' || cardLevel(s, id) < 1 || !canBuy(s, c.i, c.k)) continue;
+    for (let r = 0; r < n; r++) { const m = maxAfford(s, c.i, c.k, s.cur[ENERGY].mul(0.1)); if (m > 0) buy(s, c.i, c.k, m); else break; } }
 }

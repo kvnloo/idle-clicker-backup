@@ -529,9 +529,9 @@ export const luckyChance = s => Math.min(0.5, 0.02 * powerLvl(s, 'micro'));
 export const luckyMult = s => new Decimal(1 + 9 * luckyChance(s));
 // Compute — Data Centers
 export const dcMult = s => 1 + 0.25 * powerLvl(s, 'dc');
-// Ore — Steel Drill: pay 60s of Ore income (min 100 Ore) to warp one tab 30 min (+10/level) ahead; 10 min cooldown.
+// Ore — Steel Drill: pay a fixed 100 x 10^level Ore (set by drill level, not income) to warp one tab 30 min (+10/level) ahead; 10 min cooldown.
 export const DRILL_CD = 600;
-export const drillCost = s => Decimal.max(100, resRate(s, ORE).mul(60));
+export const drillCost = s => pw(10, powerLvl(s, 'drill')).mul(100);
 export const drillSec = s => 1800 + 600 * powerLvl(s, 'drill');
 export function useDrill(s, i) {
   if (!tabUnlocked(s, ORE) || !tabUnlocked(s, i) || cooldownLeft(s, 'drill') > 0) return false;

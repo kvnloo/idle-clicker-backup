@@ -63,7 +63,7 @@ const save = () => { s.t = Date.now(); localStorage.setItem(KEY, G.serialize(s))
 const act = f => () => { f(); render(); save(); };
 
 const DEV = new URLSearchParams(location.search).get('dev') === '1';
-if (DEV) setTimeout(() => { window.G = G; window.S = s; window.R = render; }, 0); // dev console hooks
+if (DEV) setTimeout(() => { window.G = G; Object.defineProperty(window, 'S', { get: () => s }); window.R = render; }, 0); // dev console hooks
 const el = (tag, props = {}, parent) => { const e = Object.assign(document.createElement(tag), props); if (parent) parent.appendChild(e); return e; };
 const setHTML = (e, h) => { if (e._h !== h) { e._h = h; e.innerHTML = h; } };
 function note(title, body) {

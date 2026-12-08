@@ -130,7 +130,7 @@ $('menu').onclick = () => openModal('setmodal');
 $('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (all-time Legacy multiplies all production, permanently)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 el('button', { id: 'treeall', className: 'wide', textContent: '⬆ Buy all affordable Legacy upgrades (cheapest first)', onclick: act(() => G.buyAllTree(s)) }, $('tree'));
 for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', onclick: act(() => G.buyTree(s, n.id)) }, $('tree'));
-$('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; save(); render(); } };
+$('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
 
 // ---- footer: the current tab's Energy upgrade + power, Power abilities, buy amount ----
 for (const a of G.ABILITIES) el('button', { id: 'ab_' + a.id, onclick: act(() => G.useAbility(s, a.id)) }, $('abilities'));
@@ -180,7 +180,57 @@ const reqText = r => !G.reqKnown(s, r) ? '🔒 Locked' : r.tab != null ? `🔒 N
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `🃏 unlock pack: ${fmt(G.unlockCost(s, i))} ⚡ (click the tab)`;
 const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `🃏 ${fmt(G.unlockCost(s, i))} ⚡`;
 
-function render() { try { renderInner(); } catch (e) { console.error(e); } }
+function render() { try { renderInner(); tutorial(); } catch (e) { console.error(e); } }
+// ---- first-play helper: one tip at a time, pointing at the thing to do, shown when it first matters ----
+const TUT_KEY = 'dta-tutorial';
+let tutDone = (() => { try { return JSON.parse(localStorage.getItem(TUT_KEY)) || {}; } catch { return {}; } })();
+const tutSave = () => localStorage.setItem(TUT_KEY, JSON.stringify(tutDone));
+const anyCard = () => Object.keys(s.cards || {}).length > 0;
+const firstClaim = () => document.querySelector('.pane:not([hidden]) .ico.claim') || document.querySelector('.ico.claim');
+const TUTORIAL = [
+  { id: 'buy', tab: 0, sel: () => $('b0_0'), when: () => s.units[0][0].lt(1), done: () => s.units[0][0].gte(1),
+    text: '🔥 Welcome! Everything runs on ⚡ Energy. <b>Buy your first Campfire.</b>' },
+  { id: 'tap', tab: 0, sel: () => $('cy0_0'), when: () => s.units[0][0].gte(1) && !G.isAuto(s, 0, 0), done: () => s.earned[0].gte(3) || G.isAuto(s, 0, 0),
+    text: '👆 Units only work when you tap them, until you own their card. <b>Tap the bar</b> to run one cycle and make ⚡.' },
+  { id: 'tier', sel: firstClaim, when: () => G.totalPending(s) > 0, done: () => (s.xp || 0) > 0 || (s.pullsTotal || 0) > 0,
+    text: '⭐ The ring around a unit fills as you own more (25, 50, 100…). <b>Gold ring = a new tier: tap the orb to claim XP.</b>' },
+  { id: 'pull', sel: () => $('cardsbtn'), when: () => G.readyPulls(s) > 0, done: () => (s.pullsTotal || 0) > 0,
+    text: '🃏 Enough XP for a card pull! <b>Click here to open 3 cards.</b>' },
+  { id: 'cards', sel: () => $('cardsbtn'), when: () => anyCard(), ack: true,
+    text: '⚙️ Each card is a person tied to one unit. <b>1 copy = that unit runs on its own.</b> More copies level it up: every level doubles its speed. Click 🃏 any time to see every card and who it belongs to.' },
+  { id: 'tab', sel: () => $('tab' + G.nextTab(s)), when: () => G.nextTab(s) > 0 && G.nextTab(s) < G.SPACE && G.canUnlock(s, G.nextTab(s)), done: () => s.tabSeen[1],
+    text: '🔓 You can afford a new resource! <b>Click the glowing tab</b> to unlock it (it comes with a card).' },
+  { id: 'chain', sel: () => $('tab2'), when: () => s.tabSeen[2], ack: true,
+    text: '⛓️ Resources chain: each Ore eats 2 Dirt, each Silicon eats 2 Ore, and so on. Keep the tab below stocked or output gets capped. Rare 🚚 logistics cards cut that cost.' },
+  { id: 'eup', tab: 1, sel: () => $('eup1'), when: () => s.tabSeen[1] && s.cur[1].gte(G.eupCost(s, 1)), done: () => s.eup[1] > 0,
+    text: '🔌 Spend a resource on an <b>Energy upgrade</b>: ⚡ x2. Each one costs a lot more than the last.' },
+  { id: 'ceiling', sel: () => $('erate'), when: () => G.capped(s), ack: true,
+    text: '🧱 You hit the ⚡ ceiling: past it, growth is square-rooted. Time to think about a Singularity.' },
+  { id: 'prestige', sel: () => $('menu'), when: () => G.prestigeGain(s).gte(1), ack: true,
+    text: '♾️ <b>Singularity</b> (in ☰) resets this run for Legacy, a permanent production boost. Your cards and XP stay. Each run gets further.' },
+];
+let tutEl = null, tutTarget = null;
+function tutorial() {
+  if (tutDone.__skip) return hideTut();
+  for (const t of TUTORIAL) if (!tutDone[t.id] && t.done && t.done()) { tutDone[t.id] = 1; tutSave(); }
+  const step = TUTORIAL.find(t => !tutDone[t.id] && t.when());
+  if (!step || (step.tab != null && tab !== step.tab)) return hideTut();
+  const target = step.sel(); if (!target || !target.offsetParent) return hideTut();
+  if (!tutEl) tutEl = el('div', { className: 'tut' }, document.body);
+  if (tutEl.dataset.id !== step.id) {
+    tutEl.dataset.id = step.id;
+    tutEl.innerHTML = `<div class="tut-arrow"></div><p>${step.text}</p><div class="tut-btns">${step.ack ? '<button class="tut-ok">Got it</button>' : ''}<button class="tut-skip off">Skip tutorial</button></div>`;
+    tutEl.querySelector('.tut-skip').onclick = () => { tutDone.__skip = 1; tutSave(); hideTut(); };
+    const ok = tutEl.querySelector('.tut-ok'); if (ok) ok.onclick = () => { tutDone[step.id] = 1; tutSave(); render(); };
+  }
+  if (tutTarget !== target) { if (tutTarget) tutTarget.classList.remove('tut-hl'); tutTarget = target; target.classList.add('tut-hl'); }
+  const r = target.getBoundingClientRect(), w = Math.min(340, innerWidth - 20), below = r.top < innerHeight * 0.55;
+  const left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
+  Object.assign(tutEl.style, { width: w + 'px', left: left + 'px', top: below ? (r.bottom + 14) + 'px' : '', bottom: below ? '' : (innerHeight - r.top + 14) + 'px' });
+  tutEl.classList.toggle('up', !below);
+  tutEl.querySelector('.tut-arrow').style.left = Math.max(12, Math.min(w - 24, r.left + r.width / 2 - left - 8)) + 'px';
+}
+function hideTut() { if (tutEl) { tutEl.remove(); tutEl = null; } if (tutTarget) { tutTarget.classList.remove('tut-hl'); tutTarget = null; } }
 function renderInner() {
   while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); const a = G.ACHIEVEMENTS.find(x => x.id === id); if (a) { toast(a); track('ach', { id }); } }
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }

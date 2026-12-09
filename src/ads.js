@@ -46,7 +46,7 @@ const sim = {
   }),
 };
 
-// ---- STUB: CrazyGames SDK v3 — untested; written against their documented API. ----
+// ---- CrazyGames SDK v3 — verified 2026-12-09 on localhost (SDK env "local", demo rewarded ad -> rewarded:true). ----
 const crazygames = {
   init: async () => { await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js'); await window.CrazyGames.SDK.init(); },
   ready: () => loaded && !!(window.CrazyGames && window.CrazyGames.SDK),

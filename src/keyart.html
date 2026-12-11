@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>From Dirt to AI — key art</title>
+<!-- Key art / capsule generator for store screenshots. Pure HTML/CSS/SVG + the game's own icon set; no external assets.
+     Open /src/keyart.html?w=1280&h=720 or ?w=616&h=353 and screenshot the page (the stage is drawn at 1280x720 and
+     scaled to cover the requested box). ?tag=0 hides the tagline (tagline is from the STORE_PAGE.md draft). -->
+<link rel="stylesheet" href="theme.css">
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+#box{position:relative;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;font-family:var(--ui);
+  background:radial-gradient(60% 70% at 0% 100%,#ff7a1a66,transparent 60%),radial-gradient(45% 60% at 100% 0%,#3a2a8a66,transparent 65%),
+  linear-gradient(100deg,#2c0f03 0%,#3a1906 12%,#2b1b0d 24%,#1e1f23 36%,#0f2627 48%,#062a1a 60%,#08203f 72%,#1d0b33 85%,#04061a 100%)}
+.layer{position:absolute;inset:0}
+.pcb{opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='%2338d97f' stroke-opacity='.14' stroke-width='1.6'%3E%3Cpath d='M0 24h44l12 12h34l12-12h58M24 0v46l12 12v48l-12 12v42M160 88h-36l-12 12H76M100 160v-30l14-14h46'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-image:linear-gradient(90deg,transparent 35%,#000 55%,#000 68%,transparent 82%);mask-image:linear-gradient(90deg,transparent 35%,#000 55%,#000 68%,transparent 82%)}
+.stars{background-image:radial-gradient(circle,#fff 0 1px,transparent 1.8px),radial-gradient(circle,#cfe0ff 0 .8px,transparent 1.5px),radial-gradient(circle,#fff 0 1.6px,transparent 2.6px);
+  background-size:97px 89px,61px 71px,233px 251px;background-position:3px 9px,25px 33px,50px 80px;-webkit-mask-image:linear-gradient(100deg,transparent 55%,#000 85%);mask-image:linear-gradient(100deg,transparent 55%,#000 85%)}
+.embers{background-image:radial-gradient(circle,#ffd27a 0 1.8px,transparent 3px),radial-gradient(circle,#ff8a2a 0 1.3px,transparent 2.4px),radial-gradient(circle,#ffb347aa 0 3px,transparent 6px);
+  background-size:120px 150px,190px 170px,260px 230px;background-position:10px 40px,80px 100px,40px 10px;filter:drop-shadow(0 0 4px #ff9a2e);-webkit-mask-image:linear-gradient(80deg,#000 10%,transparent 38%);mask-image:linear-gradient(80deg,#000 10%,transparent 38%)}
+.neural{opacity:.55;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='200'%3E%3Cg fill='none' stroke='%23b46dff' stroke-opacity='.3'%3E%3Cpath d='M20 30L90 60L160 20M90 60L70 140L150 120L160 20M70 140L20 180M150 120L210 170M20 30L70 140'/%3E%3C/g%3E%3Cg fill='%23e2c4ff'%3E%3Ccircle cx='20' cy='30' r='2.6'/%3E%3Ccircle cx='90' cy='60' r='3.4'/%3E%3Ccircle cx='160' cy='20' r='2.6'/%3E%3Ccircle cx='70' cy='140' r='3'/%3E%3Ccircle cx='150' cy='120' r='3.4'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-image:linear-gradient(90deg,transparent 62%,#000 78%,transparent 92%);mask-image:linear-gradient(90deg,transparent 62%,#000 78%,transparent 92%)}
+.sun{position:absolute;right:-90px;top:-100px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff8e0,#ffcf6a 30%,#ff8a2a 60%,transparent 72%);box-shadow:0 0 120px 30px #ffb34744;opacity:.9}
+.ring{position:absolute;right:-150px;top:-140px;width:310px;height:310px;border-radius:50%;border:2px dashed #ffd27a55;transform:rotate(-18deg) scaleY(.38)}
+.skyline{position:absolute;left:0;right:0;bottom:0;height:260px}
+.title{position:absolute;left:0;right:0;top:58px;text-align:center}
+.title h1{margin:0;font-family:var(--disp);font-weight:900;font-size:108px;line-height:.98;letter-spacing:.04em;text-transform:uppercase}
+.title h1 span{display:inline-block;background:linear-gradient(180deg,#fffbe8 10%,#ffd27a 45%,#ff8a2a 80%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #3a1503) drop-shadow(0 0 22px #ff8a2a88)}
+.title h1 .ai{background:linear-gradient(180deg,#ffffff 5%,#d9b8ff 45%,#7fd0ff 90%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 4px 0 #1d0b44) drop-shadow(0 0 26px #b46dffaa)}
+.title h1 .to{font-size:.5em;vertical-align:.45em;margin:0 .25em;background:linear-gradient(180deg,#fff,#aab4c8);-webkit-background-clip:text;background-clip:text}
+.title p{margin:18px 0 0;font-weight:700;font-size:27px;letter-spacing:.22em;text-transform:uppercase;color:#f1e6d0;text-shadow:0 2px 0 #000,0 0 14px #000}
+.chain{position:absolute;inset:0}
+.med{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;padding:5px;box-sizing:border-box;
+  background:conic-gradient(from 210deg,var(--hi),var(--acc),var(--lo),var(--acc),var(--hi));box-shadow:0 0 28px color-mix(in srgb,var(--acc) 70%,transparent),0 8px 18px #000c}
+.med .in{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--acc) 45%,#2a2f3a),#07080c 78%);box-shadow:inset 0 2px 4px #ffffff40,inset 0 -5px 10px #000c}
+.med .gi{width:58%;height:58%;stroke-width:1.7;filter:drop-shadow(0 0 6px var(--acc))}
+.med b{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);font:800 14px var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--hi);text-shadow:0 2px 0 #000,0 0 10px #000;white-space:nowrap}
+.vig{background:radial-gradient(120% 100% at 50% 45%,transparent 60%,#000b)}
+</style></head>
+<body><div id="box"><div id="stage">
+  <div class="layer stars"></div><div class="layer neural"></div><div class="layer pcb"></div><div class="layer embers"></div>
+  <div class="ring"></div><div class="sun"></div>
+  <svg class="skyline" viewBox="0 0 1280 260" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="sk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9a2e"/><stop offset=".3" stop-color="#d9693c"/><stop offset=".5" stop-color="#56d6dc"/><stop offset=".62" stop-color="#38d97f"/><stop offset=".75" stop-color="#4ca6ff"/><stop offset=".88" stop-color="#b46dff"/><stop offset="1" stop-color="#86b2ff"/></linearGradient>
+      <linearGradient id="skf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0b10"/><stop offset="1" stop-color="#000"/></linearGradient></defs>
+    <path id="skp" d="M0 200 Q60 170 120 196 T230 190 L250 190 L262 150 L274 190 L300 186 L300 160 L316 160 L316 130 L326 130 L326 160 L360 160 L360 182 Q420 160 470 184 L480 184 L480 150 L520 170 L520 150 L560 170 L560 120 L576 120 L576 170 L620 170 L620 110 L660 110 L660 170 L700 170 L700 140 L718 140 L718 170 L740 170 L740 96 L790 96 L790 170 L820 170 L820 120 L870 120 L870 170 L900 170 Q940 120 980 170 L1000 170 L1000 150 L1040 150 L1040 170 L1080 170 L1080 60 L1090 40 L1100 60 L1100 170 L1112 170 L1112 80 L1120 80 L1120 170 L1180 170 Q1230 150 1280 168 L1280 260 L0 260Z" fill="url(#skf)"/>
+    <use href="#skp" fill="none" stroke="url(#sk)" stroke-width="2.5" opacity=".9"/>
+  </svg>
+  <svg class="chain" viewBox="0 0 1280 720" aria-hidden="true"><path id="arc" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 12" stroke="url(#sk2)"/>
+    <defs><linearGradient id="sk2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd27a"/><stop offset=".5" stop-color="#bfffd8"/><stop offset="1" stop-color="#ead2ff"/></linearGradient></defs></svg>
+  <div id="meds"></div>
+  <div class="title"><h1><span>From Dirt</span><span class="to">to</span><span class="ai">AI</span></h1><p id="tag">Start with a campfire. End with a superintelligence.</p></div>
+  <div class="layer vig"></div>
+</div></div>
+<script type="module">
+import { TABS } from './game.js?v=51'; import { tabIcon } from './icons.js?v=75';
+const q = new URLSearchParams(location.search), W = +q.get('w') || innerWidth, H = +q.get('h') || innerHeight;
+if (q.get('tag') === '0') document.getElementById('tag').remove();
+const box = document.getElementById('box'); Object.assign(box.style, { width: W + 'px', height: H + 'px' });
+const k = Math.max(W / 1280, H / 720); // cover the box, crop the overflow evenly
+document.getElementById('stage').style.transform = `scale(${k}) translate(-50%,-50%)`;
+// eight emblems climbing an arc from the campfire (bottom left) to the stars (top right)
+const pts = TABS.map((t, i) => { const u = i / (TABS.length - 1); return [130 + u * 1020, 560 - Math.sin(u * Math.PI * 0.62) * 230]; });
+document.getElementById('meds').innerHTML = TABS.map((t, i) => `<div class="med th-${t.id}" style="left:${pts[i][0]}px;top:${pts[i][1]}px"><div class="in">${tabIcon(i)}</div><b>${t.id === 'space' ? 'Space' : t.cur}</b></div>`).join('');
+document.getElementById('arc').setAttribute('d', 'M' + pts.map(p => p.join(' ')).join(' L'));
+</script></body></html>

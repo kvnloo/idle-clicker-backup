@@ -134,3 +134,8 @@ export function tabIcon(i) {
 }
 export const BOLT = svg(TAB.energy, 'gi-bolt');
 export const ICON_COUNT = Object.values(U).reduce((a, l) => a + l.length, 0);
+// face-down founder card (card-pull reveal)
+export const CARD_BACK = `<svg viewBox="0 0 140 230" aria-hidden="true"><defs><linearGradient id="cb-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a1f86"/><stop offset=".55" stop-color="#1b1440"/><stop offset="1" stop-color="#0b0a1a"/></linearGradient><linearGradient id="cb-gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#ffb928"/><stop offset="1" stop-color="#9a4c06"/></linearGradient><pattern id="cb-pt" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 6h12M6 0v12" stroke="#ffffff12"/></pattern></defs>`
+  + `<rect x="1.5" y="1.5" width="137" height="227" rx="13" fill="url(#cb-bg)" stroke="url(#cb-gd)" stroke-width="3"/><rect x="9" y="9" width="122" height="212" rx="8" fill="url(#cb-pt)" stroke="#ffcf4a55"/>`
+  + `<g transform="translate(70 104)"><circle r="38" fill="#0b0a1a" stroke="url(#cb-gd)" stroke-width="2.5"/><circle r="30" fill="none" stroke="#ffcf4a55" stroke-dasharray="3 4"/><path d="M4-25L-14 4h12l-4 21 20-31H2z" fill="url(#cb-gd)"/></g>`
+  + `<text x="70" y="180" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="800" font-size="12" letter-spacing="2" fill="url(#cb-gd)">DIRT→AI</text></svg>`;

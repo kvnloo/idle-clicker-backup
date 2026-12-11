@@ -1,5 +1,6 @@
 import * as G from './game.js?v=51';
 import * as Ads from './ads.js?v=51';
+import { unitIcon, tabIcon, BOLT, CARD_BACK } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -88,7 +89,8 @@ function toast(a) {
 
 // ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
 $('ebtn').onclick = () => { tab = G.ENERGY; render(); };
-G.TABS.forEach((t, i) => { el('button', { className: 'tab', id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } else if (G.canUnlock(s, i)) { const got = G.unlockTab(s, i); tab = i; save(); render(); showPack(got, `${G.TABS[i].icon} ${G.TABS[i].cur} unlocked!`); } } }, $('tabs')); });
+$('ebolt').innerHTML = BOLT;
+G.TABS.forEach((t, i) => { el('button', { className: 'tab th-' + t.id, id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } else if (G.canUnlock(s, i)) { const got = G.unlockTab(s, i); tab = i; save(); render(); showPack(got, `${G.TABS[i].icon} ${G.TABS[i].cur} unlocked!`); } } }, $('tabs')); });
 // popups: close with ✕, Escape or a click on the backdrop
 const openModal = id => { $(id).hidden = false; render(); };
 const closeModal = m => { m.hidden = true; };
@@ -102,13 +104,15 @@ function revealCards(got) {
   const by = new Map(); for (const g of got) { const o = by.get(g.id); by.set(g.id, o ? { ...g, n: o.n + 1, up: o.up || g.up } : { ...g, n: 1 }); }
   const total = got.length; got = [...by.values()];
   const bg = el('div', { className: 'modal-bg reveal' }, document.body);
-  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + Math.min(n, 12) * 0.3}s"><div class="back">🃏</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
+  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + Math.min(n, 12) * 0.3}s"><div class="back">${CARD_BACK}</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
   const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
 }
 $('claimall').onclick = act(() => G.claimAllXP(s));
 $('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
-const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0;
-  return `<div class="gcard ${c.rarity}${extra}"><img src="src/img/${c.img}" alt="${c.who}"><b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
+// frame grade: the card's rarity (common / rare logistics) until it levels up: Lv5 epic, Lv10 legendary (visual only)
+const grade = (c, L) => (L >= 10 ? 'legendary' : L >= 5 ? 'epic' : c.rarity);
+const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = grade(c, L);
+  return `<div class="gcard ${c.rarity} g-${g}${extra}"><div class="frame"><img src="src/img/${c.img}" alt="${c.who}"></div>${g !== 'common' ? `<span class="grade">${g}</span>` : ''}<b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
 // card index: every card, grouped by tab, with person -> unit and owned level
 function cardIndex() {
@@ -155,20 +159,20 @@ G.TABS.forEach((t, i) => {
 
 // ---- panes: the current tab's unit cards ----
 G.TABS.forEach((t, i) => {
-  const pane = el('div', { id: 'pane' + i, className: 'pane' }, $('panes'));
+  const pane = el('div', { id: 'pane' + i, className: 'pane th-' + t.id }, $('panes'));
   const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
   pane.innerHTML = `<p class="muted intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
-      <div class="ico" id="r${i}_${k}"><span class="ie">${G.TABS[i].icon}</span><span id="n${i}_${k}" class="cnt"></span></div>
+      <div class="ico" id="r${i}_${k}"><span class="ie">${unitIcon(i, k)}</span><span id="n${i}_${k}" class="cnt"></span></div>
       <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
         <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
         <div class="bot"><button id="b${i}_${k}" class="buy"></button><small class="mult" id="m${i}_${k}"></small></div>
         <span class="custom"><input id="q${i}_${k}" type="number" min="1" placeholder="qty"><button id="bq${i}_${k}">Buy qty</button></span></div></div>`).join('') + '</div>';
   t.units.forEach((u, k) => {
-    $(`b${i}_${k}`).onclick = act(() => G.buy(s, i, k, mode === 'max' ? Infinity : +mode));
-    $(`r${i}_${k}`).onclick = act(() => G.pendingXP(s, i, k) ? G.claimXP(s, i, k) : G.startCycle(s, i, k));
-    $(`cy${i}_${k}`).onclick = act(() => G.startCycle(s, i, k));
+    $(`b${i}_${k}`).onclick = act(() => { if (G.buy(s, i, k, mode === 'max' ? Infinity : +mode) > 0) { pulse($(`b${i}_${k}`), 'pop'); pulse($(`r${i}_${k}`), 'pop'); } });
+    $(`r${i}_${k}`).onclick = act(() => { if (G.pendingXP(s, i, k) ? G.claimXP(s, i, k) : G.startCycle(s, i, k)) pulse($(`r${i}_${k}`), 'pop'); });
+    $(`cy${i}_${k}`).onclick = act(() => { if (G.startCycle(s, i, k)) pulse($(`r${i}_${k}`), 'pop'); });
     $(`bq${i}_${k}`).onclick = act(() => { const n = Math.floor(+$(`q${i}_${k}`).value); if (n > 0) G.buy(s, i, k, n); });
     $(`q${i}_${k}`).onkeydown = e => { if (e.key === 'Enter') $(`bq${i}_${k}`).click(); };
   });
@@ -180,6 +184,35 @@ const reqText = r => !G.reqKnown(s, r) ? '🔒 Locked' : r.tab != null ? `🔒 N
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `🃏 unlock pack: ${fmt(G.unlockCost(s, i))} ⚡ (click the tab)`;
 const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `🃏 ${fmt(G.unlockCost(s, i))} ⚡`;
 
+// ---- graphics: per-tab theme + animated backdrop (art is CSS), floaters, pulses, Reduced effects ----
+const BG_MOTION = { energy: ['rise', 'rise'], dirt: ['drift', 'drift'], ore: ['fall', 'rise'], si: ['', ''], chip: ['', ''], comp: ['', ''], ai: ['', 'rise'], space: ['fall', 'fall'] };
+$('bg').innerHTML = G.TABS.map(t => `<div class="bgt bg-${t.id} th-${t.id}" id="bg-${t.id}"><i class="glow"></i><i class="p1 ${BG_MOTION[t.id][0]}"></i><i class="p2 ${BG_MOTION[t.id][1]}"></i></div>`).join('') + '<div class="noise"></div><div class="vig"></div>';
+const FX_KEY = 'dta-fx', sysReduce = matchMedia('(prefers-reduced-motion: reduce)');
+const fxLow = () => { const v = localStorage.getItem(FX_KEY); return v ? v === 'low' : sysReduce.matches; };
+function applyFx() { const on = fxLow(); document.body.classList.toggle('fx-low', on); $('fxbtn').textContent = `Reduced effects: ${on ? 'ON' : 'OFF'}`; $('fxbtn').classList.toggle('on', on); }
+$('fxbtn').onclick = () => { localStorage.setItem(FX_KEY, fxLow() ? 'full' : 'low'); applyFx(); };
+if (sysReduce.addEventListener) sysReduce.addEventListener('change', applyFx);
+applyFx();
+// restart a one-shot CSS animation class
+const pulse = (e, cls) => { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
+let shownTab = -1, floaters = 0, msGot = null;
+const FX = {}; // per visible unit: last cycle progress, tier, last rate floater
+function themeTo(i) {
+  if (i === shownTab) return;
+  const first = shownTab < 0, id = G.TABS[i].id; shownTab = i;
+  for (const t of G.TABS) document.body.classList.remove('th-' + t.id);
+  document.body.classList.add('th-' + id);
+  for (const b of document.querySelectorAll('.bgt')) b.classList.toggle('on', b.id === 'bg-' + id);
+  for (const key in FX) delete FX[key];
+  if (!first && !fxLow()) pulse($('pane' + i), 'enter');
+}
+function floater(row, text) {
+  if (floaters >= 14 || fxLow() || document.hidden) return;
+  floaters++;
+  const f = el('span', { className: 'fl', textContent: text }, row);
+  f.style.setProperty('--x', (50 + Math.random() * 34).toFixed(1) + '%');
+  f.addEventListener('animationend', () => { f.remove(); floaters--; }, { once: true });
+}
 function render() { try { renderInner(); tutorial(); } catch (e) { console.error(e); } }
 // ---- first-play helper: one tip at a time, pointing at the thing to do, shown when it first matters ----
 const TUT_KEY = 'dta-tutorial';
@@ -236,6 +269,7 @@ function renderInner() {
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }
   if (!G.tabUnlocked(s, tab)) tab = 0;
   const eRate = G.energyRate(s), i = tab, t = G.TABS[i];
+  themeTo(i);
   // ---- header ----
   $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s${G.capped(s) ? ` 🧱 past ceiling ${fmt(G.energyCap(s))} (√) — Singularity or Overdrive raises it` : ''}`;
   $('ebtn').classList.toggle('on', tab === G.ENERGY);
@@ -244,7 +278,7 @@ function renderInner() {
     b.classList.toggle('locked', !v); b.classList.toggle('on', tab === j);
     const nx = G.nextTab(s) === j;
     b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : nx ? `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}` : '🔒 Locked';
-    b.innerHTML = v ? `<span class="ti">${tb.icon}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : nx ? `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>` : `<span class="ti">🔒</span><span class="tn">???</span><b class="req">Locked</b>`;
+    setHTML(b, v ? `<span class="ti">${tabIcon(j)}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : nx ? `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>` : `<span class="ti">🔒</span><span class="tn">???</span><b class="req">Locked</b>`);
     $('pane' + j).style.display = tab === j ? '' : 'none';
     $('fp' + j).style.display = tab === j ? '' : 'none';
   });
@@ -344,6 +378,7 @@ function renderInner() {
     $('emult').innerHTML = `⚡ production multiplier: <b>x${fmt(G.energyMult(s))}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}` + (G.costMult(s).lt(1) ? ` · all costs x${G.costMult(s).toNumber().toFixed(2)}` : '');
     const got = G.MILESTONES.filter(m => G.msReached(s, m)).length;
     $('mssum').textContent = `🏁 Milestone bonuses ${got}/${G.MILESTONES.length}`;
+    if (msGot !== null && got > msGot) pulse($('msbox'), 'tierup'); msGot = got;
     if ($('msbox').open) $('mslist').innerHTML = G.MILESTONES.map(m => {
       const ok = G.msReached(s, m), have = s.earned[m.i], seen = G.tabUnlocked(s, m.i);
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
@@ -387,6 +422,14 @@ function renderInner() {
       else if (manualIdle) { f.style.width = '0%'; tx.textContent = `▶ Tap to run: +${fmt(per)} ${what} in ${secs(cyc)} (get the card to automate)`; }
       else if (cyc < 0.5) { f.style.width = '100%'; tx.textContent = `+${fmt(G.ratePerSec(s, i, k, mult))} ${what}/s`; }
       else { const p = s.prog[i][k] || 0; f.style.width = (100 * p).toFixed(1) + '%'; tx.textContent = `+${fmt(per)} ${what} in ${secs(cyc * (1 - p))}`; }
+      // juice: "+X" when a cycle completes (rate floaters for sub-0.5s cycles), glow pulse on a new tier
+      const fx = FX[id] ||= { p: s.prog[i][k] || 0, tl, at: now - Math.random() * 1400, run: has && !manualIdle };
+      if (tl > fx.tl) pulse(card, 'tierup'); fx.tl = tl;
+      const running = has && !manualIdle, p = s.prog[i][k] || 0;
+      if (running && cyc >= 0.5 && p + 0.25 < fx.p) floater(card, `+${fmt(per)}`);
+      else if (running && cyc < 0.5 && now - fx.at > 1400) { fx.at = now; floater(card, `+${fmt(G.ratePerSec(s, i, k, mult))}/s`); }
+      else if (fx.run && !running && has) floater(card, `+${fmt(per)}`); // a tapped (manual) cycle just finished
+      fx.p = p; fx.run = running;
     }
     const b = $('b' + id), have = s.cur[G.ENERGY];
     if (!open) { b.textContent = 'Locked'; b.disabled = true; }

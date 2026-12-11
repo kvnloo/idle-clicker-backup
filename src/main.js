@@ -187,15 +187,16 @@ const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `🃏 ${fmt(G.unl
 // ---- graphics: per-tab theme + animated backdrop (art is CSS), floaters, pulses, Reduced effects ----
 const BG_MOTION = { energy: ['rise', 'rise'], dirt: ['drift', 'drift'], ore: ['fall', 'rise'], si: ['', ''], chip: ['', ''], comp: ['', ''], ai: ['', 'rise'], space: ['fall', 'fall'] };
 $('bg').innerHTML = G.TABS.map(t => `<div class="bgt bg-${t.id} th-${t.id}" id="bg-${t.id}"><i class="glow"></i><i class="p1 ${BG_MOTION[t.id][0]}"></i><i class="p2 ${BG_MOTION[t.id][1]}"></i></div>`).join('') + '<div class="noise"></div><div class="vig"></div>';
+let shownTab = -1, floaters = 0, msGot = null;
+const clearFloaters = () => { for (const f of document.querySelectorAll('.fl')) f.remove(); floaters = 0; };
 const FX_KEY = 'dta-fx', sysReduce = matchMedia('(prefers-reduced-motion: reduce)');
 const fxLow = () => { const v = localStorage.getItem(FX_KEY); return v ? v === 'low' : sysReduce.matches; };
-function applyFx() { const on = fxLow(); document.body.classList.toggle('fx-low', on); $('fxbtn').textContent = `Reduced effects: ${on ? 'ON' : 'OFF'}`; $('fxbtn').classList.toggle('on', on); }
+function applyFx() { const on = fxLow(); document.body.classList.toggle('fx-low', on); if (on) clearFloaters(); $('fxbtn').textContent = `Reduced effects: ${on ? 'ON' : 'OFF'}`; $('fxbtn').classList.toggle('on', on); }
 $('fxbtn').onclick = () => { localStorage.setItem(FX_KEY, fxLow() ? 'full' : 'low'); applyFx(); };
 if (sysReduce.addEventListener) sysReduce.addEventListener('change', applyFx);
 applyFx();
 // restart a one-shot CSS animation class
 const pulse = (e, cls) => { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); };
-let shownTab = -1, floaters = 0, msGot = null;
 const FX = {}; // per visible unit: last cycle progress, tier, last rate floater
 function themeTo(i) {
   if (i === shownTab) return;
@@ -204,6 +205,7 @@ function themeTo(i) {
   document.body.classList.add('th-' + id);
   for (const b of document.querySelectorAll('.bgt')) b.classList.toggle('on', b.id === 'bg-' + id);
   for (const key in FX) delete FX[key];
+  clearFloaters(); // a hidden pane never fires animationend, so its floaters would leak
   if (!first && !fxLow()) pulse($('pane' + i), 'enter');
 }
 function floater(row, text) {

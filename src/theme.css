@@ -50,12 +50,12 @@ h2{font-size:1.25rem}h3{font-size:1rem}h4{font-size:.9rem;margin:.8rem 0 .3rem}
 
 /* Energy: fire glow from below + embers */
 .bg-energy .glow{background:radial-gradient(70% 55% at 50% 115%,#ff7a1acc,#c2410c55 45%,transparent 75%),radial-gradient(40% 30% at 15% 110%,#ffb03b66,transparent 70%),radial-gradient(40% 30% at 85% 110%,#ff5a1a55,transparent 70%);animation:flicker 3.2s ease-in-out infinite}
-.bg-energy .p1{--t:420px;--s:14s;background-image:radial-gradient(circle,#ffd27a 0 1.6px,transparent 2.5px),radial-gradient(circle,#ff8a2a 0 1.2px,transparent 2px),radial-gradient(circle,#ffb347 0 2px,transparent 3px);background-size:180px 420px,260px 420px,340px 420px;background-position:20px 40px,120px 260px,60px 160px;opacity:.95;filter:drop-shadow(0 0 3px #ff9a2e)}
-.bg-energy .p2{--t:600px;--s:24s;background-image:radial-gradient(circle,#ff9a2ecc 0 3px,transparent 6px),radial-gradient(circle,#ffcf7aaa 0 2px,transparent 5px);background-size:420px 600px,300px 600px;background-position:90px 100px,240px 420px;filter:blur(1px)}
+.bg-energy .p1{--t:420px;--s:14s;background-image:radial-gradient(circle,#fff0c0 0 1.4px,#ff9a2e88 2.4px,transparent 5px),radial-gradient(circle,#ffb070 0 1.2px,#ff6a1a66 2.2px,transparent 4.5px),radial-gradient(circle,#ffd27a 0 1.8px,#ff9a2e77 3px,transparent 6px);background-size:180px 420px,260px 420px,340px 420px;background-position:20px 40px,120px 260px,60px 160px;opacity:.95}
+.bg-energy .p2{--t:600px;--s:24s;background-image:radial-gradient(circle,#ff9a2ecc 0 3px,transparent 6px),radial-gradient(circle,#ffcf7aaa 0 2px,transparent 5px);background-size:420px 600px,300px 600px;background-position:90px 100px,240px 420px}
 /* Dirt: strata bands + drifting dust */
 .bg-dirt .glow{background:repeating-linear-gradient(176deg,transparent 0 38px,#5a381814 38px 64px,transparent 64px 110px),radial-gradient(90% 60% at 50% 120%,#6b4520aa,transparent 70%),radial-gradient(60% 40% at 80% -10%,#a0703a22,transparent 70%)}
 .bg-dirt .p1{--t:520px;--s:60s;background-image:radial-gradient(circle,#d8b07a55 0 1.4px,transparent 2.4px),radial-gradient(circle,#a07040 0 1px,transparent 2px);background-size:130px 90px,210px 160px;background-position:10px 30px,80px 100px;opacity:.6}
-.bg-dirt .p2{--t:240px;--s:40s;background-image:radial-gradient(circle,#c99a6033 0 3px,transparent 6px);background-size:240px 200px;background-position:30px 60px;filter:blur(1.5px)}
+.bg-dirt .p2{--t:240px;--s:40s;background-image:radial-gradient(circle,#c99a6033 0 3px,transparent 6px);background-size:240px 200px;background-position:30px 60px}
 /* Ore: brushed iron + rust bloom + falling sparks */
 .bg-ore .glow{background:repeating-linear-gradient(135deg,#ffffff05 0 2px,transparent 2px 7px),radial-gradient(70% 60% at 85% 100%,#b8461d55,transparent 70%),radial-gradient(60% 50% at 10% 0%,#5d6a7a33,transparent 70%),linear-gradient(180deg,#1b1d22,#0b0b0d)}
 .bg-ore .p1{--t:360px;--s:9s;background-image:linear-gradient(180deg,transparent,#ffb07a 70%,#fff3d6),linear-gradient(180deg,transparent,#ff7a3a 70%,#ffe0b0);background-size:2px 12px,2px 9px;background-repeat:no-repeat;background-position:18% 40px,73% 200px;opacity:.7}

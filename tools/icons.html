@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Icon sheet</title>
+<link rel="stylesheet" href="../src/style.css"><link rel="stylesheet" href="../src/theme.css">
+<style>body{display:block;padding:12px}.sheet{display:grid;grid-template-columns:110px repeat(12,1fr);gap:6px;align-items:center}
+.sheet .c{display:flex;flex-direction:column;align-items:center;font-size:11px;text-align:center;gap:3px;padding:6px;border-radius:10px;background:#0006}
+.sheet .gi{width:46px;height:46px}</style></head>
+<body><h2>Generator icons</h2><div class="sheet" id="sheet"></div>
+<script type="module">
+import { TABS } from '../src/game.js?v=51'; import { unitIcon, tabIcon, ICON_COUNT } from '../src/icons.js';
+const el = document.getElementById('sheet');
+el.innerHTML = TABS.map((t, i) => `<div class="c th-${t.id}">${tabIcon(i)}<b>${t.cur}</b></div>` + t.units.map((u, k) => `<div class="c th-${t.id}">${unitIcon(i, k)}${u}</div>`).join('')).join('');
+document.querySelector('h2').textContent += ` (${ICON_COUNT})`;
+</script></body></html>

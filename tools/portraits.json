@@ -1,926 +1,926 @@
 {
- "_doc": "Card portrait roster. src = original Wikipedia photo (deleted after generation; recover from git history before commit 'portraits: original cartoon art' if regenerating a deceased card). Living people are parodied: slug/name/epithet are invented, design is an exaggerated archetype, the photo is never sent. Generator: tools/gen_portraits.py. Game text lives in src/game.js (PORTRAIT table).",
- "people": [
-  {
-   "src": "prometheus.jpg",
-   "real": "Prometheus",
-   "status": "myth",
-   "name": "Prometheus",
-   "flavor": "Stole fire from the gods. The campfire is a tribute act.",
-   "why": "Mythological figure"
-  },
-  {
-   "src": "vitruvius.jpg",
-   "real": "Vitruvius",
-   "status": "deceased",
-   "name": "Vitruvius",
-   "flavor": "Firmness, commodity, delight. Also: really good plumbing.",
-   "why": "Died c. 15 BC"
-  },
-  {
-   "src": "thomas_edison.jpg",
-   "real": "Thomas Edison",
-   "status": "deceased",
-   "name": "Thomas Edison",
-   "flavor": "1% inspiration, 99% patent filings.",
-   "why": "Died 1931"
-  },
-  {
-   "src": "nikola_tesla.jpg",
-   "real": "Nikola Tesla",
-   "status": "deceased",
-   "name": "Nikola Tesla",
-   "flavor": "Dreamed of free wireless power. Got a car brand named after him instead.",
-   "why": "Died 1943"
-  },
-  {
-   "src": "herbert_hoover.jpg",
-   "real": "Herbert Hoover",
-   "status": "deceased",
-   "name": "Herbert Hoover",
-   "flavor": "Mining engineer turned president. The dam outlasted the reviews.",
-   "why": "Died 1964"
-  },
-  {
-   "src": "piero_ginori_conti.jpg",
-   "real": "Piero Ginori Conti",
-   "status": "deceased",
-   "name": "Piero Ginori Conti",
-   "flavor": "Lit five light bulbs with a volcano in 1904. Show-off.",
-   "why": "Died 1939"
-  },
-  {
-   "src": "bill_gates.jpg",
-   "real": "Bill Gates",
-   "status": "living",
-   "slug": "bill_grates",
-   "name": "Bill Grates",
-   "epithet": "Patch-Tuesday Philanthropist",
-   "flavor": "Have you tried turning the power grid off and on again?",
-   "design": "a cheerful nerdy billionaire with enormous round glasses, a giant bowl haircut and a pastel V-neck sweater over a collared shirt, hugging a stack of glowing floppy disks while a tiny nuclear reactor puffs steam on his shoulder",
-   "why": "Living (b. 1955)"
-  },
-  {
-   "src": "edmond_becquerel.jpg",
-   "real": "Edmond Becquerel",
-   "status": "deceased",
-   "name": "Edmond Becquerel",
-   "flavor": "Found the photovoltaic effect at 19. Solar panels took a while to catch up.",
-   "why": "Died 1891"
-  },
-  {
-   "src": "lyman_spitzer.jpg",
-   "real": "Lyman Spitzer",
-   "status": "deceased",
-   "name": "Lyman Spitzer",
-   "flavor": "Proposed space telescopes in 1946. Everyone else needed 44 more years.",
-   "why": "Died 1997"
-  },
-  {
-   "src": "paul_dirac.jpg",
-   "real": "Paul Dirac",
-   "status": "deceased",
-   "name": "Paul Dirac",
-   "flavor": "Said fewer words than equations. One of the equations predicted antimatter.",
-   "why": "Died 1984"
-  },
-  {
-   "src": "freeman_dyson.jpg",
-   "real": "Freeman Dyson",
-   "status": "deceased",
-   "name": "Freeman Dyson",
-   "flavor": "Why light one planet when you can wrap a whole star?",
-   "why": "Died 2020"
-  },
-  {
-   "src": "nikolai_kardashev.jpg",
-   "real": "Nikolai Kardashev",
-   "status": "deceased",
-   "name": "Nikolai Kardashev",
-   "flavor": "Ranks civilizations by power bill. We're not even Type I yet.",
-   "why": "Died 2019"
-  },
-  {
-   "src": "gaia.png",
-   "real": "Gaia",
-   "status": "myth",
-   "name": "Gaia",
-   "flavor": "The original landowner. Still hasn't been paid rent.",
-   "why": "Mythological figure"
-  },
-  {
-   "src": "imhotep.jpg",
-   "real": "Imhotep",
-   "status": "deceased",
-   "name": "Imhotep",
-   "flavor": "First architect with a name. First pyramid with steps.",
-   "why": "Died c. 2600 BC",
-   "hint": "The image is an ancient statue: paint him as a living ancient Egyptian architect with a shaved head and white linen robe, holding a rolled papyrus plan, natural flesh tones, normal body proportions."
-  },
-  {
-   "src": "warren_buffett.jpg",
-   "real": "Warren Buffett",
-   "status": "living",
-   "slug": "warren_buffet_table",
-   "name": "Warren Buffet-Table",
-   "epithet": "Oracle of All-You-Can-Eat",
-   "flavor": "Be greedy when others are fearful, and when the dessert cart comes around.",
-   "design": "a jolly elderly investor with huge bushy eyebrows and oversized glasses in a rumpled suit, a clean white napkin tucked into his collar, holding a giant cherry soda and a stacked burger, a piggy bank under his arm",
-   "why": "Living (b. 1930)"
-  },
-  {
-   "src": "benjamin_holt.jpg",
-   "real": "Benjamin Holt",
-   "status": "deceased",
-   "name": "Benjamin Holt",
-   "flavor": "Saw tractors sinking in mud. Gave them caterpillar tracks.",
-   "why": "Died 1920"
-  },
-  {
-   "src": "daniel_c_jackling.jpg",
-   "real": "Daniel C. Jackling",
-   "status": "deceased",
-   "name": "Daniel C. Jackling",
-   "flavor": "Looked at a low-grade mountain and decided to just dig up all of it.",
-   "why": "Died 1956"
-  },
-  {
-   "src": "michelangelo.jpg",
-   "real": "Michelangelo",
-   "status": "deceased",
-   "name": "Michelangelo",
-   "flavor": "Every block of marble has a statue in it. And a quarry bill.",
-   "why": "Died 1564"
-  },
-  {
-   "src": "marc_isambard_brunel.jpg",
-   "real": "Marc Isambard Brunel",
-   "status": "deceased",
-   "name": "Marc Isambard Brunel",
-   "flavor": "Learned tunnelling from a shipworm. Seriously.",
-   "why": "Died 1849"
-  },
-  {
-   "src": "gutzon_borglum.jpg",
-   "real": "Gutzon Borglum",
-   "status": "deceased",
-   "name": "Gutzon Borglum",
-   "flavor": "Carved four faces into a mountain. Ran out of mountain for the bodies.",
-   "why": "Died 1941"
-  },
-  {
-   "src": "edwin_drake.jpg",
-   "real": "Edwin Drake",
-   "status": "deceased",
-   "name": "Edwin Drake",
-   "flavor": "Drilled the first commercial oil well. Died broke. Classic.",
-   "why": "Died 1880"
-  },
-  {
-   "src": "walter_munk.jpg",
-   "real": "Walter Munk",
-   "status": "deceased",
-   "name": "Walter Munk",
-   "flavor": "The Einstein of the oceans. Knew every wave on a first-name basis.",
-   "why": "Died 2019"
-  },
-  {
-   "src": "carl_sagan.jpg",
-   "real": "Carl Sagan",
-   "status": "deceased",
-   "name": "Carl Sagan",
-   "flavor": "Billions and billions of building materials.",
-   "why": "Died 1996"
-  },
-  {
-   "src": "jules_verne.jpg",
-   "real": "Jules Verne",
-   "status": "deceased",
-   "name": "Jules Verne",
-   "flavor": "Wrote the roadmap in 1865. Engineers have been shipping it ever since.",
-   "why": "Died 1905"
-  },
-  {
-   "src": "hephaestus.jpg",
-   "real": "Hephaestus",
-   "status": "myth",
-   "name": "Hephaestus",
-   "flavor": "God of the forge. Hammers first, asks Zeus later.",
-   "why": "Mythological figure"
-  },
-  {
-   "src": "georgius_agricola.jpg",
-   "real": "Georgius Agricola",
-   "status": "deceased",
-   "name": "Georgius Agricola",
-   "flavor": "Wrote the mining manual in 1556. Still has better diagrams than yours.",
-   "why": "Died 1555"
-  },
-  {
-   "src": "andrew_carnegie.jpg",
-   "real": "Andrew Carnegie",
-   "status": "deceased",
-   "name": "Andrew Carnegie",
-   "flavor": "Made steel cheap, then gave away libraries to feel better about it.",
-   "why": "Died 1919"
-  },
-  {
-   "src": "gina_rinehart.jpg",
-   "real": "Gina Rinehart",
-   "status": "living",
-   "slug": "gina_rhinoheart",
-   "name": "Gina Rhinoheart",
-   "epithet": "Iron-Ore Dowager",
-   "flavor": "Inherited a hole in the ground. Made it a much bigger hole.",
-   "design": "a stern, regal mining matriarch with an enormous sculpted helmet of hair, a necklace of pearls the size of iron-ore pellets and a mining hard hat worn like a crown, red outback dirt swirling behind her",
-   "why": "Living (b. 1954)"
-  },
-  {
-   "src": "andrew_forrest.jpg",
-   "real": "Andrew Forrest",
-   "status": "living",
-   "slug": "drew_thicket",
-   "name": "Drew Thicket",
-   "epithet": "Iron-to-Hydrogen Bushwhacker",
-   "flavor": "Digs up the outback, then plants a tree on top to apologise.",
-   "design": "a lanky grinning outback tycoon in a wide-brimmed bush hat and a hi-vis vest, leafy tree branches sprouting out of his hat, an iron pickaxe in one hand and a glowing green hydrogen canister in the other",
-   "why": "Living (b. 1961)"
-  },
-  {
-   "src": "mark_cutifani.jpg",
-   "real": "Mark Cutifani",
-   "status": "living",
-   "slug": "mork_cutafan",
-   "name": "Mork Cutafan",
-   "epithet": "Diamond-Pit Diplomat",
-   "flavor": "Every carat comes with a forty-page sustainability report.",
-   "design": "a silver-haired mining executive in a pinstripe suit and hard hat, wearing a monocle cut from a diamond, holding an oversized sparkling diamond and a thick clipboard",
-   "why": "Living (b. 1958)"
-  },
-  {
-   "src": "malcom_mclean.jpg",
-   "real": "Malcom McLean",
-   "status": "deceased",
-   "name": "Malcom McLean",
-   "flavor": "Invented the shipping container. Every box you own says thanks.",
-   "why": "Died 2001"
-  },
-  {
-   "src": "ivan_glasenberg.jpg",
-   "real": "Ivan Glasenberg",
-   "status": "living",
-   "slug": "ivan_glassberg",
-   "name": "Ivan Glassberg",
-   "epithet": "Commodity Kingpin",
-   "flavor": "Buys low, sells everything.",
-   "design": "an intense bald commodities trader with a sharp grin and a phone headset, juggling copper ingots, coal lumps and zinc bars, a scarf of ticker tape around his neck",
-   "why": "Living (b. 1957)"
-  },
-  {
-   "src": "konstantin_tsiolkovsky.jpg",
-   "real": "Konstantin Tsiolkovsky",
-   "status": "deceased",
-   "name": "Konstantin Tsiolkovsky",
-   "flavor": "Earth is the cradle of humanity. Nobody stays in the cradle forever.",
-   "why": "Died 1935"
-  },
-  {
-   "src": "peter_diamandis.jpg",
-   "real": "Peter Diamandis",
-   "status": "living",
-   "slug": "peter_diamond_hands",
-   "name": "Peter Diamond-Hands",
-   "epithet": "Abundance Evangelist",
-   "flavor": "The asteroid belt is just a very spread-out quarry.",
-   "design": "an overjoyed space entrepreneur in a flight jacket covered in mission patches, arms flung wide, both hands literally made of sparkling diamond, a tiny asteroid floating on a leash",
-   "why": "Living (b. 1961)"
-  },
-  {
-   "src": "neil_armstrong.jpg",
-   "real": "Neil Armstrong",
-   "status": "deceased",
-   "name": "Neil Armstrong",
-   "flavor": "One small step, one giant sack of moon rocks.",
-   "why": "Died 2012",
-   "hint": "Paint a plain white spacesuit with no patches, flags, badges or name tags."
-  },
-  {
-   "src": "jeff_bezos.jpg",
-   "real": "Jeff Bezos",
-   "status": "living",
-   "slug": "geoff_bayzos",
-   "name": "Geoff Bayzos",
-   "epithet": "Prime Overlord of Two-Day Shipping",
-   "flavor": "Your rocket has shipped. Estimated arrival: orbit.",
-   "design": "a gleaming bald tycoon with comically huge biceps, a cowboy hat and mirrored aviator sunglasses, laughing loudly, holding a cardboard delivery box with a rocket bursting out of the top",
-   "why": "Living (b. 1964)"
-  },
-  {
-   "src": "j_ns_jacob_berzelius.jpg",
-   "slug": "jons_jacob_berzelius",
-   "real": "Jöns Jacob Berzelius",
-   "status": "deceased",
-   "name": "Jöns Jacob Berzelius",
-   "flavor": "Isolated silicon in 1824, then gave chemistry its letters.",
-   "why": "Died 1848"
-  },
-  {
-   "src": "jan_czochralski.jpg",
-   "real": "Jan Czochralski",
-   "status": "deceased",
-   "name": "Jan Czochralski",
-   "flavor": "Dipped his pen in molten tin by accident. Invented the crystal pull.",
-   "why": "Died 1953"
-  },
-  {
-   "src": "frederick_terman.jpg",
-   "real": "Frederick Terman",
-   "status": "deceased",
-   "name": "Frederick Terman",
-   "flavor": "Told his students to start companies nearby. The valley took it literally.",
-   "why": "Died 1982"
-  },
-  {
-   "src": "william_shockley.jpg",
-   "real": "William Shockley",
-   "status": "deceased",
-   "name": "William Shockley",
-   "flavor": "Co-invented the transistor, then drove his whole team out the door.",
-   "why": "Died 1989"
-  },
-  {
-   "src": "robert_noyce.png",
-   "real": "Robert Noyce",
-   "status": "deceased",
-   "name": "Robert Noyce",
-   "flavor": "The Mayor of Silicon Valley. Shirtsleeves before it was cool.",
-   "why": "Died 1990"
-  },
-  {
-   "src": "gordon_moore.png",
-   "real": "Gordon Moore",
-   "status": "deceased",
-   "name": "Gordon Moore",
-   "flavor": "Predicted doubling every two years. The chips took it personally.",
-   "why": "Died 2023"
-  },
-  {
-   "src": "steve_jobs.jpg",
-   "real": "Steve Jobs",
-   "status": "deceased",
-   "name": "Steve Jobs",
-   "flavor": "One more thing... and it's chips.",
-   "why": "Died 2011"
-  },
-  {
-   "src": "andy_grove.jpg",
-   "real": "Andy Grove",
-   "status": "deceased",
-   "name": "Andy Grove",
-   "flavor": "Only the paranoid survive. He survived.",
-   "why": "Died 2016"
-  },
-  {
-   "src": "federico_faggin.jpg",
-   "real": "Federico Faggin",
-   "status": "living",
-   "slug": "fredo_fabin",
-   "name": "Fredo Fab-in",
-   "epithet": "Microchip Maestro",
-   "flavor": "Put a whole computer on one chip, then asked for a smaller chip.",
-   "design": "a kindly old engineer with a jeweller's loupe over one eye, waving a single microchip held in tweezers like a conductor's baton, tiny glowing circuit traces dancing around him like musical notes",
-   "why": "Living (b. 1941)"
-  },
-  {
-   "src": "gerard_k_o_neill.jpg",
-   "real": "Gerard K. O'Neill",
-   "status": "deceased",
-   "name": "Gerard K. O'Neill",
-   "flavor": "Why live on a planet when you can build a nicer one in orbit?",
-   "why": "Died 1992"
-  },
-  {
-   "src": "wernher_von_braun.jpg",
-   "real": "Wernher von Braun",
-   "status": "deceased",
-   "name": "Wernher von Braun",
-   "flavor": "Got humans to the Moon with a slide rule and a very big candle.",
-   "why": "Died 1977"
-  },
-  {
-   "src": "fred_hoyle.jpg",
-   "real": "Fred Hoyle",
-   "status": "deceased",
-   "name": "Fred Hoyle",
-   "flavor": "Named the Big Bang to mock it. The name stuck anyway.",
-   "why": "Died 2001"
-  },
-  {
-   "src": "pat_gelsinger.jpg",
-   "real": "Pat Gelsinger",
-   "status": "living",
-   "slug": "pat_gelbringer",
-   "name": "Pat Gelbringer",
-   "epithet": "Foundry Prophet",
-   "flavor": "Five nodes, four years, and a lot of prayer.",
-   "design": "a fervent preacher-like chip executive in a white cleanroom bunny suit with the hood down, holding a glowing silicon wafer overhead like a holy relic, eyes raised to the heavens",
-   "why": "Living (b. 1961)"
-  },
-  {
-   "src": "morris_chang.jpg",
-   "real": "Morris Chang",
-   "status": "living",
-   "slug": "maurice_chung",
-   "name": "Maurice Chung",
-   "epithet": "Fab Patriarch",
-   "flavor": "Doesn't design anyone's chips. Makes everyone's chips.",
-   "design": "a wise, very elderly industrial patriarch smoking a pipe, sitting serenely on a mountain of shiny silicon wafers with a teacup in hand, calm knowing smile",
-   "why": "Living (b. 1931)"
-  },
-  {
-   "src": "andy_bechtolsheim.jpg",
-   "real": "Andy Bechtolsheim",
-   "status": "living",
-   "slug": "andy_checktolsheim",
-   "name": "Andy Checktolsheim",
-   "epithet": "Angel of the Blank Cheque",
-   "flavor": "Wrote the check before the company existed.",
-   "design": "a cheerful bearded engineer with feathery white angel wings, holding an enormous oversized paper check and a giant fountain pen, blinking server racks behind him",
-   "why": "Living (b. 1955)"
-  },
-  {
-   "src": "peter_wennink.jpg",
-   "real": "Peter Wennink",
-   "status": "living",
-   "slug": "pieter_wink_ink",
-   "name": "Pieter Wink-Ink",
-   "epithet": "Lithography Lord",
-   "flavor": "Sells the only machine that makes the machines. Delivery: 2031.",
-   "design": "a tall smug executive winking, wearing a white cleanroom suit with a royal velvet cape, one hand resting on a towering glowing purple futuristic laser machine full of mirrors and light beams",
-   "why": "Living (b. 1957)"
-  },
-  {
-   "src": "lisa_su.jpg",
-   "real": "Lisa Su",
-   "status": "living",
-   "slug": "leesa_soo",
-   "name": "Leesa Soo",
-   "epithet": "Queen of the Comeback",
-   "flavor": "Took the underdog's chip and made it everyone's chip.",
-   "design": "a confident tech chief in a sleek dark blazer wearing a crown made of red processor chips, holding a chip on a scepter, triumphant smile",
-   "why": "Living (b. 1969)"
-  },
-  {
-   "src": "jim_keller_engineer.jpg",
-   "real": "Jim Keller",
-   "status": "living",
-   "slug": "kim_jeller",
-   "name": "Kim Jeller",
-   "epithet": "Wandering Chip Architect",
-   "flavor": "Designs a legendary CPU, then leaves to design another one somewhere else.",
-   "design": "a rugged broad-shouldered bald chip architect with a hiking backpack stuffed with rolled-up blueprints, a walking stick, carrying a glowing processor like a lantern",
-   "why": "Living (b. 1958)"
-  },
-  {
-   "src": "cristiano_amon.jpg",
-   "real": "Cristiano Amon",
-   "status": "living",
-   "slug": "christo_almond",
-   "name": "Christo Almond",
-   "epithet": "Modem Maestro",
-   "flavor": "Five bars in the desert. Zero bars in the elevator.",
-   "design": "a charismatic showman executive in a sharp suit with cellphone signal bars sprouting from his head like a mohawk, singing into a smartphone like a microphone",
-   "why": "Living (b. 1970)"
-  },
-  {
-   "src": "rene_haas.jpg",
-   "real": "Rene Haas",
-   "status": "living",
-   "slug": "rene_haze",
-   "name": "René Haze",
-   "epithet": "Instruction-Set Landlord",
-   "flavor": "Owns no factories. Collects rent from every phone in your pocket.",
-   "design": "a dapper landlord in a waistcoat with a giant jangling ring of keys shaped like tiny microchips, holding a fat rent ledger, a soft purple haze swirling around",
-   "why": "Living (b. 1962)"
-  },
-  {
-   "src": "hock_tan.png",
-   "real": "Hock Tan",
-   "status": "living",
-   "slug": "hawk_tanner",
-   "name": "Hawk Tanner",
-   "epithet": "Acquisition Raptor",
-   "flavor": "Buys software companies the way you buy snacks.",
-   "design": "a stern executive in a crisp suit with a sharp hawk-feather crest for hair and a fierce raptor stare, arms full of plain unmarked shopping bags overflowing with small glowing gift boxes",
-   "why": "Living (b. 1953)"
-  },
-  {
-   "src": "john_preskill.jpg",
-   "real": "John Preskill",
-   "status": "living",
-   "slug": "jon_qubitskill",
-   "name": "Jon Qubitskill",
-   "epithet": "Quantum Bet-Settler",
-   "flavor": "Coined 'quantum supremacy'. Still waiting on 'quantum adequacy'.",
-   "design": "a cheerful professorial physicist with a bushy beard and a sweater vest, holding a glowing quantum orb in one hand and a pair of dice in the other, swirling quantum sparkles behind him",
-   "why": "Living (b. 1953)"
-  },
-  {
-   "src": "gwynne_shotwell.jpg",
-   "real": "Gwynne Shotwell",
-   "status": "living",
-   "slug": "gwen_shotswell",
-   "name": "Gwen Shotswell",
-   "epithet": "Mission-Control Matriarch",
-   "flavor": "The adult in the room. The room is on fire. The room is a rocket.",
-   "design": "a no-nonsense aerospace executive with a mission-control headset and rolled-up sleeves, holding a walkie-talkie and a fire extinguisher, a small rocket launching over her shoulder",
-   "why": "Living (b. 1963)"
-  },
-  {
-   "src": "masayoshi_son.jpg",
-   "real": "Masayoshi Son",
-   "status": "living",
-   "slug": "moneyoshi_sun",
-   "name": "Moneyoshi Sun",
-   "epithet": "Vision Fund Visionary",
-   "flavor": "Bet a hundred billion on the future. The future asked for change.",
-   "design": "a small beaming bald investor wearing gigantic sci-fi visor goggles, flinging handfuls of gold coins into the air, a huge glowing sun behind him",
-   "why": "Living (b. 1957)"
-  },
-  {
-   "src": "linus_torvalds.jpg",
-   "real": "Linus Torvalds",
-   "status": "living",
-   "slug": "lionus_thorvolts",
-   "name": "Lionus Thorvolts",
-   "epithet": "Kernel Curmudgeon",
-   "flavor": "Your patch is wrong. Rewritten, rejected, then merged.",
-   "design": "a grumpy bespectacled programmer with a huge lion's mane of hair, wearing a bathrobe and slippers, clutching a coffee mug and a big red rubber stamp seen from the side, a cute penguin peeking out of his robe pocket",
-   "why": "Living (b. 1969)"
-  },
-  {
-   "src": "michael_dell.jpg",
-   "real": "Michael Dell",
-   "status": "living",
-   "slug": "michael_deli",
-   "name": "Michael Deli",
-   "epithet": "Beige-Box Butcher",
-   "flavor": "Built to order: one PC, hold the bloatware.",
-   "design": "a cheerful boyish executive in a deli butcher's apron and paper hat, slicing a beige computer tower like salami on a deli counter",
-   "why": "Living (b. 1965)"
-  },
-  {
-   "src": "jensen_huang.jpg",
-   "real": "Jensen Huang",
-   "status": "living",
-   "slug": "jensen_hwang",
-   "name": "Jensen Hwang",
-   "epithet": "Leather-Jacket Overlord",
-   "flavor": "Buy more GPUs, save more money. Don't ask how.",
-   "design": "a grinning tech overlord in a comically enormous glossy black leather jacket with huge shoulder pads and spikes, spiky silver hair crackling with green electricity, cradling a giant graphics card like a trophy",
-   "why": "Living (b. 1963)"
-  },
-  {
-   "src": "andy_jassy.jpg",
-   "real": "Andy Jassy",
-   "status": "living",
-   "slug": "andy_jazzy",
-   "name": "Andy Jazzy",
-   "epithet": "Cloud Conductor",
-   "flavor": "Rents you a computer by the second, bills you for eternity.",
-   "design": "a bald jazz bandleader executive in a sharp suit and fedora, playing a saxophone that blows fluffy clouds full of tiny server racks",
-   "why": "Living (b. 1968)"
-  },
-  {
-   "src": "satya_nadella.jpg",
-   "real": "Satya Nadella",
-   "status": "living",
-   "slug": "sotya_noodella",
-   "name": "Sotya Noodella",
-   "epithet": "Cloud-First Zen Master",
-   "flavor": "Empathy, growth mindset, and a forty-nine percent stake.",
-   "design": "a serene bespectacled executive meditating cross-legged on a fluffy cloud, a cricket bat across his lap and a steaming bowl of noodles floating beside him, calm smile",
-   "why": "Living (b. 1967)"
-  },
-  {
-   "src": "larry_ellison.png",
-   "real": "Larry Ellison",
-   "status": "living",
-   "slug": "larry_yachtison",
-   "name": "Larry Yachtison",
-   "epithet": "Database Sea Captain",
-   "flavor": "Owns an island, a yacht, and your licensing audit.",
-   "design": "a deeply tanned smirking billionaire in a ship captain's uniform with gold braid, gripping the wheel of a racing yacht, a spyglass in his belt and a fat money-bag at his feet",
-   "why": "Living (b. 1944)"
-  },
-  {
-   "src": "sundar_pichai.jpg",
-   "real": "Sundar Pichai",
-   "status": "living",
-   "slug": "sundar_pitch_ai",
-   "name": "Sundar Pitch-AI",
-   "epithet": "Gentle Search Steward",
-   "flavor": "Said 'AI' 121 times in one keynote. Going for 122.",
-   "design": "a soft-spoken smiling executive in a cozy sweater on a keynote stage holding a presentation clicker, surrounded by sparkly speech bubbles and tiny friendly robots",
-   "why": "Living (b. 1972)"
-  },
-  {
-   "src": "mark_zuckerberg.jpg",
-   "real": "Mark Zuckerberg",
-   "status": "living",
-   "slug": "mork_zuckerbot",
-   "name": "Mork Zuckerbot",
-   "epithet": "Metaverse Lizard-King",
-   "flavor": "Moved fast, broke things, now sells the goggles to see them.",
-   "design": "a wide-eyed, unblinking young tech founder with faint green lizard scales on his cheeks, VR goggles pushed up on his forehead, a thick gold chain over a plain grey t-shirt, holding a hydrofoil surfboard",
-   "why": "Living (b. 1984)"
-  },
-  {
-   "src": "larry_page.jpg",
-   "real": "Larry Page",
-   "status": "living",
-   "slug": "barry_pagerank",
-   "name": "Barry Pagerank",
-   "epithet": "Moonshot Recluse",
-   "flavor": "Organized the world's information, then built a flying car to escape it.",
-   "design": "a shy genius peeking out from behind a towering stack of glowing paper pages, sitting in a tiny personal flying car, mysterious smile",
-   "why": "Living (b. 1973)"
-  },
-  {
-   "src": "sergey_brin.jpg",
-   "real": "Sergey Brin",
-   "status": "living",
-   "slug": "sergio_brine",
-   "name": "Sergio Brine",
-   "epithet": "Rollerblading Moonshot Baron",
-   "flavor": "Shows up to board meetings on rollerblades and smart glasses.",
-   "design": "an energetic tech baron on rollerblades wearing futuristic smart glasses and a flowing cape, giving a thumbs up as he skates past a giant airship",
-   "why": "Living (b. 1973)"
-  },
-  {
-   "src": "jeff_dean.jpg",
-   "real": "Jeff Dean",
-   "status": "living",
-   "slug": "geoff_deanly",
-   "name": "Geoff Deanly",
-   "epithet": "The Compiler Who Compiles Himself",
-   "flavor": "Compilers don't warn him. He warns compilers.",
-   "design": "a calm, gentle-faced engineer in a plain sweater effortlessly balancing a giant glowing AI accelerator chip on one finger, streams of light swirling around him like a superhero aura",
-   "why": "Living (b. 1968)"
-  },
-  {
-   "src": "douglas_adams.jpg",
-   "real": "Douglas Adams",
-   "status": "deceased",
-   "name": "Douglas Adams",
-   "flavor": "Don't panic. And bring a towel to the data center.",
-   "why": "Died 2001"
-  },
-  {
-   "src": "alan_turing.jpg",
-   "real": "Alan Turing",
-   "status": "deceased",
-   "name": "Alan Turing",
-   "flavor": "Can a machine think? He bet yes.",
-   "why": "Died 1954"
-  },
-  {
-   "src": "fei_fei_li.jpg",
-   "real": "Fei-Fei Li",
-   "status": "living",
-   "slug": "fay_fay_lee",
-   "name": "Fay-Fay Lee",
-   "epithet": "Godmother of the Labeled Pixel",
-   "flavor": "Labeled fourteen million pictures so your phone knows what a cat is.",
-   "design": "a warm professorial fairy godmother in a cardigan, waving a sparkling wand that sticks colourful blank tags onto floating photos of cats and dogs",
-   "why": "Living (b. 1976)"
-  },
-  {
-   "src": "ilya_sutskever.jpg",
-   "real": "Ilya Sutskever",
-   "status": "living",
-   "slug": "ilya_safeskever",
-   "name": "Ilya Safeskever",
-   "epithet": "Feel-the-AGI Mystic",
-   "flavor": "Can you feel the AGI? He can. Constantly.",
-   "design": "an intense bald mystic sage in simple robes with a dramatic piercing stare, hands raised over a glowing crystal ball with a neural network inside, mystical aura",
-   "why": "Living (b. 1986)"
-  },
-  {
-   "src": "andrej_karpathy.png",
-   "real": "Andrej Karpathy",
-   "status": "living",
-   "slug": "andrey_carpathian",
-   "name": "Andrey Carpathian",
-   "epithet": "Vibe-Coding Sensei",
-   "flavor": "Codes by vibe. Vibes compile.",
-   "design": "a relaxed smiling programmer in headphones and sunglasses floating cross-legged with a laptop whose lid faces the viewer, colourful vibe waves and lo-fi music notes swirling around him",
-   "why": "Living (b. 1986)"
-  },
-  {
-   "src": "demis_hassabis.jpg",
-   "real": "Demis Hassabis",
-   "status": "living",
-   "slug": "dennis_hasabiscuit",
-   "name": "Dennis Hasabiscuit",
-   "epithet": "Protein-Folding Grandmaster",
-   "flavor": "Solved Go, then biology. Next up: lunch.",
-   "design": "a cheerful chess-grandmaster scientist in a tweed jacket at a chessboard whose pieces are twisted protein ribbons, dunking a biscuit into a cup of tea",
-   "why": "Living (b. 1976)"
-  },
-  {
-   "src": "sam_altman.jpg",
-   "real": "Sam Altman",
-   "status": "living",
-   "slug": "sam_alt_tab",
-   "name": "Sam Alt-Tab",
-   "epithet": "Hype-Cycle Shepherd",
-   "flavor": "AGI is coming next year. It has been next year for a while.",
-   "design": "a slight wide-eyed young man in a plain hoodie dressed as a shepherd with a crook, herding fluffy sheep made of glowing chat bubbles, blank calendar pages blowing past in the wind",
-   "why": "Living (b. 1985)"
-  },
-  {
-   "src": "dario_amodei.jpg",
-   "real": "Dario Amodei",
-   "status": "living",
-   "slug": "mario_amodelay",
-   "name": "Mario Amo-Delay",
-   "epithet": "Responsible-Scaling Monk",
-   "flavor": "Will absolutely build the thing. Carefully. With a policy.",
-   "design": "a curly-haired bespectacled thinker dressed in monk robes, carefully carrying a towering stack of plain leather-bound books with blank spines, a small glowing robot trotting beside him on a safety leash",
-   "why": "Living (b. 1983)"
-  },
-  {
-   "src": "geoffrey_hinton.jpg",
-   "real": "Geoffrey Hinton",
-   "status": "living",
-   "slug": "geoff_hint_on",
-   "name": "Geoff Hint-On",
-   "epithet": "Regretful Godfather of AI",
-   "flavor": "Spent forty years making it work. Now warns everyone that it works.",
-   "design": "an elderly professor dressed as a mafia godfather in a pinstripe suit and fedora, cradling a glowing neural-network brain, wearing a worried, apologetic expression",
-   "why": "Living (b. 1947)"
-  },
-  {
-   "src": "yann_lecun.jpg",
-   "real": "Yann LeCun",
-   "status": "living",
-   "slug": "yann_leconvnet",
-   "name": "Yann LeConvnet",
-   "epithet": "Contrarian of Convolutions",
-   "flavor": "Language models are a dead end. Posted from his phone, via a language model.",
-   "design": "a bearded bespectacled professor in a beret with one finger raised in dramatic disagreement, a glowing grid of convolution filters behind him, a toy jet plane in his other hand",
-   "why": "Living (b. 1960)"
-  },
-  {
-   "src": "mustafa_suleyman.jpg",
-   "real": "Mustafa Suleyman",
-   "status": "living",
-   "slug": "moose_solomon",
-   "name": "Moose Solomon",
-   "epithet": "Coming-Wave Surfer",
-   "flavor": "Wrote a book warning about the wave, then bought a surfboard.",
-   "design": "a confident executive in a business suit and bare feet surfing a giant glowing digital wave, a thick hardcover book tucked under one arm",
-   "why": "Living (b. 1984)"
-  },
-  {
-   "src": "ray_kurzweil.jpg",
-   "real": "Ray Kurzweil",
-   "status": "living",
-   "slug": "ray_kurzweird",
-   "name": "Ray Kurzweird",
-   "epithet": "Singularity Timekeeper",
-   "flavor": "Takes a hundred supplements a day so he's around for the big day.",
-   "design": "a smiling elderly futurist in colourful suspenders holding a giant pocket watch and a handful of vitamin pills, a glowing exponential curve rocketing upward behind him",
-   "why": "Living (b. 1948)"
-  },
-  {
-   "src": "nick_bostrom.jpg",
-   "real": "Nick Bostrom",
-   "status": "living",
-   "slug": "nik_bossdoom",
-   "name": "Nik Bossdoom",
-   "epithet": "Paperclip Prophet",
-   "flavor": "Statistically, you are a simulation reading this card.",
-   "design": "a wild-eyed philosopher in a tweed jacket wrapped in a giant chain of paperclips, holding a snow globe with a tiny universe inside",
-   "why": "Living (b. 1973)"
-  },
-  {
-   "src": "yuri_gagarin.jpg",
-   "real": "Yuri Gagarin",
-   "status": "deceased",
-   "name": "Yuri Gagarin",
-   "flavor": "Poyekhali! Let's go!",
-   "why": "Died 1968"
-  },
-  {
-   "src": "elon_musk.jpg",
-   "real": "Elon Musk",
-   "status": "living",
-   "slug": "melon_tusk",
-   "name": "Melon Tusk",
-   "epithet": "Chief Meme Officer",
-   "flavor": "Full self-driving to Mars. Next year. For sure.",
-   "design": "a smirking tech mogul with comical walrus tusks, wearing a black cowboy hat over a spacesuit, holding a slice of watermelon in one hand and a tiny red rocket in the other, a shiba dog peeking over his shoulder",
-   "why": "Living (b. 1971)"
-  },
-  {
-   "src": "olaf_stapledon.jpg",
-   "real": "Olaf Stapledon",
-   "status": "deceased",
-   "name": "Olaf Stapledon",
-   "flavor": "Imagined the Star Maker in 1937. Sci-fi has been borrowing ever since.",
-   "why": "Died 1950"
-  },
-  {
-   "src": "sergei_korolev.jpg",
-   "real": "Sergei Korolev",
-   "status": "deceased",
-   "name": "Sergei Korolev",
-   "flavor": "The Chief Designer. Name classified, rockets very much not.",
-   "why": "Died 1966"
-  },
-  {
-   "src": "robert_zubrin.jpg",
-   "real": "Robert Zubrin",
-   "status": "living",
-   "slug": "bob_zoombrin",
-   "name": "Bob Zoombrin",
-   "epithet": "Mars-Direct Evangelist",
-   "flavor": "Packed for Mars in 1990. Still standing by the door.",
-   "design": "an eager professor in a spacesuit with the helmet tucked under his arm, standing on red Mars dust beside a packed suitcase, pointing up at the sky",
-   "why": "Living (b. 1952)"
-  },
-  {
-   "src": "stephen_hawking.jpg",
-   "real": "Stephen Hawking",
-   "status": "deceased",
-   "name": "Stephen Hawking",
-   "flavor": "Proved black holes leak. Lost bets on purpose, for the fun of it.",
-   "why": "Died 2018"
-  },
-  {
-   "src": "kip_thorne.jpg",
-   "real": "Kip Thorne",
-   "status": "living",
-   "slug": "skip_wormthorn",
-   "name": "Skip Wormthorn",
-   "epithet": "Wormhole Consultant to Hollywood",
-   "flavor": "Bent spacetime for a movie and picked up a Nobel on the side.",
-   "design": "a jolly bearded old physicist in a film director's beret, framing a swirling glowing wormhole with his fingers like a camera viewfinder, a film clapperboard under his arm",
-   "why": "Living (b. 1940)"
-  },
-  {
-   "src": "edwin_hubble.jpg",
-   "real": "Edwin Hubble",
-   "status": "deceased",
-   "name": "Edwin Hubble",
-   "flavor": "Noticed the universe is moving away from us. Took it personally.",
-   "why": "Died 1953"
-  },
-  {
-   "src": "charles_messier.jpg",
-   "real": "Charles Messier",
-   "status": "deceased",
-   "name": "Charles Messier",
-   "flavor": "Catalogued 110 things that aren't comets. Wanted comets.",
-   "why": "Died 1817"
-  },
-  {
-   "src": "vera_rubin.jpg",
-   "real": "Vera Rubin",
-   "status": "deceased",
-   "name": "Vera Rubin",
-   "flavor": "Galaxies spin too fast. Something's missing. Dark matter, probably.",
-   "why": "Died 2016"
-  },
-  {
-   "src": "g_rard_de_vaucouleurs.jpg",
-   "slug": "gerard_de_vaucouleurs",
-   "real": "Gérard de Vaucouleurs",
-   "status": "deceased",
-   "name": "Gérard de Vaucouleurs",
-   "flavor": "Mapped the local supercluster. Your address just got longer.",
-   "why": "Died 1995"
-  },
-  {
-   "src": "hugh_everett_iii.jpg",
-   "real": "Hugh Everett III",
-   "status": "deceased",
-   "name": "Hugh Everett III",
-   "flavor": "In another universe, you already pulled this card.",
-   "why": "Died 1982"
-  },
-  {
-   "src": "tim_cook.jpg",
-   "real": "Tim Cook",
-   "status": "living",
-   "slug": "tom_cookbook",
-   "name": "Tom Cookbook",
-   "epithet": "Supply-Chain Maestro",
-   "flavor": "One more thing: it's the same thing, in a new colour.",
-   "design": "a calm silver-haired executive in a chef's apron and tall toque holding an open recipe book, conducting a conveyor belt of identical sleek glass gadgets in different colours",
-   "why": "Living (b. 1960)"
-  }
- ]
+  "_doc": "Card portrait roster. src = original Wikipedia photo (deleted after generation; recover from git history before commit 'portraits: original cartoon art' if regenerating a deceased card). Living people are parodied: slug/name/epithet are invented, design is an exaggerated archetype, the photo is never sent. Generator: tools/gen_portraits.py. Game text lives in src/game.js (PORTRAIT table).",
+  "people": [
+    {
+      "src": "prometheus.jpg",
+      "real": "Prometheus",
+      "status": "myth",
+      "name": "Prometheus",
+      "flavor": "Stole fire from the gods. The campfire is a tribute act.",
+      "why": "Mythological figure"
+    },
+    {
+      "src": "vitruvius.jpg",
+      "real": "Vitruvius",
+      "status": "deceased",
+      "name": "Vitruvius",
+      "flavor": "Firmness, commodity, delight. Also: really good plumbing.",
+      "why": "Died c. 15 BC"
+    },
+    {
+      "src": "thomas_edison.jpg",
+      "real": "Thomas Edison",
+      "status": "deceased",
+      "name": "Thomas Edison",
+      "flavor": "1% inspiration, 99% patent filings.",
+      "why": "Died 1931"
+    },
+    {
+      "src": "nikola_tesla.jpg",
+      "real": "Nikola Tesla",
+      "status": "deceased",
+      "name": "Nikola Tesla",
+      "flavor": "Dreamed of free wireless power. Got a car brand named after him instead.",
+      "why": "Died 1943"
+    },
+    {
+      "src": "herbert_hoover.jpg",
+      "real": "Herbert Hoover",
+      "status": "deceased",
+      "name": "Herbert Hoover",
+      "flavor": "Mining engineer turned president. The dam outlasted the reviews.",
+      "why": "Died 1964"
+    },
+    {
+      "src": "piero_ginori_conti.jpg",
+      "real": "Piero Ginori Conti",
+      "status": "deceased",
+      "name": "Piero Ginori Conti",
+      "flavor": "Lit five light bulbs with a volcano in 1904. Show-off.",
+      "why": "Died 1939"
+    },
+    {
+      "src": "bill_gates.jpg",
+      "real": "Bill Gates",
+      "status": "living",
+      "slug": "bill_grates",
+      "name": "Bill Grates",
+      "epithet": "Patch-Tuesday Philanthropist",
+      "flavor": "Have you tried turning the power grid off and on again?",
+      "design": "a cheerful nerdy billionaire with enormous round glasses, a giant bowl haircut and a pastel V-neck sweater over a collared shirt, hugging a stack of glowing floppy disks while a tiny nuclear reactor puffs steam on his shoulder",
+      "why": "Living (b. 1955)"
+    },
+    {
+      "src": "edmond_becquerel.jpg",
+      "real": "Edmond Becquerel",
+      "status": "deceased",
+      "name": "Edmond Becquerel",
+      "flavor": "Found the photovoltaic effect at 19. Solar panels took a while to catch up.",
+      "why": "Died 1891"
+    },
+    {
+      "src": "lyman_spitzer.jpg",
+      "real": "Lyman Spitzer",
+      "status": "deceased",
+      "name": "Lyman Spitzer",
+      "flavor": "Proposed space telescopes in 1946. Everyone else needed 44 more years.",
+      "why": "Died 1997"
+    },
+    {
+      "src": "paul_dirac.jpg",
+      "real": "Paul Dirac",
+      "status": "deceased",
+      "name": "Paul Dirac",
+      "flavor": "Said fewer words than equations. One of the equations predicted antimatter.",
+      "why": "Died 1984"
+    },
+    {
+      "src": "freeman_dyson.jpg",
+      "real": "Freeman Dyson",
+      "status": "deceased",
+      "name": "Freeman Dyson",
+      "flavor": "Why light one planet when you can wrap a whole star?",
+      "why": "Died 2020"
+    },
+    {
+      "src": "nikolai_kardashev.jpg",
+      "real": "Nikolai Kardashev",
+      "status": "deceased",
+      "name": "Nikolai Kardashev",
+      "flavor": "Ranks civilizations by power bill. We're not even Type I yet.",
+      "why": "Died 2019"
+    },
+    {
+      "src": "gaia.png",
+      "real": "Gaia",
+      "status": "myth",
+      "name": "Gaia",
+      "flavor": "The original landowner. Still hasn't been paid rent.",
+      "why": "Mythological figure"
+    },
+    {
+      "src": "imhotep.jpg",
+      "real": "Imhotep",
+      "status": "deceased",
+      "name": "Imhotep",
+      "flavor": "First architect with a name. First pyramid with steps.",
+      "why": "Died c. 2600 BC",
+      "hint": "The image is an ancient statue: paint him as a living ancient Egyptian architect with a shaved head and white linen robe, holding a rolled papyrus plan, natural flesh tones, normal body proportions."
+    },
+    {
+      "src": "warren_buffett.jpg",
+      "real": "Warren Buffett",
+      "status": "deceased",
+      "slug": "warren_buffet_table",
+      "name": "Warren Buffett",
+      "epithet": "The Oracle of Omaha",
+      "flavor": "Patient capital. Lasting value.",
+      "why": "Died December 1, 2026; Reuters report. Respectful historical portrait, not parody.",
+      "hint": "Respectful warm cartoon portrait, dignified gentle smile, plain suit. No food, buffet jokes or props."
+    },
+    {
+      "src": "benjamin_holt.jpg",
+      "real": "Benjamin Holt",
+      "status": "deceased",
+      "name": "Benjamin Holt",
+      "flavor": "Saw tractors sinking in mud. Gave them caterpillar tracks.",
+      "why": "Died 1920"
+    },
+    {
+      "src": "daniel_c_jackling.jpg",
+      "real": "Daniel C. Jackling",
+      "status": "deceased",
+      "name": "Daniel C. Jackling",
+      "flavor": "Looked at a low-grade mountain and decided to just dig up all of it.",
+      "why": "Died 1956"
+    },
+    {
+      "src": "michelangelo.jpg",
+      "real": "Michelangelo",
+      "status": "deceased",
+      "name": "Michelangelo",
+      "flavor": "Every block of marble has a statue in it. And a quarry bill.",
+      "why": "Died 1564"
+    },
+    {
+      "src": "marc_isambard_brunel.jpg",
+      "real": "Marc Isambard Brunel",
+      "status": "deceased",
+      "name": "Marc Isambard Brunel",
+      "flavor": "Learned tunnelling from a shipworm. Seriously.",
+      "why": "Died 1849"
+    },
+    {
+      "src": "gutzon_borglum.jpg",
+      "real": "Gutzon Borglum",
+      "status": "deceased",
+      "name": "Gutzon Borglum",
+      "flavor": "Carved four faces into a mountain. Ran out of mountain for the bodies.",
+      "why": "Died 1941"
+    },
+    {
+      "src": "edwin_drake.jpg",
+      "real": "Edwin Drake",
+      "status": "deceased",
+      "name": "Edwin Drake",
+      "flavor": "Drilled the first commercial oil well. Died broke. Classic.",
+      "why": "Died 1880"
+    },
+    {
+      "src": "walter_munk.jpg",
+      "real": "Walter Munk",
+      "status": "deceased",
+      "name": "Walter Munk",
+      "flavor": "The Einstein of the oceans. Knew every wave on a first-name basis.",
+      "why": "Died 2019"
+    },
+    {
+      "src": "carl_sagan.jpg",
+      "real": "Carl Sagan",
+      "status": "deceased",
+      "name": "Carl Sagan",
+      "flavor": "Billions and billions of building materials.",
+      "why": "Died 1996"
+    },
+    {
+      "src": "jules_verne.jpg",
+      "real": "Jules Verne",
+      "status": "deceased",
+      "name": "Jules Verne",
+      "flavor": "Wrote the roadmap in 1865. Engineers have been shipping it ever since.",
+      "why": "Died 1905"
+    },
+    {
+      "src": "hephaestus.jpg",
+      "real": "Hephaestus",
+      "status": "myth",
+      "name": "Hephaestus",
+      "flavor": "God of the forge. Hammers first, asks Zeus later.",
+      "why": "Mythological figure"
+    },
+    {
+      "src": "georgius_agricola.jpg",
+      "real": "Georgius Agricola",
+      "status": "deceased",
+      "name": "Georgius Agricola",
+      "flavor": "Wrote the mining manual in 1556. Still has better diagrams than yours.",
+      "why": "Died 1555"
+    },
+    {
+      "src": "andrew_carnegie.jpg",
+      "real": "Andrew Carnegie",
+      "status": "deceased",
+      "name": "Andrew Carnegie",
+      "flavor": "Made steel cheap, then gave away libraries to feel better about it.",
+      "why": "Died 1919"
+    },
+    {
+      "src": "gina_rinehart.jpg",
+      "real": "Gina Rinehart",
+      "status": "living",
+      "slug": "gina_rhinoheart",
+      "name": "Gina Rhinoheart",
+      "epithet": "Iron-Ore Dowager",
+      "flavor": "Inherited a hole in the ground. Made it a much bigger hole.",
+      "design": "a stern, regal mining matriarch with an enormous sculpted helmet of hair, a necklace of pearls the size of iron-ore pellets and a mining hard hat worn like a crown, red outback dirt swirling behind her",
+      "why": "Living (b. 1954)"
+    },
+    {
+      "src": "andrew_forrest.jpg",
+      "real": "Andrew Forrest",
+      "status": "living",
+      "slug": "drew_thicket",
+      "name": "Drew Thicket",
+      "epithet": "Iron-to-Hydrogen Bushwhacker",
+      "flavor": "Digs up the outback, then plants a tree on top to apologise.",
+      "design": "a lanky grinning outback tycoon in a wide-brimmed bush hat and a hi-vis vest, leafy tree branches sprouting out of his hat, an iron pickaxe in one hand and a glowing green hydrogen canister in the other",
+      "why": "Living (b. 1961)"
+    },
+    {
+      "src": "mark_cutifani.jpg",
+      "real": "Mark Cutifani",
+      "status": "living",
+      "slug": "mork_cutafan",
+      "name": "Mork Cutafan",
+      "epithet": "Diamond-Pit Diplomat",
+      "flavor": "Every carat comes with a forty-page sustainability report.",
+      "design": "a silver-haired mining executive in a pinstripe suit and hard hat, wearing a monocle cut from a diamond, holding an oversized sparkling diamond and a thick clipboard",
+      "why": "Living (b. 1958)"
+    },
+    {
+      "src": "malcom_mclean.jpg",
+      "real": "Malcom McLean",
+      "status": "deceased",
+      "name": "Malcom McLean",
+      "flavor": "Invented the shipping container. Every box you own says thanks.",
+      "why": "Died 2001"
+    },
+    {
+      "src": "ivan_glasenberg.jpg",
+      "real": "Ivan Glasenberg",
+      "status": "living",
+      "slug": "ivan_glassberg",
+      "name": "Ivan Glassberg",
+      "epithet": "Commodity Kingpin",
+      "flavor": "Buys low, sells everything.",
+      "design": "an intense bald commodities trader with a sharp grin and a phone headset, juggling copper ingots, coal lumps and zinc bars, a scarf of ticker tape around his neck",
+      "why": "Living (b. 1957)"
+    },
+    {
+      "src": "konstantin_tsiolkovsky.jpg",
+      "real": "Konstantin Tsiolkovsky",
+      "status": "deceased",
+      "name": "Konstantin Tsiolkovsky",
+      "flavor": "Earth is the cradle of humanity. Nobody stays in the cradle forever.",
+      "why": "Died 1935"
+    },
+    {
+      "src": "peter_diamandis.jpg",
+      "real": "Peter Diamandis",
+      "status": "living",
+      "slug": "peter_diamond_hands",
+      "name": "Peter Diamond-Hands",
+      "epithet": "Abundance Evangelist",
+      "flavor": "The asteroid belt is just a very spread-out quarry.",
+      "design": "an overjoyed space entrepreneur in a flight jacket covered in mission patches, arms flung wide, both hands literally made of sparkling diamond, a tiny asteroid floating on a leash",
+      "why": "Living (b. 1961)"
+    },
+    {
+      "src": "neil_armstrong.jpg",
+      "real": "Neil Armstrong",
+      "status": "deceased",
+      "name": "Neil Armstrong",
+      "flavor": "One small step, one giant sack of moon rocks.",
+      "why": "Died 2012",
+      "hint": "Paint a plain white spacesuit with no patches, flags, badges or name tags."
+    },
+    {
+      "src": "jeff_bezos.jpg",
+      "real": "Jeff Bezos",
+      "status": "living",
+      "slug": "geoff_bayzos",
+      "name": "Geoff Bayzos",
+      "epithet": "Prime Overlord of Two-Day Shipping",
+      "flavor": "Your rocket has shipped. Estimated arrival: orbit.",
+      "design": "a gleaming bald tycoon with comically huge biceps, a cowboy hat and mirrored aviator sunglasses, laughing loudly, holding a cardboard delivery box with a rocket bursting out of the top",
+      "why": "Living (b. 1964)"
+    },
+    {
+      "src": "j_ns_jacob_berzelius.jpg",
+      "slug": "jons_jacob_berzelius",
+      "real": "J\u00f6ns Jacob Berzelius",
+      "status": "deceased",
+      "name": "J\u00f6ns Jacob Berzelius",
+      "flavor": "Isolated silicon in 1824, then gave chemistry its letters.",
+      "why": "Died 1848"
+    },
+    {
+      "src": "jan_czochralski.jpg",
+      "real": "Jan Czochralski",
+      "status": "deceased",
+      "name": "Jan Czochralski",
+      "flavor": "Dipped his pen in molten tin by accident. Invented the crystal pull.",
+      "why": "Died 1953"
+    },
+    {
+      "src": "frederick_terman.jpg",
+      "real": "Frederick Terman",
+      "status": "deceased",
+      "name": "Frederick Terman",
+      "flavor": "Told his students to start companies nearby. The valley took it literally.",
+      "why": "Died 1982"
+    },
+    {
+      "src": "william_shockley.jpg",
+      "real": "William Shockley",
+      "status": "deceased",
+      "name": "William Shockley",
+      "flavor": "Co-invented the transistor, then drove his whole team out the door.",
+      "why": "Died 1989"
+    },
+    {
+      "src": "robert_noyce.png",
+      "real": "Robert Noyce",
+      "status": "deceased",
+      "name": "Robert Noyce",
+      "flavor": "The Mayor of Silicon Valley. Shirtsleeves before it was cool.",
+      "why": "Died 1990"
+    },
+    {
+      "src": "gordon_moore.png",
+      "real": "Gordon Moore",
+      "status": "deceased",
+      "name": "Gordon Moore",
+      "flavor": "Predicted doubling every two years. The chips took it personally.",
+      "why": "Died 2023"
+    },
+    {
+      "src": "steve_jobs.jpg",
+      "real": "Steve Jobs",
+      "status": "deceased",
+      "name": "Steve Jobs",
+      "flavor": "One more thing... and it's chips.",
+      "why": "Died 2011"
+    },
+    {
+      "src": "andy_grove.jpg",
+      "real": "Andy Grove",
+      "status": "deceased",
+      "name": "Andy Grove",
+      "flavor": "Only the paranoid survive. He survived.",
+      "why": "Died 2016"
+    },
+    {
+      "src": "federico_faggin.jpg",
+      "real": "Federico Faggin",
+      "status": "living",
+      "slug": "fredo_fabin",
+      "name": "Fredo Fab-in",
+      "epithet": "Microchip Maestro",
+      "flavor": "Put a whole computer on one chip, then asked for a smaller chip.",
+      "design": "a kindly old engineer with a jeweller's loupe over one eye, waving a single microchip held in tweezers like a conductor's baton, tiny glowing circuit traces dancing around him like musical notes",
+      "why": "Living (b. 1941)"
+    },
+    {
+      "src": "gerard_k_o_neill.jpg",
+      "real": "Gerard K. O'Neill",
+      "status": "deceased",
+      "name": "Gerard K. O'Neill",
+      "flavor": "Why live on a planet when you can build a nicer one in orbit?",
+      "why": "Died 1992"
+    },
+    {
+      "src": "wernher_von_braun.jpg",
+      "real": "Wernher von Braun",
+      "status": "deceased",
+      "name": "Wernher von Braun",
+      "flavor": "Got humans to the Moon with a slide rule and a very big candle.",
+      "why": "Died 1977"
+    },
+    {
+      "src": "fred_hoyle.jpg",
+      "real": "Fred Hoyle",
+      "status": "deceased",
+      "name": "Fred Hoyle",
+      "flavor": "Named the Big Bang to mock it. The name stuck anyway.",
+      "why": "Died 2001"
+    },
+    {
+      "src": "pat_gelsinger.jpg",
+      "real": "Pat Gelsinger",
+      "status": "living",
+      "slug": "pat_gelbringer",
+      "name": "Pat Gelbringer",
+      "epithet": "Foundry Prophet",
+      "flavor": "Five nodes, four years, and a lot of prayer.",
+      "design": "a fervent preacher-like chip executive in a white cleanroom bunny suit with the hood down, holding a glowing silicon wafer overhead like a holy relic, eyes raised to the heavens",
+      "why": "Living (b. 1961)"
+    },
+    {
+      "src": "morris_chang.jpg",
+      "real": "Morris Chang",
+      "status": "living",
+      "slug": "maurice_chung",
+      "name": "Maurice Chung",
+      "epithet": "Fab Patriarch",
+      "flavor": "Doesn't design anyone's chips. Makes everyone's chips.",
+      "design": "a wise, very elderly industrial patriarch smoking a pipe, sitting serenely on a mountain of shiny silicon wafers with a teacup in hand, calm knowing smile",
+      "why": "Living (b. 1931)"
+    },
+    {
+      "src": "andy_bechtolsheim.jpg",
+      "real": "Andy Bechtolsheim",
+      "status": "living",
+      "slug": "andy_checktolsheim",
+      "name": "Andy Checktolsheim",
+      "epithet": "Angel of the Blank Cheque",
+      "flavor": "Wrote the check before the company existed.",
+      "design": "a cheerful bearded engineer with feathery white angel wings, holding an enormous oversized paper check and a giant fountain pen, blinking server racks behind him",
+      "why": "Living (b. 1955)"
+    },
+    {
+      "src": "peter_wennink.jpg",
+      "real": "Peter Wennink",
+      "status": "living",
+      "slug": "pieter_wink_ink",
+      "name": "Pieter Wink-Ink",
+      "epithet": "Lithography Lord",
+      "flavor": "Sells the only machine that makes the machines. Delivery: 2031.",
+      "design": "a tall smug executive winking, wearing a white cleanroom suit with a royal velvet cape, one hand resting on a towering glowing purple futuristic laser machine full of mirrors and light beams",
+      "why": "Living (b. 1957)"
+    },
+    {
+      "src": "lisa_su.jpg",
+      "real": "Lisa Su",
+      "status": "living",
+      "slug": "leesa_soo",
+      "name": "Leesa Soo",
+      "epithet": "Queen of the Comeback",
+      "flavor": "Took the underdog's chip and made it everyone's chip.",
+      "design": "a confident tech chief in a sleek dark blazer wearing a crown made of red processor chips, holding a chip on a scepter, triumphant smile",
+      "why": "Living (b. 1969)"
+    },
+    {
+      "src": "jim_keller_engineer.jpg",
+      "real": "Jim Keller",
+      "status": "living",
+      "slug": "kim_jeller",
+      "name": "Kim Jeller",
+      "epithet": "Wandering Chip Architect",
+      "flavor": "Designs a legendary CPU, then leaves to design another one somewhere else.",
+      "design": "a rugged broad-shouldered bald chip architect with a hiking backpack stuffed with rolled-up blueprints, a walking stick, carrying a glowing processor like a lantern",
+      "why": "Living (b. 1958)"
+    },
+    {
+      "src": "cristiano_amon.jpg",
+      "real": "Cristiano Amon",
+      "status": "living",
+      "slug": "christo_almond",
+      "name": "Christo Almond",
+      "epithet": "Modem Maestro",
+      "flavor": "Five bars in the desert. Zero bars in the elevator.",
+      "design": "a charismatic showman executive in a sharp suit with cellphone signal bars sprouting from his head like a mohawk, singing into a smartphone like a microphone",
+      "why": "Living (b. 1970)"
+    },
+    {
+      "src": "rene_haas.jpg",
+      "real": "Rene Haas",
+      "status": "living",
+      "slug": "rene_haze",
+      "name": "Ren\u00e9 Haze",
+      "epithet": "Instruction-Set Landlord",
+      "flavor": "Owns no factories. Collects rent from every phone in your pocket.",
+      "design": "a dapper landlord in a waistcoat with a giant jangling ring of keys shaped like tiny microchips, holding a fat rent ledger, a soft purple haze swirling around",
+      "why": "Living (b. 1962)"
+    },
+    {
+      "src": "hock_tan.png",
+      "real": "Hock Tan",
+      "status": "living",
+      "slug": "hawk_tanner",
+      "name": "Hawk Tanner",
+      "epithet": "Acquisition Raptor",
+      "flavor": "Buys software companies the way you buy snacks.",
+      "design": "a stern executive in a crisp suit with a sharp hawk-feather crest for hair and a fierce raptor stare, arms full of plain unmarked shopping bags overflowing with small glowing gift boxes",
+      "why": "Living (b. 1953)"
+    },
+    {
+      "src": "john_preskill.jpg",
+      "real": "John Preskill",
+      "status": "living",
+      "slug": "jon_qubitskill",
+      "name": "Jon Qubitskill",
+      "epithet": "Quantum Bet-Settler",
+      "flavor": "Coined 'quantum supremacy'. Still waiting on 'quantum adequacy'.",
+      "design": "a cheerful professorial physicist with a bushy beard and a sweater vest, holding a glowing quantum orb in one hand and a pair of dice in the other, swirling quantum sparkles behind him",
+      "why": "Living (b. 1953)"
+    },
+    {
+      "src": "gwynne_shotwell.jpg",
+      "real": "Gwynne Shotwell",
+      "status": "living",
+      "slug": "gwen_shotswell",
+      "name": "Gwen Shotswell",
+      "epithet": "Mission-Control Matriarch",
+      "flavor": "The adult in the room. The room is on fire. The room is a rocket.",
+      "design": "a no-nonsense aerospace executive with a mission-control headset and rolled-up sleeves, holding a walkie-talkie and a fire extinguisher, a small rocket launching over her shoulder",
+      "why": "Living (b. 1963)"
+    },
+    {
+      "src": "masayoshi_son.jpg",
+      "real": "Masayoshi Son",
+      "status": "living",
+      "slug": "moneyoshi_sun",
+      "name": "Moneyoshi Sun",
+      "epithet": "Vision Fund Visionary",
+      "flavor": "Bet a hundred billion on the future. The future asked for change.",
+      "design": "a small beaming bald investor wearing gigantic sci-fi visor goggles, flinging handfuls of gold coins into the air, a huge glowing sun behind him",
+      "why": "Living (b. 1957)"
+    },
+    {
+      "src": "linus_torvalds.jpg",
+      "real": "Linus Torvalds",
+      "status": "living",
+      "slug": "lionus_thorvolts",
+      "name": "Lionus Thorvolts",
+      "epithet": "Kernel Curmudgeon",
+      "flavor": "Your patch is wrong. Rewritten, rejected, then merged.",
+      "design": "a grumpy bespectacled programmer with a huge lion's mane of hair, wearing a bathrobe and slippers, clutching a coffee mug and a big red rubber stamp seen from the side, a cute penguin peeking out of his robe pocket",
+      "why": "Living (b. 1969)"
+    },
+    {
+      "src": "michael_dell.jpg",
+      "real": "Michael Dell",
+      "status": "living",
+      "slug": "michael_deli",
+      "name": "Michael Deli",
+      "epithet": "Beige-Box Butcher",
+      "flavor": "Built to order: one PC, hold the bloatware.",
+      "design": "a cheerful boyish executive in a deli butcher's apron and paper hat, slicing a beige computer tower like salami on a deli counter",
+      "why": "Living (b. 1965)"
+    },
+    {
+      "src": "jensen_huang.jpg",
+      "real": "Jensen Huang",
+      "status": "living",
+      "slug": "jensen_hwang",
+      "name": "Jensen Hwang",
+      "epithet": "Leather-Jacket Overlord",
+      "flavor": "Buy more GPUs, save more money. Don't ask how.",
+      "design": "a grinning tech overlord in a comically enormous glossy black leather jacket with huge shoulder pads and spikes, spiky silver hair crackling with green electricity, cradling a giant graphics card like a trophy",
+      "why": "Living (b. 1963)"
+    },
+    {
+      "src": "andy_jassy.jpg",
+      "real": "Andy Jassy",
+      "status": "living",
+      "slug": "andy_jazzy",
+      "name": "Andy Jazzy",
+      "epithet": "Cloud Conductor",
+      "flavor": "Rents you a computer by the second, bills you for eternity.",
+      "design": "a bald jazz bandleader executive in a sharp suit and fedora, playing a saxophone that blows fluffy clouds full of tiny server racks",
+      "why": "Living (b. 1968)"
+    },
+    {
+      "src": "satya_nadella.jpg",
+      "real": "Satya Nadella",
+      "status": "living",
+      "slug": "sotya_noodella",
+      "name": "Sotya Noodella",
+      "epithet": "Cloud-First Zen Master",
+      "flavor": "Empathy, growth mindset, and a forty-nine percent stake.",
+      "design": "a serene bespectacled executive meditating cross-legged on a fluffy cloud, a cricket bat across his lap and a steaming bowl of noodles floating beside him, calm smile",
+      "why": "Living (b. 1967)"
+    },
+    {
+      "src": "larry_ellison.png",
+      "real": "Larry Ellison",
+      "status": "living",
+      "slug": "larry_yachtison",
+      "name": "Larry Yachtison",
+      "epithet": "Database Sea Captain",
+      "flavor": "Owns an island, a yacht, and your licensing audit.",
+      "design": "a deeply tanned smirking billionaire in a ship captain's uniform with gold braid, gripping the wheel of a racing yacht, a spyglass in his belt and a fat money-bag at his feet",
+      "why": "Living (b. 1944)"
+    },
+    {
+      "src": "sundar_pichai.jpg",
+      "real": "Sundar Pichai",
+      "status": "living",
+      "slug": "sundar_pitch_ai",
+      "name": "Sundar Pitch-AI",
+      "epithet": "Gentle Search Steward",
+      "flavor": "Said 'AI' 121 times in one keynote. Going for 122.",
+      "design": "a soft-spoken smiling executive in a cozy sweater on a keynote stage holding a presentation clicker, surrounded by sparkly speech bubbles and tiny friendly robots",
+      "why": "Living (b. 1972)"
+    },
+    {
+      "src": "mark_zuckerberg.jpg",
+      "real": "Mark Zuckerberg",
+      "status": "living",
+      "slug": "mork_zuckerbot",
+      "name": "Mork Zuckerbot",
+      "epithet": "Metaverse Lizard-King",
+      "flavor": "Moved fast, broke things, now sells the goggles to see them.",
+      "design": "a wide-eyed, unblinking young tech founder with faint green lizard scales on his cheeks, VR goggles pushed up on his forehead, a thick gold chain over a plain grey t-shirt, holding a hydrofoil surfboard",
+      "why": "Living (b. 1984)"
+    },
+    {
+      "src": "larry_page.jpg",
+      "real": "Larry Page",
+      "status": "living",
+      "slug": "barry_pagerank",
+      "name": "Barry Pagerank",
+      "epithet": "Moonshot Recluse",
+      "flavor": "Organized the world's information, then built a flying car to escape it.",
+      "design": "a shy genius peeking out from behind a towering stack of glowing paper pages, sitting in a tiny personal flying car, mysterious smile",
+      "why": "Living (b. 1973)"
+    },
+    {
+      "src": "sergey_brin.jpg",
+      "real": "Sergey Brin",
+      "status": "living",
+      "slug": "sergio_brine",
+      "name": "Sergio Brine",
+      "epithet": "Rollerblading Moonshot Baron",
+      "flavor": "Shows up to board meetings on rollerblades and smart glasses.",
+      "design": "an energetic tech baron on rollerblades wearing futuristic smart glasses and a flowing cape, giving a thumbs up as he skates past a giant airship",
+      "why": "Living (b. 1973)"
+    },
+    {
+      "src": "jeff_dean.jpg",
+      "real": "Jeff Dean",
+      "status": "living",
+      "slug": "geoff_deanly",
+      "name": "Geoff Deanly",
+      "epithet": "The Compiler Who Compiles Himself",
+      "flavor": "Compilers don't warn him. He warns compilers.",
+      "design": "a calm, gentle-faced engineer in a plain sweater effortlessly balancing a giant glowing AI accelerator chip on one finger, streams of light swirling around him like a superhero aura",
+      "why": "Living (b. 1968)"
+    },
+    {
+      "src": "douglas_adams.jpg",
+      "real": "Douglas Adams",
+      "status": "deceased",
+      "name": "Douglas Adams",
+      "flavor": "Don't panic. And bring a towel to the data center.",
+      "why": "Died 2001"
+    },
+    {
+      "src": "alan_turing.jpg",
+      "real": "Alan Turing",
+      "status": "deceased",
+      "name": "Alan Turing",
+      "flavor": "Can a machine think? He bet yes.",
+      "why": "Died 1954"
+    },
+    {
+      "src": "fei_fei_li.jpg",
+      "real": "Fei-Fei Li",
+      "status": "living",
+      "slug": "fay_fay_lee",
+      "name": "Fay-Fay Lee",
+      "epithet": "Godmother of the Labeled Pixel",
+      "flavor": "Labeled fourteen million pictures so your phone knows what a cat is.",
+      "design": "a warm professorial fairy godmother in a cardigan, waving a sparkling wand that sticks colourful blank tags onto floating photos of cats and dogs",
+      "why": "Living (b. 1976)"
+    },
+    {
+      "src": "ilya_sutskever.jpg",
+      "real": "Ilya Sutskever",
+      "status": "living",
+      "slug": "ilya_safeskever",
+      "name": "Ilya Safeskever",
+      "epithet": "Feel-the-AGI Mystic",
+      "flavor": "Can you feel the AGI? He can. Constantly.",
+      "design": "an intense bald mystic sage in simple robes with a dramatic piercing stare, hands raised over a glowing crystal ball with a neural network inside, mystical aura",
+      "why": "Living (b. 1986)"
+    },
+    {
+      "src": "andrej_karpathy.png",
+      "real": "Andrej Karpathy",
+      "status": "living",
+      "slug": "andrey_carpathian",
+      "name": "Andrey Carpathian",
+      "epithet": "Vibe-Coding Sensei",
+      "flavor": "Codes by vibe. Vibes compile.",
+      "design": "a relaxed smiling programmer in headphones and sunglasses floating cross-legged with a laptop whose lid faces the viewer, colourful vibe waves and lo-fi music notes swirling around him",
+      "why": "Living (b. 1986)"
+    },
+    {
+      "src": "demis_hassabis.jpg",
+      "real": "Demis Hassabis",
+      "status": "living",
+      "slug": "dennis_hasabiscuit",
+      "name": "Dennis Hasabiscuit",
+      "epithet": "Protein-Folding Grandmaster",
+      "flavor": "Solved Go, then biology. Next up: lunch.",
+      "design": "a cheerful chess-grandmaster scientist in a tweed jacket at a chessboard whose pieces are twisted protein ribbons, dunking a biscuit into a cup of tea",
+      "why": "Living (b. 1976)"
+    },
+    {
+      "src": "sam_altman.jpg",
+      "real": "Sam Altman",
+      "status": "living",
+      "slug": "sam_alt_tab",
+      "name": "Sam Alt-Tab",
+      "epithet": "Hype-Cycle Shepherd",
+      "flavor": "AGI is coming next year. It has been next year for a while.",
+      "design": "a slight wide-eyed young man in a plain hoodie dressed as a shepherd with a crook, herding fluffy sheep made of glowing chat bubbles, blank calendar pages blowing past in the wind",
+      "why": "Living (b. 1985)"
+    },
+    {
+      "src": "dario_amodei.jpg",
+      "real": "Dario Amodei",
+      "status": "living",
+      "slug": "mario_amodelay",
+      "name": "Mario Amo-Delay",
+      "epithet": "Responsible-Scaling Monk",
+      "flavor": "Will absolutely build the thing. Carefully. With a policy.",
+      "design": "a curly-haired bespectacled thinker dressed in monk robes, carefully carrying a towering stack of plain leather-bound books with blank spines, a small glowing robot trotting beside him on a safety leash",
+      "why": "Living (b. 1983)"
+    },
+    {
+      "src": "geoffrey_hinton.jpg",
+      "real": "Geoffrey Hinton",
+      "status": "living",
+      "slug": "geoff_hint_on",
+      "name": "Geoff Hint-On",
+      "epithet": "Regretful Godfather of AI",
+      "flavor": "Spent forty years making it work. Now warns everyone that it works.",
+      "design": "an elderly professor dressed as a mafia godfather in a pinstripe suit and fedora, cradling a glowing neural-network brain, wearing a worried, apologetic expression",
+      "why": "Living (b. 1947)"
+    },
+    {
+      "src": "yann_lecun.jpg",
+      "real": "Yann LeCun",
+      "status": "living",
+      "slug": "yann_leconvnet",
+      "name": "Yann LeConvnet",
+      "epithet": "Contrarian of Convolutions",
+      "flavor": "Language models are a dead end. Posted from his phone, via a language model.",
+      "design": "a bearded bespectacled professor in a beret with one finger raised in dramatic disagreement, a glowing grid of convolution filters behind him, a toy jet plane in his other hand",
+      "why": "Living (b. 1960)"
+    },
+    {
+      "src": "mustafa_suleyman.jpg",
+      "real": "Mustafa Suleyman",
+      "status": "living",
+      "slug": "moose_solomon",
+      "name": "Moose Solomon",
+      "epithet": "Coming-Wave Surfer",
+      "flavor": "Wrote a book warning about the wave, then bought a surfboard.",
+      "design": "a confident executive in a business suit and bare feet surfing a giant glowing digital wave, a thick hardcover book tucked under one arm",
+      "why": "Living (b. 1984)"
+    },
+    {
+      "src": "ray_kurzweil.jpg",
+      "real": "Ray Kurzweil",
+      "status": "living",
+      "slug": "ray_kurzweird",
+      "name": "Ray Kurzweird",
+      "epithet": "Singularity Timekeeper",
+      "flavor": "Takes a hundred supplements a day so he's around for the big day.",
+      "design": "a smiling elderly futurist in colourful suspenders holding a giant pocket watch and a handful of vitamin pills, a glowing exponential curve rocketing upward behind him",
+      "why": "Living (b. 1948)"
+    },
+    {
+      "src": "nick_bostrom.jpg",
+      "real": "Nick Bostrom",
+      "status": "living",
+      "slug": "nik_bossdoom",
+      "name": "Nik Bossdoom",
+      "epithet": "Paperclip Prophet",
+      "flavor": "Statistically, you are a simulation reading this card.",
+      "design": "a wild-eyed philosopher in a tweed jacket wrapped in a giant chain of paperclips, holding a snow globe with a tiny universe inside",
+      "why": "Living (b. 1973)"
+    },
+    {
+      "src": "yuri_gagarin.jpg",
+      "real": "Yuri Gagarin",
+      "status": "deceased",
+      "name": "Yuri Gagarin",
+      "flavor": "Poyekhali! Let's go!",
+      "why": "Died 1968"
+    },
+    {
+      "src": "elon_musk.jpg",
+      "real": "Elon Musk",
+      "status": "living",
+      "slug": "melon_tusk",
+      "name": "Melon Tusk",
+      "epithet": "Chief Meme Officer",
+      "flavor": "Full self-driving to Mars. Next year. For sure.",
+      "design": "a smirking tech mogul with comical walrus tusks, wearing a black cowboy hat over a spacesuit, holding a slice of watermelon in one hand and a tiny red rocket in the other, a shiba dog peeking over his shoulder",
+      "why": "Living (b. 1971)"
+    },
+    {
+      "src": "olaf_stapledon.jpg",
+      "real": "Olaf Stapledon",
+      "status": "deceased",
+      "name": "Olaf Stapledon",
+      "flavor": "Imagined the Star Maker in 1937. Sci-fi has been borrowing ever since.",
+      "why": "Died 1950"
+    },
+    {
+      "src": "sergei_korolev.jpg",
+      "real": "Sergei Korolev",
+      "status": "deceased",
+      "name": "Sergei Korolev",
+      "flavor": "The Chief Designer. Name classified, rockets very much not.",
+      "why": "Died 1966"
+    },
+    {
+      "src": "robert_zubrin.jpg",
+      "real": "Robert Zubrin",
+      "status": "living",
+      "slug": "bob_zoombrin",
+      "name": "Bob Zoombrin",
+      "epithet": "Mars-Direct Evangelist",
+      "flavor": "Packed for Mars in 1990. Still standing by the door.",
+      "design": "an eager professor in a spacesuit with the helmet tucked under his arm, standing on red Mars dust beside a packed suitcase, pointing up at the sky",
+      "why": "Living (b. 1952)"
+    },
+    {
+      "src": "stephen_hawking.jpg",
+      "real": "Stephen Hawking",
+      "status": "deceased",
+      "name": "Stephen Hawking",
+      "flavor": "Proved black holes leak. Lost bets on purpose, for the fun of it.",
+      "why": "Died 2018"
+    },
+    {
+      "src": "kip_thorne.jpg",
+      "real": "Kip Thorne",
+      "status": "living",
+      "slug": "skip_wormthorn",
+      "name": "Skip Wormthorn",
+      "epithet": "Wormhole Consultant to Hollywood",
+      "flavor": "Bent spacetime for a movie and picked up a Nobel on the side.",
+      "design": "a jolly bearded old physicist in a film director's beret, framing a swirling glowing wormhole with his fingers like a camera viewfinder, a film clapperboard under his arm",
+      "why": "Living (b. 1940)"
+    },
+    {
+      "src": "edwin_hubble.jpg",
+      "real": "Edwin Hubble",
+      "status": "deceased",
+      "name": "Edwin Hubble",
+      "flavor": "Noticed the universe is moving away from us. Took it personally.",
+      "why": "Died 1953"
+    },
+    {
+      "src": "charles_messier.jpg",
+      "real": "Charles Messier",
+      "status": "deceased",
+      "name": "Charles Messier",
+      "flavor": "Catalogued 110 things that aren't comets. Wanted comets.",
+      "why": "Died 1817"
+    },
+    {
+      "src": "vera_rubin.jpg",
+      "real": "Vera Rubin",
+      "status": "deceased",
+      "name": "Vera Rubin",
+      "flavor": "Galaxies spin too fast. Something's missing. Dark matter, probably.",
+      "why": "Died 2016"
+    },
+    {
+      "src": "g_rard_de_vaucouleurs.jpg",
+      "slug": "gerard_de_vaucouleurs",
+      "real": "G\u00e9rard de Vaucouleurs",
+      "status": "deceased",
+      "name": "G\u00e9rard de Vaucouleurs",
+      "flavor": "Mapped the local supercluster. Your address just got longer.",
+      "why": "Died 1995"
+    },
+    {
+      "src": "hugh_everett_iii.jpg",
+      "real": "Hugh Everett III",
+      "status": "deceased",
+      "name": "Hugh Everett III",
+      "flavor": "In another universe, you already pulled this card.",
+      "why": "Died 1982"
+    },
+    {
+      "src": "tim_cook.jpg",
+      "real": "Tim Cook",
+      "status": "living",
+      "slug": "tom_cookbook",
+      "name": "Tom Cookbook",
+      "epithet": "Supply-Chain Maestro",
+      "flavor": "One more thing: it's the same thing, in a new colour.",
+      "design": "a calm silver-haired executive in a chef's apron and tall toque holding an open recipe book, conducting a conveyor belt of identical sleek glass gadgets in different colours",
+      "why": "Living (b. 1960)"
+    }
+  ]
 }

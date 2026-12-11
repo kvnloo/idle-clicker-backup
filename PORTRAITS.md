@@ -112,3 +112,6 @@ Living/deceased status reflects public knowledge as of mid-2026 (not re-verified
 | Tim Cook | Tom Cookbook | Supply-Chain Maestro | living → parody | Living (b. 1960) |
 
 Regenerate: `python3 tools/gen_portraits.py <slug> --force` (deceased entries need their original photo restored from git history first: `git show <commit-before-removal>:src/img/<src>`). Contact sheet: `python3 tools/portrait_sheet.py`.
+
+## Warren Buffett correction
+Warren Buffett died December 1, 2026 (Reuters). Replaced the buffet parody with a respectful historical cartoon, real name, title The Oracle of Omaha and flavor Patient capital. Lasting value. Internal asset slug retained for compatibility. Earlier living classification and parody mapping are superseded.

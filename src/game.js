@@ -630,7 +630,7 @@ export const PORTRAIT = {
   nikolai_kardashev: ['Nikolai Kardashev', '', 'Ranks civilizations by power bill. We\'re not even Type I yet.'],
   gaia: ['Gaia', '', 'The original landowner. Still hasn\'t been paid rent.'],
   imhotep: ['Imhotep', '', 'First architect with a name. First pyramid with steps.'],
-  warren_buffet_table: ['Warren Buffet-Table', 'Oracle of All-You-Can-Eat', 'Be greedy when others are fearful, and when the dessert cart comes around.'],
+  warren_buffet_table: ['Warren Buffett', 'The Oracle of Omaha', 'Patient capital. Lasting value.'],
   benjamin_holt: ['Benjamin Holt', '', 'Saw tractors sinking in mud. Gave them caterpillar tracks.'],
   daniel_c_jackling: ['Daniel C. Jackling', '', 'Looked at a low-grade mountain and decided to just dig up all of it.'],
   michelangelo: ['Michelangelo', '', 'Every block of marble has a statue in it. And a quarry bill.'],

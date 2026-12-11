@@ -112,13 +112,13 @@ $('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
 // frame grade: the card's rarity (common / rare logistics) until it levels up: Lv5 epic, Lv10 legendary (visual only)
 const grade = (c, L) => (L >= 10 ? 'legendary' : L >= 5 ? 'epic' : c.rarity);
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = grade(c, L);
-  return `<div class="gcard ${c.rarity} g-${g}${extra}"><div class="frame"><img src="src/img/${c.img}" alt="${c.who}"></div>${g !== 'common' ? `<span class="grade">${g}</span>` : ''}<b>${c.who}</b><small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small></div>`; };
+  return `<div class="gcard ${c.rarity} g-${g}${extra}"><div class="frame"><img src="src/img/${c.img}" alt="${c.who}"></div>${g !== 'common' ? `<span class="grade">${g}</span>` : ''}<b>${c.who}</b>${c.epithet ? `<small class="ep">${c.epithet}</small>` : ''}<small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small><small class="flav">${c.flavor}</small></div>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
 // card index: every card, grouped by tab, with person -> unit and owned level
 function cardIndex() {
   return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
     return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Person</th><th>Card for</th><th>Type</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
-      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}"></td><td>${c.who}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
+      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}"></td><td>${c.who}${c.epithet ? `<br><small class="ep">${c.epithet}</small>` : ''}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
 let pullsShown = 0;
 function pullToasts() {
   const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }

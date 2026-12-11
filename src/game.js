@@ -612,23 +612,120 @@ export function migrate(old) {
 // ---- cards (AdVenture Ages style): XP buys packs, copies level cards up. Cards and XP survive Singularity. ----
 // Common "founder" cards: one per unit. Level 1 = that unit auto-buys; each level above 1 = x2 speed.
 // Rare "logistics" cards: one per resource tab from Ore on; each level cuts the input it eats x0.8 (2 Dirt per Ore -> 1.6 -> 1.28 ...).
-export const PEOPLE = [['Steve Jobs','steve_jobs.jpg'],['Bill Gates','bill_gates.jpg'],['Steve Wozniak','steve_wozniak.jpg'],['Larry Page','larry_page.jpg'],
-  ['Sergey Brin','sergey_brin.jpg'],['Mark Zuckerberg','mark_zuckerberg.jpg'],['Sam Altman','sam_altman.jpg'],['Elon Musk','elon_musk.jpg'],
-  ['Gordon Moore','gordon_moore.png'],['Robert Noyce','robert_noyce.png'],['Bill Hewlett','william_redington_hewlett.jpg'],['Larry Ellison','larry_ellison.png'],
-  ['Satya Nadella','satya_nadella.jpg'],['Sundar Pichai','sundar_pichai.jpg'],['Geoffrey Hinton','geoffrey_hinton.jpg'],['Andrej Karpathy','andrej_karpathy.png'],
-  ['Ilya Sutskever','ilya_sutskever.jpg'],['Peter Thiel','peter_thiel.jpg'],['Marc Andreessen','marc_andreessen.jpg'],['Reid Hoffman','reid_hoffman.jpg'],
-  ['Susan Wojcicki','susan_wojcicki.jpg'],['Marissa Mayer','marissa_mayer.jpg'],['Jack Dorsey','jack_dorsey.jpg'],['Brian Chesky','brian_chesky.jpg']];
-const LOGI = [['Tim Cook','tim_cook.jpg'],['Morris Chang','morris_chang.jpg'],['Andy Grove','andy_grove.jpg'],['Lisa Su','lisa_su.jpg'],
-  ['Jensen Huang','jensen_huang.jpg'],['Jeff Bezos','jeff_bezos.jpg'],['Elon Musk','elon_musk.jpg']];
+// Card portraits: original painted caricatures in src/img/cartoon/<slug>.webp. Historical and mythological figures keep
+// their names; living people appear only as parodies (invented name, archetype art). Mapping + reasoning: PORTRAITS.md.
+// slug: [name, epithet, flavor text]
+export const PORTRAIT = {
+  prometheus: ['Prometheus', '', 'Stole fire from the gods. The campfire is a tribute act.'],
+  vitruvius: ['Vitruvius', '', 'Firmness, commodity, delight. Also: really good plumbing.'],
+  thomas_edison: ['Thomas Edison', '', '1% inspiration, 99% patent filings.'],
+  nikola_tesla: ['Nikola Tesla', '', 'Dreamed of free wireless power. Got a car brand named after him instead.'],
+  herbert_hoover: ['Herbert Hoover', '', 'Mining engineer turned president. The dam outlasted the reviews.'],
+  piero_ginori_conti: ['Piero Ginori Conti', '', 'Lit five light bulbs with a volcano in 1904. Show-off.'],
+  bill_grates: ['Bill Grates', 'Patch-Tuesday Philanthropist', 'Have you tried turning the power grid off and on again?'],
+  edmond_becquerel: ['Edmond Becquerel', '', 'Found the photovoltaic effect at 19. Solar panels took a while to catch up.'],
+  lyman_spitzer: ['Lyman Spitzer', '', 'Proposed space telescopes in 1946. Everyone else needed 44 more years.'],
+  paul_dirac: ['Paul Dirac', '', 'Said fewer words than equations. One of the equations predicted antimatter.'],
+  freeman_dyson: ['Freeman Dyson', '', 'Why light one planet when you can wrap a whole star?'],
+  nikolai_kardashev: ['Nikolai Kardashev', '', 'Ranks civilizations by power bill. We\'re not even Type I yet.'],
+  gaia: ['Gaia', '', 'The original landowner. Still hasn\'t been paid rent.'],
+  imhotep: ['Imhotep', '', 'First architect with a name. First pyramid with steps.'],
+  warren_buffet_table: ['Warren Buffet-Table', 'Oracle of All-You-Can-Eat', 'Be greedy when others are fearful, and when the dessert cart comes around.'],
+  benjamin_holt: ['Benjamin Holt', '', 'Saw tractors sinking in mud. Gave them caterpillar tracks.'],
+  daniel_c_jackling: ['Daniel C. Jackling', '', 'Looked at a low-grade mountain and decided to just dig up all of it.'],
+  michelangelo: ['Michelangelo', '', 'Every block of marble has a statue in it. And a quarry bill.'],
+  marc_isambard_brunel: ['Marc Isambard Brunel', '', 'Learned tunnelling from a shipworm. Seriously.'],
+  gutzon_borglum: ['Gutzon Borglum', '', 'Carved four faces into a mountain. Ran out of mountain for the bodies.'],
+  edwin_drake: ['Edwin Drake', '', 'Drilled the first commercial oil well. Died broke. Classic.'],
+  walter_munk: ['Walter Munk', '', 'The Einstein of the oceans. Knew every wave on a first-name basis.'],
+  carl_sagan: ['Carl Sagan', '', 'Billions and billions of building materials.'],
+  jules_verne: ['Jules Verne', '', 'Wrote the roadmap in 1865. Engineers have been shipping it ever since.'],
+  hephaestus: ['Hephaestus', '', 'God of the forge. Hammers first, asks Zeus later.'],
+  georgius_agricola: ['Georgius Agricola', '', 'Wrote the mining manual in 1556. Still has better diagrams than yours.'],
+  andrew_carnegie: ['Andrew Carnegie', '', 'Made steel cheap, then gave away libraries to feel better about it.'],
+  gina_rhinoheart: ['Gina Rhinoheart', 'Iron-Ore Dowager', 'Inherited a hole in the ground. Made it a much bigger hole.'],
+  drew_thicket: ['Drew Thicket', 'Iron-to-Hydrogen Bushwhacker', 'Digs up the outback, then plants a tree on top to apologise.'],
+  mork_cutafan: ['Mork Cutafan', 'Diamond-Pit Diplomat', 'Every carat comes with a forty-page sustainability report.'],
+  malcom_mclean: ['Malcom McLean', '', 'Invented the shipping container. Every box you own says thanks.'],
+  ivan_glassberg: ['Ivan Glassberg', 'Commodity Kingpin', 'Buys low, sells everything.'],
+  konstantin_tsiolkovsky: ['Konstantin Tsiolkovsky', '', 'Earth is the cradle of humanity. Nobody stays in the cradle forever.'],
+  peter_diamond_hands: ['Peter Diamond-Hands', 'Abundance Evangelist', 'The asteroid belt is just a very spread-out quarry.'],
+  neil_armstrong: ['Neil Armstrong', '', 'One small step, one giant sack of moon rocks.'],
+  geoff_bayzos: ['Geoff Bayzos', 'Prime Overlord of Two-Day Shipping', 'Your rocket has shipped. Estimated arrival: orbit.'],
+  jons_jacob_berzelius: ['Jöns Jacob Berzelius', '', 'Isolated silicon in 1824, then gave chemistry its letters.'],
+  jan_czochralski: ['Jan Czochralski', '', 'Dipped his pen in molten tin by accident. Invented the crystal pull.'],
+  frederick_terman: ['Frederick Terman', '', 'Told his students to start companies nearby. The valley took it literally.'],
+  william_shockley: ['William Shockley', '', 'Co-invented the transistor, then drove his whole team out the door.'],
+  robert_noyce: ['Robert Noyce', '', 'The Mayor of Silicon Valley. Shirtsleeves before it was cool.'],
+  gordon_moore: ['Gordon Moore', '', 'Predicted doubling every two years. The chips took it personally.'],
+  steve_jobs: ['Steve Jobs', '', 'One more thing... and it\'s chips.'],
+  andy_grove: ['Andy Grove', '', 'Only the paranoid survive. He survived.'],
+  fredo_fabin: ['Fredo Fab-in', 'Microchip Maestro', 'Put a whole computer on one chip, then asked for a smaller chip.'],
+  gerard_k_o_neill: ['Gerard K. O\'Neill', '', 'Why live on a planet when you can build a nicer one in orbit?'],
+  wernher_von_braun: ['Wernher von Braun', '', 'Got humans to the Moon with a slide rule and a very big candle.'],
+  fred_hoyle: ['Fred Hoyle', '', 'Named the Big Bang to mock it. The name stuck anyway.'],
+  pat_gelbringer: ['Pat Gelbringer', 'Foundry Prophet', 'Five nodes, four years, and a lot of prayer.'],
+  maurice_chung: ['Maurice Chung', 'Fab Patriarch', 'Doesn\'t design anyone\'s chips. Makes everyone\'s chips.'],
+  andy_checktolsheim: ['Andy Checktolsheim', 'Angel of the Blank Cheque', 'Wrote the check before the company existed.'],
+  pieter_wink_ink: ['Pieter Wink-Ink', 'Lithography Lord', 'Sells the only machine that makes the machines. Delivery: 2031.'],
+  leesa_soo: ['Leesa Soo', 'Queen of the Comeback', 'Took the underdog\'s chip and made it everyone\'s chip.'],
+  kim_jeller: ['Kim Jeller', 'Wandering Chip Architect', 'Designs a legendary CPU, then leaves to design another one somewhere else.'],
+  christo_almond: ['Christo Almond', 'Modem Maestro', 'Five bars in the desert. Zero bars in the elevator.'],
+  rene_haze: ['René Haze', 'Instruction-Set Landlord', 'Owns no factories. Collects rent from every phone in your pocket.'],
+  hawk_tanner: ['Hawk Tanner', 'Acquisition Raptor', 'Buys software companies the way you buy snacks.'],
+  jon_qubitskill: ['Jon Qubitskill', 'Quantum Bet-Settler', 'Coined \'quantum supremacy\'. Still waiting on \'quantum adequacy\'.'],
+  gwen_shotswell: ['Gwen Shotswell', 'Mission-Control Matriarch', 'The adult in the room. The room is on fire. The room is a rocket.'],
+  moneyoshi_sun: ['Moneyoshi Sun', 'Vision Fund Visionary', 'Bet a hundred billion on the future. The future asked for change.'],
+  lionus_thorvolts: ['Lionus Thorvolts', 'Kernel Curmudgeon', 'Your patch is wrong. Rewritten, rejected, then merged.'],
+  michael_deli: ['Michael Deli', 'Beige-Box Butcher', 'Built to order: one PC, hold the bloatware.'],
+  jensen_hwang: ['Jensen Hwang', 'Leather-Jacket Overlord', 'Buy more GPUs, save more money. Don\'t ask how.'],
+  andy_jazzy: ['Andy Jazzy', 'Cloud Conductor', 'Rents you a computer by the second, bills you for eternity.'],
+  sotya_noodella: ['Sotya Noodella', 'Cloud-First Zen Master', 'Empathy, growth mindset, and a forty-nine percent stake.'],
+  larry_yachtison: ['Larry Yachtison', 'Database Sea Captain', 'Owns an island, a yacht, and your licensing audit.'],
+  sundar_pitch_ai: ['Sundar Pitch-AI', 'Gentle Search Steward', 'Said \'AI\' 121 times in one keynote. Going for 122.'],
+  mork_zuckerbot: ['Mork Zuckerbot', 'Metaverse Lizard-King', 'Moved fast, broke things, now sells the goggles to see them.'],
+  barry_pagerank: ['Barry Pagerank', 'Moonshot Recluse', 'Organized the world\'s information, then built a flying car to escape it.'],
+  sergio_brine: ['Sergio Brine', 'Rollerblading Moonshot Baron', 'Shows up to board meetings on rollerblades and smart glasses.'],
+  geoff_deanly: ['Geoff Deanly', 'The Compiler Who Compiles Himself', 'Compilers don\'t warn him. He warns compilers.'],
+  douglas_adams: ['Douglas Adams', '', 'Don\'t panic. And bring a towel to the data center.'],
+  alan_turing: ['Alan Turing', '', 'Can a machine think? He bet yes.'],
+  fay_fay_lee: ['Fay-Fay Lee', 'Godmother of the Labeled Pixel', 'Labeled fourteen million pictures so your phone knows what a cat is.'],
+  ilya_safeskever: ['Ilya Safeskever', 'Feel-the-AGI Mystic', 'Can you feel the AGI? He can. Constantly.'],
+  andrey_carpathian: ['Andrey Carpathian', 'Vibe-Coding Sensei', 'Codes by vibe. Vibes compile.'],
+  dennis_hasabiscuit: ['Dennis Hasabiscuit', 'Protein-Folding Grandmaster', 'Solved Go, then biology. Next up: lunch.'],
+  sam_alt_tab: ['Sam Alt-Tab', 'Hype-Cycle Shepherd', 'AGI is coming next year. It has been next year for a while.'],
+  mario_amodelay: ['Mario Amo-Delay', 'Responsible-Scaling Monk', 'Will absolutely build the thing. Carefully. With a policy.'],
+  geoff_hint_on: ['Geoff Hint-On', 'Regretful Godfather of AI', 'Spent forty years making it work. Now warns everyone that it works.'],
+  yann_leconvnet: ['Yann LeConvnet', 'Contrarian of Convolutions', 'Language models are a dead end. Posted from his phone, via a language model.'],
+  moose_solomon: ['Moose Solomon', 'Coming-Wave Surfer', 'Wrote a book warning about the wave, then bought a surfboard.'],
+  ray_kurzweird: ['Ray Kurzweird', 'Singularity Timekeeper', 'Takes a hundred supplements a day so he\'s around for the big day.'],
+  nik_bossdoom: ['Nik Bossdoom', 'Paperclip Prophet', 'Statistically, you are a simulation reading this card.'],
+  yuri_gagarin: ['Yuri Gagarin', '', 'Poyekhali! Let\'s go!'],
+  melon_tusk: ['Melon Tusk', 'Chief Meme Officer', 'Full self-driving to Mars. Next year. For sure.'],
+  olaf_stapledon: ['Olaf Stapledon', '', 'Imagined the Star Maker in 1937. Sci-fi has been borrowing ever since.'],
+  sergei_korolev: ['Sergei Korolev', '', 'The Chief Designer. Name classified, rockets very much not.'],
+  bob_zoombrin: ['Bob Zoombrin', 'Mars-Direct Evangelist', 'Packed for Mars in 1990. Still standing by the door.'],
+  stephen_hawking: ['Stephen Hawking', '', 'Proved black holes leak. Lost bets on purpose, for the fun of it.'],
+  skip_wormthorn: ['Skip Wormthorn', 'Wormhole Consultant to Hollywood', 'Bent spacetime for a movie and picked up a Nobel on the side.'],
+  edwin_hubble: ['Edwin Hubble', '', 'Noticed the universe is moving away from us. Took it personally.'],
+  charles_messier: ['Charles Messier', '', 'Catalogued 110 things that aren\'t comets. Wanted comets.'],
+  vera_rubin: ['Vera Rubin', '', 'Galaxies spin too fast. Something\'s missing. Dark matter, probably.'],
+  gerard_de_vaucouleurs: ['Gérard de Vaucouleurs', '', 'Mapped the local supercluster. Your address just got longer.'],
+  hugh_everett_iii: ['Hugh Everett III', '', 'In another universe, you already pulled this card.'],
+  tom_cookbook: ['Tom Cookbook', 'Supply-Chain Maestro', 'One more thing: it\'s the same thing, in a new colour.'],
+};
+const LOGI = ['tom_cookbook', 'maurice_chung', 'andy_grove', 'leesa_soo', 'jensen_hwang', 'geoff_bayzos', 'melon_tusk'];
 export const UNIT_PEOPLE = [
-  [['Prometheus', 'prometheus.jpg'], ['Vitruvius', 'vitruvius.jpg'], ['Thomas Edison', 'thomas_edison.jpg'], ['Nikola Tesla', 'nikola_tesla.jpg'], ['Herbert Hoover', 'herbert_hoover.jpg'], ['Piero Ginori Conti', 'piero_ginori_conti.jpg'], ['Bill Gates', 'bill_gates.jpg'], ['Edmond Becquerel', 'edmond_becquerel.jpg'], ['Lyman Spitzer', 'lyman_spitzer.jpg'], ['Paul Dirac', 'paul_dirac.jpg'], ['Freeman Dyson', 'freeman_dyson.jpg'], ['Nikolai Kardashev', 'nikolai_kardashev.jpg']],
-  [['Gaia', 'gaia.png'], ['Imhotep', 'imhotep.jpg'], ['Warren Buffett', 'warren_buffett.jpg'], ['Benjamin Holt', 'benjamin_holt.jpg'], ['Daniel C. Jackling', 'daniel_c_jackling.jpg'], ['Michelangelo', 'michelangelo.jpg'], ['Marc Isambard Brunel', 'marc_isambard_brunel.jpg'], ['Gutzon Borglum', 'gutzon_borglum.jpg'], ['Edwin Drake', 'edwin_drake.jpg'], ['Walter Munk', 'walter_munk.jpg'], ['Carl Sagan', 'carl_sagan.jpg'], ['Jules Verne', 'jules_verne.jpg']],
-  [['Hephaestus', 'hephaestus.jpg'], ['Georgius Agricola', 'georgius_agricola.jpg'], ['Andrew Carnegie', 'andrew_carnegie.jpg'], ['Gina Rinehart', 'gina_rinehart.jpg'], ['Andrew Forrest', 'andrew_forrest.jpg'], ['Mark Cutifani', 'mark_cutifani.jpg'], ['Malcom McLean', 'malcom_mclean.jpg'], ['Ivan Glasenberg', 'ivan_glasenberg.jpg'], ['Konstantin Tsiolkovsky', 'konstantin_tsiolkovsky.jpg'], ['Peter Diamandis', 'peter_diamandis.jpg'], ['Neil Armstrong', 'neil_armstrong.jpg'], ['Jeff Bezos', 'jeff_bezos.jpg']],
-  [['Jöns Jacob Berzelius', 'j_ns_jacob_berzelius.jpg'], ['Jan Czochralski', 'jan_czochralski.jpg'], ['Frederick Terman', 'frederick_terman.jpg'], ['William Shockley', 'william_shockley.jpg'], ['Robert Noyce', 'robert_noyce.png'], ['Gordon Moore', 'gordon_moore.png'], ['Steve Jobs', 'steve_jobs.jpg'], ['Andy Grove', 'andy_grove.jpg'], ['Federico Faggin', 'federico_faggin.jpg'], ['Gerard K. O\'Neill', 'gerard_k_o_neill.jpg'], ['Wernher von Braun', 'wernher_von_braun.jpg'], ['Fred Hoyle', 'fred_hoyle.jpg']],
-  [['Pat Gelsinger', 'pat_gelsinger.jpg'], ['Morris Chang', 'morris_chang.jpg'], ['Andy Bechtolsheim', 'andy_bechtolsheim.jpg'], ['Peter Wennink', 'peter_wennink.jpg'], ['Lisa Su', 'lisa_su.jpg'], ['Jim Keller', 'jim_keller_engineer.jpg'], ['Cristiano Amon', 'cristiano_amon.jpg'], ['Rene Haas', 'rene_haas.jpg'], ['Hock Tan', 'hock_tan.png'], ['John Preskill', 'john_preskill.jpg'], ['Gwynne Shotwell', 'gwynne_shotwell.jpg'], ['Masayoshi Son', 'masayoshi_son.jpg']],
-  [['Linus Torvalds', 'linus_torvalds.jpg'], ['Michael Dell', 'michael_dell.jpg'], ['Jensen Huang', 'jensen_huang.jpg'], ['Andy Jassy', 'andy_jassy.jpg'], ['Satya Nadella', 'satya_nadella.jpg'], ['Larry Ellison', 'larry_ellison.png'], ['Sundar Pichai', 'sundar_pichai.jpg'], ['Mark Zuckerberg', 'mark_zuckerberg.jpg'], ['Larry Page', 'larry_page.jpg'], ['Sergey Brin', 'sergey_brin.jpg'], ['Jeff Dean', 'jeff_dean.jpg'], ['Douglas Adams', 'douglas_adams.jpg']],
-  [['Alan Turing', 'alan_turing.jpg'], ['Fei-Fei Li', 'fei_fei_li.jpg'], ['Ilya Sutskever', 'ilya_sutskever.jpg'], ['Andrej Karpathy', 'andrej_karpathy.png'], ['Demis Hassabis', 'demis_hassabis.jpg'], ['Sam Altman', 'sam_altman.jpg'], ['Dario Amodei', 'dario_amodei.jpg'], ['Geoffrey Hinton', 'geoffrey_hinton.jpg'], ['Yann LeCun', 'yann_lecun.jpg'], ['Mustafa Suleyman', 'mustafa_suleyman.jpg'], ['Ray Kurzweil', 'ray_kurzweil.jpg'], ['Nick Bostrom', 'nick_bostrom.jpg']],
-  [['Yuri Gagarin', 'yuri_gagarin.jpg'], ['Elon Musk', 'elon_musk.jpg'], ['Olaf Stapledon', 'olaf_stapledon.jpg'], ['Sergei Korolev', 'sergei_korolev.jpg'], ['Robert Zubrin', 'robert_zubrin.jpg'], ['Stephen Hawking', 'stephen_hawking.jpg'], ['Kip Thorne', 'kip_thorne.jpg'], ['Edwin Hubble', 'edwin_hubble.jpg'], ['Charles Messier', 'charles_messier.jpg'], ['Vera Rubin', 'vera_rubin.jpg'], ['Gérard de Vaucouleurs', 'g_rard_de_vaucouleurs.jpg'], ['Hugh Everett III', 'hugh_everett_iii.jpg']]];
+  ['prometheus', 'vitruvius', 'thomas_edison', 'nikola_tesla', 'herbert_hoover', 'piero_ginori_conti', 'bill_grates', 'edmond_becquerel', 'lyman_spitzer', 'paul_dirac', 'freeman_dyson', 'nikolai_kardashev'],
+  ['gaia', 'imhotep', 'warren_buffet_table', 'benjamin_holt', 'daniel_c_jackling', 'michelangelo', 'marc_isambard_brunel', 'gutzon_borglum', 'edwin_drake', 'walter_munk', 'carl_sagan', 'jules_verne'],
+  ['hephaestus', 'georgius_agricola', 'andrew_carnegie', 'gina_rhinoheart', 'drew_thicket', 'mork_cutafan', 'malcom_mclean', 'ivan_glassberg', 'konstantin_tsiolkovsky', 'peter_diamond_hands', 'neil_armstrong', 'geoff_bayzos'],
+  ['jons_jacob_berzelius', 'jan_czochralski', 'frederick_terman', 'william_shockley', 'robert_noyce', 'gordon_moore', 'steve_jobs', 'andy_grove', 'fredo_fabin', 'gerard_k_o_neill', 'wernher_von_braun', 'fred_hoyle'],
+  ['pat_gelbringer', 'maurice_chung', 'andy_checktolsheim', 'pieter_wink_ink', 'leesa_soo', 'kim_jeller', 'christo_almond', 'rene_haze', 'hawk_tanner', 'jon_qubitskill', 'gwen_shotswell', 'moneyoshi_sun'],
+  ['lionus_thorvolts', 'michael_deli', 'jensen_hwang', 'andy_jazzy', 'sotya_noodella', 'larry_yachtison', 'sundar_pitch_ai', 'mork_zuckerbot', 'barry_pagerank', 'sergio_brine', 'geoff_deanly', 'douglas_adams'],
+  ['alan_turing', 'fay_fay_lee', 'ilya_safeskever', 'andrey_carpathian', 'dennis_hasabiscuit', 'sam_alt_tab', 'mario_amodelay', 'geoff_hint_on', 'yann_leconvnet', 'moose_solomon', 'ray_kurzweird', 'nik_bossdoom'],
+  ['yuri_gagarin', 'melon_tusk', 'olaf_stapledon', 'sergei_korolev', 'bob_zoombrin', 'stephen_hawking', 'skip_wormthorn', 'edwin_hubble', 'charles_messier', 'vera_rubin', 'gerard_de_vaucouleurs', 'hugh_everett_iii'],
+];
+const person = slug => { const [who, epithet, flavor] = PORTRAIT[slug]; return { who, epithet, flavor, img: `cartoon/${slug}.webp` }; };
 export const cardId = (i, k) => `c${i}_${k}`;
 // The very first pull is always Prometheus · Campfire (he brought fire); after that, random from the pool.
 export const FIRST_CARD = 'c0_0';
@@ -644,10 +741,10 @@ export function pullCard(s, rng = Math.random) {
   return g;
 }
 export const CARDS = [
-  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const [who, img] = UNIT_PEOPLE[i][k];
-    return { id: cardId(i, k), rarity: 'common', i, k, who, img, title: `${who} · ${u}`, desc: `Lv1: ${u} runs on its own. Each level after: x2 speed` }; })),
-  ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [who, img] = LOGI[n % LOGI.length];
-    return { id: 'l' + i, rarity: 'rare', i, who, img, title: `${who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),
+  ...TABS.flatMap((t, i) => t.units.map((u, k) => { const p = person(UNIT_PEOPLE[i][k]);
+    return { id: cardId(i, k), rarity: 'common', i, k, ...p, title: `${p.who} · ${u}`, desc: `Lv1: ${u} runs on its own. Each level after: x2 speed` }; })),
+  ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const p = person(LOGI[n % LOGI.length]);
+    return { id: 'l' + i, rarity: 'rare', i, ...p, title: `${p.who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),
 ];
 export const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
 // copies needed for level L: 1, 3, 6, 10, ... (L-th level costs L more copies)

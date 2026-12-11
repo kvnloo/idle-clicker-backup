@@ -240,7 +240,7 @@ const TUTORIAL = [
   { id: 'eup', tab: 1, sel: () => $('eup1'), when: () => s.tabSeen[1] && s.cur[1].gte(G.eupCost(s, 1)), done: () => s.eup[1] > 0,
     text: '🔌 Spend a resource on an <b>Energy upgrade</b>: ⚡ x2. Each one costs a lot more than the last.' },
   { id: 'ceiling', sel: () => $('erate'), when: () => G.capped(s), ack: true,
-    text: '🧱 You hit the ⚡ ceiling: past it, growth is square-rooted. Time to think about a Singularity.' },
+    text: 'After a certain point, growth may start to feel slower. That is a good chance to prestige!' },
   { id: 'prestige', sel: () => $('menu'), when: () => G.prestigeGain(s).gte(1), ack: true,
     text: '♾️ <b>Singularity</b> (in ☰) resets this run for Legacy, a permanent production boost. Your cards and XP stay. Each run gets further.' },
 ];
@@ -273,7 +273,7 @@ function renderInner() {
   const eRate = G.energyRate(s), i = tab, t = G.TABS[i];
   themeTo(i);
   // ---- header ----
-  $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s${G.capped(s) ? ` 🧱 past ceiling ${fmt(G.energyCap(s))} (√) — Singularity or Overdrive raises it` : ''}`;
+  $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s`;
   $('ebtn').classList.toggle('on', tab === G.ENERGY);
   G.TABS.forEach((tb, j) => {
     const v = G.tabUnlocked(s, j), b = $('tab' + j); b.classList.toggle('canbuy', !v && G.canUnlock(s, j));

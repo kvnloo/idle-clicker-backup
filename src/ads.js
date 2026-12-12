@@ -5,7 +5,7 @@
 // ?ads=off disables ads entirely. Rewards and rate limits live in game.js; this file only shows ads.
 // Emits ad_start / ad_complete / ad_skip through setTracker(fn) with { pl: placement }.
 const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
-export const provider = String(qs.get('ads') || (typeof window !== 'undefined' && window.AD_PROVIDER) || 'sim').toLowerCase();
+export const provider = ['localhost','127.0.0.1'].includes(globalThis.location?.hostname) ? (qs.get('ads') || 'sim') : 'off';
 export const SIM_SECONDS = qs.get('dev') === '1' ? 5 : 15;
 let tracker = () => {};
 export const setTracker = f => { tracker = f; };

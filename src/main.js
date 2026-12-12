@@ -26,9 +26,26 @@ let mode = localStorage.getItem('dta-buymode') || '1'; // '1' | '10' | '100' | '
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
 const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
 const sid = crypto.randomUUID();
-const track = (type, extra = {}) => { try { navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra })); } catch {} };
+import {studio} from './studio.js';
+import {config} from './studio-config.js';
+let report = () => {};
+if (config.enabled && ['fly','itch'].includes(config.channel)) {
+  const opt = document.getElementById('studio-opt');
+  const key = `metrics:${config.game}:${config.channel}`;
+  opt.parentElement.hidden = false;
+  opt.checked = localStorage.getItem(key) === 'yes';
+  opt.onchange = () => { save(); localStorage.setItem(key,opt.checked?'yes':'no'); location.reload(); };
+  studio({...config,consent:opt.checked}).then(send => {report = send;});
+}
+const track = (type, extra = {}) => {
+  report(type, extra);
+  if (location.hostname === 'dirt-to-ai.fly.dev' && config.channel === 'fly') {
+    try { navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra })); } catch {}
+  }
+};
 track('start');
 Ads.setTracker(track);
+if (Ads.provider === 'off') document.getElementById('devinfo').closest('details').style.display = 'none';
 let lastInput = Date.now(); ['click', 'keydown', 'mousemove'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true }));
 // counts as active if the tab is visible and the player did something in the last 5 minutes
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - lastInput < 300000) track('hb', { sec: 30 }); }, 30000);
@@ -341,6 +358,7 @@ function renderInner() {
   // ---- popups (only drawn while open) ----
   pullToasts();
   const tp = G.totalPending(s); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
+  $('adpack').style.display = Ads.provider === 'off' ? 'none' : '';
   $('adpack').disabled = !adOk() || !G.poolSize(s); $('adpack').textContent = !G.poolSize(s) ? '📺 Every card in reach is maxed' : adOk() ? `📺 Watch an ad: free pack (${G.PACK_SIZE} cards)` : `📺 Ad pack in ${Math.ceil(G.adCooldown(s) / 1000)}s`;
   const rp = G.readyPulls(s), xpf = Math.min(1, (s.xp || 0) / G.pullCost(s));
   $('xpn').textContent = rp ? `${rp} card${rp > 1 ? 's' : ''} ready!` : `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
@@ -414,7 +432,7 @@ function renderInner() {
       ring.style.setProperty('--p', px ? '100%' : (100 * G.tierProgress(s, i, k)).toFixed(1) + '%'); ring.classList.toggle('claim', px > 0);
       ring.title = px ? `Tap to claim ${px} XP` : '';
       const P = G.rateParts(s, i, k);
-      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
+      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, Ads.provider !== 'off' && P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
@@ -490,7 +508,7 @@ function spawnDrone() {
 async function droneChoice() {
   const can = adOk(); if (can) track('ad_offer', { pl: 'drone' });
   const cd = Math.ceil(G.adCooldown(s) / 1000);
-  const k = await dialog(`<h2>⚡ Energy drone caught!</h2><p>Pick a boost for all production.</p>`, [
+  const k = Ads.provider === 'off' ? await dialog('<h2>⚡ Energy drone caught!</h2>', [{ key: 'free', label: 'Claim x2 production for 1 min' }]) : await dialog(`<h2>⚡ Energy drone caught!</h2><p>Pick a boost for all production.</p>`, [
     { key: 'ad', label: can ? '📺 Watch ad: x5 production for 10 min' : `📺 Ad not ready${cd ? ` (${cd}s)` : ''}`, disabled: !can },
     { key: 'free', label: 'Free: x2 for 1 min' }]);
   if (k === 'ad') { if (!await watchAd('drone', () => G.droneReward(s, 'ad'))) G.droneReward(s, 'free'); } // skipped ad still gets the free one

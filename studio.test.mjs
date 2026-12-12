@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {studio} from './src/studio.js';
+const calls=[];
+const config={game:'alpha',channel:'fly',version:'1.0.3',enabled:true,consent:true,gameKey:'fixture',gameSecret:'fixture'};
+const load=async()=>new Proxy({},{get:(_,method)=>method==='then'?undefined:(...args)=>calls.push([method,...args])});
+for(const delta of [{consent:false},{channel:'gamedistribution'},{enabled:false},{gameKey:''},{channel:'unknown'}]) await studio({...config,...delta},load);
+assert.equal(calls.length,0);
+const send=await studio(config,load);
+send('tab',{tab:2}); send('hb'); send('ad_complete',{pl:'boost',pid:'private'});send('prestige',{n:2});
+assert(calls.some(c=>c[0]==='addProgressionEvent' && c.includes('tier_2')));
+assert(calls.some(c=>c.includes('reward:complete:boost')));
+assert(!JSON.stringify(calls).includes('private'));
+assert(calls.some(c=>c.includes('alpha:1.0.3')));
+console.log('Studio gates and events passed');

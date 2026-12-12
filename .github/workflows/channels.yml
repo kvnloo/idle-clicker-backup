@@ -1,0 +1,45 @@
+name: Channel builds
+on:
+  push:
+    branches: [main, studio-analytics]
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: DATA=/tmp/d node test.mjs && node studio.test.mjs
+      - run: python3 tools/channels.py "$VERSION" packages
+        env:
+          VERSION: ${{ github.event.release.tag_name || 'v0.0.0' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: channels-${{ github.sha }}
+          path: packages/
+  itch:
+    needs: package
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    concurrency: itch-production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: channels-${{ github.sha }}
+      - run: |
+          curl -fsSL https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default -o b.zip
+          printf '%s  b.zip\n' 2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5 | sha256sum -c -
+          unzip -q b.zip -d bin
+          chmod +x bin/butler
+      - env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          test -n "$BUTLER_API_KEY" || { echo 'Missing Butler authorization'; exit 1; }
+          bin/butler push "itch-$VERSION.zip" AnantaGames/from-dirt-to-ai:html5 --userversion "${VERSION#v}"

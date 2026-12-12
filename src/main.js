@@ -1,6 +1,6 @@
 import * as G from './game.js?v=51';
 import * as Ads from './ads.js?v=52';
-import { unitIcon, tabIcon, BOLT, CARD_BACK } from './icons.js?v=75';
+import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
 // New economy = new save key. An old (Money/Land) save only donates achievements + Legacy + tree (G.migrate).
@@ -120,13 +120,13 @@ for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.que
 addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
 $('trophy').onclick = () => openModal('achmodal');
 $('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); pullsShown = (s.pulls || []).length; save(); render(); revealCards(got); } else openModal('cardmodal'); };
-// card-opening animation: face-down cards flip one by one
+// Show the cards together, merging copies only when a batch repeats an ID.
 function revealCards(got) {
   // merge duplicates: one card face per id with xN, keeping the highest level reached
   const by = new Map(); for (const g of got) { const o = by.get(g.id); by.set(g.id, o ? { ...g, n: o.n + 1, up: o.up || g.up } : { ...g, n: 1 }); }
   const total = got.length; got = [...by.values()];
   const bg = el('div', { className: 'modal-bg reveal' }, document.body);
-  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map((g, n) => `<div class="flip" style="--d:${0.35 + Math.min(n, 12) * 0.3}s"><div class="back">${CARD_BACK}</div><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
+  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map(g => `<div class="flip"><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
   const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
 }
 $('claimall').onclick = act(() => G.claimAllXP(s));
@@ -134,13 +134,20 @@ $('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
 // frame grade: the card's rarity (common / rare logistics) until it levels up: Lv5 epic, Lv10 legendary (visual only)
 const grade = (c, L) => (L >= 10 ? 'legendary' : L >= 5 ? 'epic' : c.rarity);
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = grade(c, L);
-  return `<div class="gcard ${c.rarity} g-${g}${extra}"><div class="frame"><img src="src/img/${c.img}" alt="${c.who}"></div>${g !== 'common' ? `<span class="grade">${g}</span>` : ''}<b>${c.who}</b>${c.epithet ? `<small class="ep">${c.epithet}</small>` : ''}<small>${c.rarity === 'rare' ? '🚚 ' + G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]}</small><span class="lv">Lv ${L}</span><small class="cp">${n}/${G.copiesFor(L + 1)} copies</small><small class="ef">${c.desc}</small><small class="flav">${c.flavor}</small></div>`; };
+  const t = G.TABS[c.i], subject = c.rarity === 'rare' ? `${t.cur} Logistics` : t.units[c.k];
+  return `<article class="gcard th-${t.id} ${c.rarity} g-${g}${extra}">
+    <div class="frame"><img src="src/img/${c.img}" alt="" width="180" height="180"></div>
+    <div class="card-meta"><span>${t.cur}</span><span>${g}</span></div>
+    <b>${c.who}</b>${c.epithet ? `<small class="ep">${c.epithet}</small>` : ''}
+    <strong class="card-subject">${subject}</strong><small class="ef">${c.desc}</small>
+    <small class="flav">${c.flavor}</small><div class="card-progress"><span>Lv ${L}</span><span>${n}/${G.copiesFor(L + 1)} copies</span></div>
+  </article>`; };
 const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
 // card index: every card, grouped by tab, with person -> unit and owned level
 function cardIndex() {
   return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
     return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Person</th><th>Card for</th><th>Type</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
-      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}"></td><td>${c.who}${c.epithet ? `<br><small class="ep">${c.epithet}</small>` : ''}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
+      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" alt="" loading="lazy" width="36" height="36"></td><td>${c.who}${c.epithet ? `<br><small class="ep">${c.epithet}</small>` : ''}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
 let pullsShown = 0;
 function pullToasts() {
   const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }
@@ -179,12 +186,22 @@ G.TABS.forEach((t, i) => {
   }
 });
 
+const chapters = [
+  ['The First Fire', 'From a single spark to a world on the grid.'],
+  ['The Living Ground', 'Shape the terrain and uncover what lies beneath.'],
+  ['The Age of Metal', 'Turn raw seams into the materials of industry.'],
+  ['The Crystal Age', 'Refine the earth into the substrate of electronics.'],
+  ['The Circuit Age', 'Etch more capability into less material.'],
+  ['The Machine Room', 'Bring racks of computation online.'],
+  ['The Learning Age', 'Make computation learn, reason, and discover.'],
+  ['Beyond Earth', 'Build on a scale no single planet can contain.'],
+];
 // ---- panes: the current tab's unit cards ----
 G.TABS.forEach((t, i) => {
   const pane = el('div', { id: 'pane' + i, className: 'pane th-' + t.id }, $('panes'));
   const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
-  pane.innerHTML = `<p class="muted intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
+  pane.innerHTML = `<header class="era"><div><small>FROM DIRT TO AI <span> / </span> ERA ${String(i + 1).padStart(2, '0')}</small><h1>${chapters[i][0]}</h1><p>${chapters[i][1]}</p></div></header><p class="intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
       <div class="ico" id="r${i}_${k}"><span class="ie">${unitIcon(i, k)}</span><span id="n${i}_${k}" class="cnt"></span></div>
       <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
@@ -206,9 +223,7 @@ const reqText = r => !G.reqKnown(s, r) ? '🔒 Locked' : r.tab != null ? `🔒 N
 const tabReq = i => i === G.SPACE ? 'AI research: Space Travel, or 1M Intelligence' : `🃏 unlock pack: ${fmt(G.unlockCost(s, i))} ⚡ (click the tab)`;
 const tabReqShort = i => i === G.SPACE ? '🔬 Space Travel' : `🃏 ${fmt(G.unlockCost(s, i))} ⚡`;
 
-// ---- graphics: per-tab theme + animated backdrop (art is CSS), floaters, pulses, Reduced effects ----
-const BG_MOTION = { energy: ['rise', 'rise'], dirt: ['drift', 'drift'], ore: ['fall', 'rise'], si: ['', ''], chip: ['', ''], comp: ['', ''], ai: ['', 'rise'], space: ['fall', 'fall'] };
-$('bg').innerHTML = G.TABS.map(t => `<div class="bgt bg-${t.id} th-${t.id}" id="bg-${t.id}"><i class="glow"></i><i class="p1 ${BG_MOTION[t.id][0]}"></i><i class="p2 ${BG_MOTION[t.id][1]}"></i></div>`).join('') + '<div class="noise"></div><div class="vig"></div>';
+// ---- graphics: per-tab theme, floaters, pulses, reduced effects ----
 let shownTab = -1, floaters = 0, msGot = null;
 const clearFloaters = () => { for (const f of document.querySelectorAll('.fl')) f.remove(); floaters = 0; };
 const FX_KEY = 'dta-fx', sysReduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -225,7 +240,6 @@ function themeTo(i) {
   const first = shownTab < 0, id = G.TABS[i].id; shownTab = i;
   for (const t of G.TABS) document.body.classList.remove('th-' + t.id);
   document.body.classList.add('th-' + id);
-  for (const b of document.querySelectorAll('.bgt')) b.classList.toggle('on', b.id === 'bg-' + id);
   for (const key in FX) delete FX[key];
   clearFloaters(); // a hidden pane never fires animationend, so its floaters would leak
   if (!first && !fxLow()) pulse($('pane' + i), 'enter');

@@ -13,4 +13,4 @@ def build(channel, version):
 
 if __name__ == '__main__':
     if not os.getenv('GA_WEB_SDK'): raise SystemExit('Missing GA_WEB_SDK')
-    Path('src/studio-config.js').write_text(build('fly', '1.0.3'))
+    Path('src/studio-config.js').write_text(build('fly', '1.0.4'))

@@ -112,7 +112,7 @@ export function claimAllXP(s, rng = Math.random) { let n = 0; for (let i = 0; i 
 export const readyPulls = s => { let x = s.xp || 0, n = 0, p = s.pullsTotal || 0; while (n < PULLS_PER_STEP && x >= Math.ceil(PULL_BASE * PULL_GROWTH ** p)) { x -= Math.ceil(PULL_BASE * PULL_GROWTH ** p); p++; n++; } return poolSize(s) ? n : 0; };
 export function openPulls(s, rng = Math.random) {
   const got = [];
-  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; for (let c = 0; c < PACK_SIZE; c++) { const g = pullCard(s, rng); if (g) got.push(g); } }
+  for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; got.push(...drawPack(s, rng)); }
   return got;
 }
 function awardCards() {}
@@ -646,7 +646,7 @@ export const PORTRAIT = {
   gina_rhinoheart: ['Gina Rhinoheart', 'Iron-Ore Dowager', 'Inherited a hole in the ground. Made it a much bigger hole.'],
   drew_thicket: ['Drew Thicket', 'Iron-to-Hydrogen Bushwhacker', 'Digs up the outback, then plants a tree on top to apologise.'],
   mork_cutafan: ['Mork Cutafan', 'Diamond-Pit Diplomat', 'Every carat comes with a forty-page sustainability report.'],
-  malcom_mclean: ['Malcom McLean', '', 'Invented the shipping container. Every box you own says thanks.'],
+  malcom_mclean: ['Malcolm McLean', '', 'Invented the shipping container. Every box you own says thanks.'],
   ivan_glassberg: ['Ivan Glassberg', 'Commodity Kingpin', 'Buys low, sells everything.'],
   konstantin_tsiolkovsky: ['Konstantin Tsiolkovsky', '', 'Earth is the cradle of humanity. Nobody stays in the cradle forever.'],
   peter_diamond_hands: ['Peter Diamond-Hands', 'Abundance Evangelist', 'The asteroid belt is just a very spread-out quarry.'],
@@ -714,7 +714,14 @@ export const PORTRAIT = {
   hugh_everett_iii: ['Hugh Everett III', '', 'In another universe, you already pulled this card.'],
   tom_cookbook: ['Tom Cookbook', 'Supply-Chain Maestro', 'One more thing: it\'s the same thing, in a new colour.'],
 };
-const LOGI = ['tom_cookbook', 'maurice_chung', 'andy_grove', 'leesa_soo', 'jensen_hwang', 'geoff_bayzos', 'melon_tusk'];
+const LOGI = [
+  ['ore_haulage', 'Terrace Hauler', 'A low-slung hopper for the steepest grades in the quarry.'],
+  ['silicon_cassette', 'Quartz Cassette', 'Slots keep fragile wafers from touching in transit.'],
+  ['chip_carrier', 'Die Carrier', 'A shock-isolated tray carries finished dies to assembly.'],
+  ['compute_switch', 'Spine Switch', 'A shorter route between racks frees capacity for the next job.'],
+  ['intelligence_relay', 'Inference Relay', 'Routes requests to idle nodes instead of spinning up new ones.'],
+  ['orbital_tug', 'Apogee Tug', 'Reusable transfer craft make the last leg to orbit less expensive.'],
+];
 export const UNIT_PEOPLE = [
   ['prometheus', 'vitruvius', 'thomas_edison', 'nikola_tesla', 'herbert_hoover', 'piero_ginori_conti', 'bill_grates', 'edmond_becquerel', 'lyman_spitzer', 'paul_dirac', 'freeman_dyson', 'nikolai_kardashev'],
   ['gaia', 'imhotep', 'warren_buffet_table', 'benjamin_holt', 'daniel_c_jackling', 'michelangelo', 'marc_isambard_brunel', 'gutzon_borglum', 'edwin_drake', 'walter_munk', 'carl_sagan', 'jules_verne'],
@@ -725,25 +732,43 @@ export const UNIT_PEOPLE = [
   ['alan_turing', 'fay_fay_lee', 'ilya_safeskever', 'andrey_carpathian', 'dennis_hasabiscuit', 'sam_alt_tab', 'mario_amodelay', 'geoff_hint_on', 'yann_leconvnet', 'moose_solomon', 'ray_kurzweird', 'nik_bossdoom'],
   ['yuri_gagarin', 'melon_tusk', 'olaf_stapledon', 'sergei_korolev', 'bob_zoombrin', 'stephen_hawking', 'skip_wormthorn', 'edwin_hubble', 'charles_messier', 'vera_rubin', 'gerard_de_vaucouleurs', 'hugh_everett_iii'],
 ];
-const person = slug => { const [who, epithet, flavor] = PORTRAIT[slug]; return { who, epithet, flavor, img: `cartoon/${slug}.webp` }; };
+const STUDIES = new Set(['lyman_spitzer', 'fredo_fabin', 'geoff_bayzos', 'sergei_korolev', 'hugh_everett_iii']);
+const person = slug => { const [who, epithet, flavor] = PORTRAIT[slug]; return { who, epithet, flavor, img: STUDIES.has(slug) ? `studies/${slug}.svg` : `cartoon/${slug}.webp` }; };
 export const cardId = (i, k) => `c${i}_${k}`;
 // The very first pull is always Prometheus · Campfire (he brought fire); after that, random from the pool.
 export const FIRST_CARD = 'c0_0';
-export function pullCard(s, rng = Math.random) {
+function drawCard(s, rng, seen, modern) {
   let id;
-  if (!Object.keys(s.cards || {}).length) id = FIRST_CARD;
-  else { const { common, rare } = cardPool(s); const fresh = common.filter(c => !s.cards[c.id]);
-    // 60% of common draws go to a unit you haven't automated yet, so automation spreads instead of stacking
-    const list = rare.length && rng() < RARE_CHANCE ? rare : fresh.length && rng() < NEW_BIAS ? fresh : common; if (!list.length) return null; id = list[Math.floor(rng() * list.length)].id; }
+  if (modern && !Object.keys(s.cards || {}).length) id = FIRST_CARD;
+  else {
+    let { common, rare } = cardPool(s);
+    // Keep the same rarity roll whenever its bucket has an unused card.
+    const unusedCommon = common.filter(c => !seen.has(c.id)), unusedRare = rare.filter(c => !seen.has(c.id));
+    if (unusedCommon.length || unusedRare.length) { common = unusedCommon; rare = unusedRare; }
+    const fresh = modern ? common.filter(c => !s.cards[c.id]) : [];
+    const rolledRare = rare.length && rng() < RARE_CHANCE;
+    const list = rolledRare || !common.length ? rare : fresh.length && rng() < NEW_BIAS ? fresh : common;
+    if (!list.length) return null;
+    id = list[Math.floor(rng() * list.length)].id;
+  }
   const before = cardLevel(s, id); (s.cards || (s.cards = {}))[id] = (s.cards[id] || 0) + 1;
   const g = { id, up: cardLevel(s, id) > before, level: cardLevel(s, id) };
-  (s.pulls || (s.pulls = [])).push(g); if (s.pulls.length > 200) s.pulls.splice(0, s.pulls.length - 200);
+  if (modern) { (s.pulls || (s.pulls = [])).push(g); if (s.pulls.length > 200) s.pulls.splice(0, s.pulls.length - 200); }
   return g;
+}
+export function pullCard(s, rng = Math.random) { return drawCard(s, rng, new Set(), true); }
+function drawPack(s, rng, modern = true) {
+  const seen = new Set(), got = [];
+  for (let n = 0; n < PACK_SIZE; n++) {
+    const g = drawCard(s, rng, seen, modern); if (!g) break;
+    seen.add(g.id); got.push(g);
+  }
+  return got;
 }
 export const CARDS = [
   ...TABS.flatMap((t, i) => t.units.map((u, k) => { const p = person(UNIT_PEOPLE[i][k]);
     return { id: cardId(i, k), rarity: 'common', i, k, ...p, title: `${p.who} · ${u}`, desc: `Lv1: ${u} runs on its own. Each level after: x2 speed` }; })),
-  ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const p = person(LOGI[n % LOGI.length]);
+  ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [slug, who, flavor] = LOGI[n]; const p = { who, flavor, img: `logistics/${slug}.svg` };
     return { id: 'l' + i, rarity: 'rare', i, ...p, title: `${p.who} · ${TABS[i].cur} Logistics`, desc: `Each level: ${TABS[i].cur} uses x0.8 ${TABS[i - 1].cur}` }; }),
 ];
 export const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
@@ -754,7 +779,7 @@ export const cardLevel = (s, id) => levelOf((s.cards && s.cards[id]) || 0);
 export const packCost = s => Math.floor(10 * 1.35 ** (s.packs || 0));
 export const PACK_SIZE = 3, RARE_CHANCE = 0.15, NEW_BIAS = 0.6;
 // 📺 Ad pack: watch a rewarded ad for 3 free pulls (doesn't raise the XP pull cost). Ad rate limit is the global one.
-export function adPack(s, rng = Math.random) { const got = []; for (let n = 0; n < PACK_SIZE; n++) { const g = pullCard(s, rng); if (g) got.push(g); } return got; }
+export function adPack(s, rng = Math.random) { return drawPack(s, rng); }
 // Cards stop dropping once maxed (Lv MAX_CARD_LEVEL = x2^(MAX-1) speed); the pool shrinks, so pulls always help.
 export const MAX_CARD_LEVEL = 20;
 export const isMaxed = (s, id) => cardLevel(s, id) >= MAX_CARD_LEVEL;
@@ -766,14 +791,9 @@ export function cardPool(s) {
 }
 export function openPack(s, rng = Math.random) {
   const c = packCost(s); if ((s.xp || 0) < c) return null;
-  const { common, rare } = cardPool(s); if (!common.length) return null;
-  s.xp -= c; s.packs = (s.packs || 0) + 1; const got = [];
-  for (let n = 0; n < PACK_SIZE; n++) {
-    const list = rare.length && rng() < RARE_CHANCE ? rare : common, card = list[Math.floor(rng() * list.length)];
-    const before = cardLevel(s, card.id); s.cards[card.id] = (s.cards[card.id] || 0) + 1;
-    got.push({ id: card.id, up: cardLevel(s, card.id) > before, level: cardLevel(s, card.id) });
-  }
-  return got;
+  if (!cardPool(s).common.length) return null;
+  s.xp -= c; s.packs = (s.packs || 0) + 1;
+  return drawPack(s, rng, false);
 }
 // Level-1 common cards auto-buy their unit: once a second, as many as 10% of current ⚡ affords.
 function cardAuto(s, dt) {

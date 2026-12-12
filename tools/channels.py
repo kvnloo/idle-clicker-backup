@@ -1,5 +1,6 @@
 import sys, subprocess, zipfile, re, json, hashlib
 from pathlib import Path
+from studio_config import build
 version, dest = sys.argv[1:]
 if not re.fullmatch(r'v[0-9]+[.][0-9]+[.][0-9]+',version): raise ValueError(version)
 out = Path(dest)
@@ -32,8 +33,7 @@ window.ADSENSE_CLIENT = 'ca-pub-5573004096887368';
             if name == 'src/keyart.html': continue
             data = ads.encode() if name=='src/ads.js' else Path(name).read_bytes()
             if name == 'src/studio-config.js':
-                config = dict(game='dirt-to-ai', channel=channel, version=version, enabled=False)
-                data = ('export const config = '+json.dumps(config)+';').encode()
+                data = build(channel, version.lstrip('v')).encode()
             if channel.startswith('crazy') and name.startswith('src/vendor/GameAnalytics'): continue
             z.writestr(zipfile.ZipInfo(name),data,zipfile.ZIP_DEFLATED)
         z.writestr(zipfile.ZipInfo('release.json'), json.dumps(dict(channel=channel,version=version,provider=provider)))

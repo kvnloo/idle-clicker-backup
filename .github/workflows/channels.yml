@@ -19,6 +19,7 @@ jobs:
       - run: python3 tools/channels.py "$VERSION" packages
         env:
           VERSION: ${{ github.event.release.tag_name || 'v0.0.0' }}
+          GA_WEB_SDK: ${{ github.event_name == 'release' && secrets.GA_WEB_SDK || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: channels-${{ github.sha }}

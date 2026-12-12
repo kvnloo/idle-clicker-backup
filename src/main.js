@@ -1,5 +1,5 @@
 import * as G from './game.js?v=51';
-import * as Ads from './ads.js?v=51';
+import * as Ads from './ads.js?v=52';
 import { unitIcon, tabIcon, BOLT, CARD_BACK } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
@@ -24,23 +24,28 @@ let mode = localStorage.getItem('dta-buymode') || '1'; // '1' | '10' | '100' | '
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     setTimeout(() => { if (!fired) b.click(); }, 0); }, true); }
 // ---- anonymous metrics: random player id, active-time heartbeats, milestones ----
-const pid = localStorage.getItem('dta-pid') || (localStorage.setItem('dta-pid', crypto.randomUUID()), localStorage.getItem('dta-pid'));
-const sid = crypto.randomUUID();
+let pid, sid;
 import {studio} from './studio.js';
 import {config} from './studio-config.js';
 let report = () => {};
+let optedIn = false;
 if (config.enabled && ['fly','itch'].includes(config.channel)) {
   const opt = document.getElementById('studio-opt');
   const key = `metrics:${config.game}:${config.channel}`;
   opt.parentElement.hidden = false;
   opt.checked = localStorage.getItem(key) === 'yes';
   opt.onchange = () => { save(); localStorage.setItem(key,opt.checked?'yes':'no'); location.reload(); };
-  studio({...config,consent:opt.checked}).then(send => {report = send;});
+  optedIn = opt.checked;
+  studio({...config,consent:optedIn}).then(send => {report = send;});
 }
 const track = (type, extra = {}) => {
   report(type, extra);
-  if (location.hostname === 'dirt-to-ai.fly.dev' && config.channel === 'fly') {
-    try { navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra })); } catch {}
+  if (optedIn && location.hostname === 'dirt-to-ai.fly.dev' && config.channel === 'fly') {
+    try {
+      if (!pid) { pid = localStorage.getItem('dta-pid') || crypto.randomUUID(); localStorage.setItem('dta-pid',pid); }
+      sid ||= crypto.randomUUID();
+      navigator.sendBeacon('/e', JSON.stringify({ pid, sid, type, ...extra }));
+    } catch {}
   }
 };
 track('start');

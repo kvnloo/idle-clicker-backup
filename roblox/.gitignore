@@ -1,0 +1,5 @@
+*.rbxlx
+/artifacts/
+/place-manifest.json
+/tests/run*-generated.luau
+__pycache__/

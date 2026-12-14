@@ -2,6 +2,7 @@ name: Channel builds
 on:
   push:
     branches: [main, studio-analytics]
+    paths-ignore: ["roblox/**", ".github/workflows/roblox.yml", ".github/workflows/channels.yml", ".github/workflows/deploy.yml"]
   release:
     types: [published]
 permissions:

@@ -1,0 +1,63 @@
+name: Dirt to AI Roblox
+on:
+  pull_request:
+    paths: ['roblox/**', '.github/workflows/roblox.yml']
+  push:
+    branches: [main]
+    paths: ['roblox/**', '.github/workflows/roblox.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified build to the configured Roblox place
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Luau CLI
+        run: |
+          curl -fsSL https://github.com/luau-lang/luau/releases/download/0.750/luau-ubuntu.zip -o "$RUNNER_TEMP/luau.zip"
+          echo "4590dfc8af7dfcec163ab8a0947a5f90dbdca7bb5e12e2cb169dbe8f6e878cab  $RUNNER_TEMP/luau.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/luau.zip" luau luau-compile -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: bash roblox/check.sh
+        env:
+          ROBLOX_PASS_ID: ${{ vars.ROBLOX_PASS_ID }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DirtAI-${{ github.sha }}
+          path: |
+            roblox/DirtAI-09.rbxlx
+            roblox/place-manifest.json
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    environment: roblox-production
+    concurrency: dirt-roblox-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: DirtAI-${{ github.sha }}
+          path: roblox
+      - name: Verify and publish tested place
+        working-directory: roblox
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+        run: |
+          python3 -c 'import json; print(json.load(open("place-manifest.json"))["sha256"], " DirtAI-09.rbxlx")' | sha256sum -c -
+          python3 publish.py

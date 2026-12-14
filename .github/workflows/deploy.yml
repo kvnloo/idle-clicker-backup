@@ -2,6 +2,7 @@ name: test-and-deploy
 on:
   push:
     branches: [main]
+    paths-ignore: ["roblox/**", ".github/workflows/roblox.yml", ".github/workflows/channels.yml", ".github/workflows/deploy.yml"]
 jobs:
   deploy:
     runs-on: ubuntu-latest

@@ -46,6 +46,6 @@ if pass_id:
     prop(item(support,'IntValue','PassId'),'int64','Value',pass_id)
 item(root,'StarterPlayer','StarterPlayer')
 root_path=ROOT/'DirtAI-09.rbxlx'
-E.ElementTree(root).write(root_path,encoding='utf-8',xml_declaration=True)
+E.ElementTree(root).write(root_path,encoding='utf-8',xml_declaration=False)
 (ROOT/'place-manifest.json').write_text(json.dumps({'file':root_path.name,'bytes':root_path.stat().st_size,'sha256':hashlib.sha256(root_path.read_bytes()).hexdigest(),'sources':sources},indent=2))
 print(f'{root_path.name}: {root_path.stat().st_size:,} bytes; {len(sources)} embedded scripts/modules')

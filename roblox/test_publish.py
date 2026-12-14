@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 
 class Publish(unittest.TestCase):
     def test_place(self):
+        with Path('DirtAI-09.rbxlx').open('rb') as artifact:
+            self.assertEqual(artifact.read(7), b'<roblox', 'Open Cloud rejected the XML declaration')
         root = ET.parse('DirtAI-09.rbxlx')
         scripts = root.findall(".//Item[@class='LocalScript']")
         self.assertEqual(len(scripts), 1)

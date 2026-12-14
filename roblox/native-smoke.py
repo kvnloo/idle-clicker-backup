@@ -7,6 +7,9 @@ local LayoutFixtures=require('./layout-fixtures')
 local Layout05Fixtures=require('./layout09-fixtures')
 local Footer05Fixtures=require('./footer09-fixtures')
 local ctx=Mock.setup(G,Session,V)
+local gs=ctx.game:GetService("GuiService")
+function gs:GetPropertyChangedSignal() return {Connect=function() end} end
+function gs:GetGuiInset() return Mock.Vector2.new(12,58),Mock.Vector2.new(14,8) end
 local game,script,task,require=ctx.game,ctx.script,ctx.task,ctx.require
 local Font=Mock.Font
 local Instance,Enum,UDim,UDim2,Vector2,Color3=Mock.Instance,Mock.Enum,Mock.UDim,Mock.UDim2,Mock.Vector2,Mock.Color3
@@ -18,6 +21,10 @@ end
 local function find(name)local o=ctx.gui:FindFirstChild(name,true);assert(o,'missing native control '..name);return o end
 local function click(name)find(name).Activated:Fire()end
 assert(ctx.gui:GetAttribute('Ready')==true)
+local safeRoot=find('Root')
+assert(safeRoot.Position.Y.Offset==58,'Roblox controls cover the header')
+assert(safeRoot.Position.X.Offset==12,'left device inset')
+assert(safeRoot.Size.Y.Offset==-66 and safeRoot.Size.X.Offset==-26,'bottom and right insets')
 click('b0_0');assert(ctx.session.state.units[1][1]:gte(1));assert(ctx.session.state.earned[1]:eq(0))
 click('cy0_0');G.tick(ctx.session.state,1);ctx.session.revision+=1;ctx.send();assert(ctx.session.state.earned[1]:gt(.99))
 click('trophy');assert(find('achmodal'));click('Close')

@@ -150,7 +150,17 @@ local systemReduced=false
 local s=nil;local tab=1;local mode='1';local prefs={mode='1',fxLow=false,tutorial={},panels={}};local seq=0;local revision=-1;local packetAt=os.clock();local ready=false
 local render,changeTab,showCards,showAchievements,showSettings,showReveal,showDialog,layout,showOffline,showDroneChoice,notify
 local callbacks={};local modalBindings={};local currentModal='';local viewBindings={};local tooltipTarget=nil
-local root=frame(gui,'Root',0,colors.bg);root.Size=UDim2.fromScale(1,1)
+local backdrop=frame(gui,'Backdrop',0,colors.bg)
+backdrop.Size=UDim2.fromScale(1,1)
+local root=frame(gui,'Root',0,colors.bg)
+local function fitSafeArea()
+ local top,bottom=GuiService:GetGuiInset()
+ root.Position=UDim2.fromOffset(top.X,top.Y)
+ root.Size=UDim2.new(1,-top.X-bottom.X,1,-top.Y-bottom.Y)
+end
+fitSafeArea()
+gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(fitSafeArea)
+GuiService:GetPropertyChangedSignal('TopbarInset'):Connect(fitSafeArea)
 local loadingLabel=text(root,'Loading','Loading your save…',20,50);loadingLabel.Position=UDim2.new(.1,0,.45,0);loadingLabel.Size=UDim2.new(.8,0,0,50);loadingLabel.TextXAlignment=Enum.TextXAlignment.Center;loadingLabel.ZIndex=99
 local header=frame(root,'hdr',78,colors.header);header.ZIndex=5
 gradient(header,'0f1117','0a0b10')

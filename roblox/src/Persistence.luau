@@ -16,7 +16,7 @@ function P.save(old,owner,now,state,prefs,release)
  return {schema=1,state=G.serialize(state),prefs=prefs,owner=if release then nil else owner,leaseUntil=if release then 0 else now+P.LEASE,revision=(old.revision or 0)+1}
 end
 function P.preferences(raw)
- local p={mode='1',tutorial={},panels={}} 
+ local p={mode='1',tutorial={},panels={}}
  if type(raw)~='table' then return p end
  if table.find({'1','10','100','max'},raw.mode) then p.mode=raw.mode end
  if type(raw.fxLow)=='boolean' then p.fxLow=raw.fxLow end

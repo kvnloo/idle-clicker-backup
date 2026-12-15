@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+<defs>
+  <radialGradient id="sky"><stop stop-color="#493271"/><stop offset="1" stop-color="#101427"/></radialGradient>
+  <linearGradient id="metal" x2=".4" y2="1"><stop stop-color="#f3eaff"/><stop offset=".6" stop-color="#a98aff"/><stop offset="1" stop-color="#493271"/></linearGradient>
+  <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#a98aff" opacity=".2"/></pattern>
+</defs>
+<rect width="180" height="180" fill="url(#sky)"/>
+<rect width="150" height="150" x="15" y="15" fill="url(#grid)"/>
+<path d="M15 30V15h15m120 0h15v15m0 120v15h-15m-120 0H15v-15" fill="none" stroke="#a98aff" stroke-width="2"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="url(#metal)">
+<path d="M22 56 90 22l68 34v8H22ZM29 133h122v10H29Zm-8 11h138v9H21Z" stroke="#f3eaff" stroke-width="2"/>
+<path d="M37 72v52m106-52v52M59 72v52m62-52v52" stroke="#a98aff" stroke-width="12"/>
+<path d="M90 77V61M75 70l-6-6m36 6 6-6" stroke="#f3eaff" stroke-width="3"/>
+<path d="M90 129q-18-12-45-9V80q23-4 45 8 22-12 45-8v40q-27-3-45 9Z" stroke="#101427" stroke-width="4"/>
+<path d="M90 90v35M55 93l22 4m-22 6 22 4m48-14-22 4m22 6-22 4" stroke="#493271" stroke-width="3"/>
+</g>
+</svg>

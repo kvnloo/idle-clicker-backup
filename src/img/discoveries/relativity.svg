@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+<defs>
+  <radialGradient id="sky"><stop stop-color="#493271"/><stop offset="1" stop-color="#101427"/></radialGradient>
+  <linearGradient id="metal" x2=".4" y2="1"><stop stop-color="#f3eaff"/><stop offset=".6" stop-color="#a98aff"/><stop offset="1" stop-color="#493271"/></linearGradient>
+  <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#a98aff" opacity=".2"/></pattern>
+</defs>
+<rect width="180" height="180" fill="url(#sky)"/>
+<rect width="150" height="150" x="15" y="15" fill="url(#grid)"/>
+<path d="M15 30V15h15m120 0h15v15m0 120v15h-15m-120 0H15v-15" fill="none" stroke="#a98aff" stroke-width="2"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="url(#metal)">
+<g fill="none" stroke="#a98aff" stroke-width="2">
+<path d="M18 32Q59 32 76 46T110 46 162 32"/>
+<path d="M18 50Q59 50 76 64T110 64 162 50"/>
+<path d="M18 68Q59 68 76 82T110 82 162 68"/>
+<path d="M18 86Q59 86 76 100T110 100 162 86"/>
+<path d="M18 104Q59 104 76 118T110 118 162 104"/>
+<path d="M18 122Q59 122 76 136T110 136 162 122"/>
+<path d="M18 140Q59 140 76 154T110 154 162 140"/>
+<path d="M32 23Q54 90 32 154M52 23Q86 90 52 154M71 23Q94 90 71 154M90 23v131M109 23Q86 90 109 154M128 23Q94 90 128 154M148 23Q126 90 148 154"/>
+</g>
+<circle cx="90" cy="79" r="35" stroke="#f3eaff" stroke-width="3"/>
+<ellipse cx="90" cy="80" rx="71" ry="15" stroke="#f3eaff" stroke-width="3" fill="none" transform="rotate(-24 90 80)"/>
+<circle cx="139" cy="46" r="8" fill="#f3eaff"/>
+</g>
+</svg>

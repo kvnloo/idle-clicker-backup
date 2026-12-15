@@ -42,7 +42,7 @@ const grid = v => Array.from({ length: NT }, () => Array(TIERS).fill(v));
 export const costR = k => Math.min(1.15, 1.07 + 0.01 * k);
 export const TAB_BASE = [4, 200, 3e7, 1e15, 1e23, 1e33, 1e44, 1e52]; // tier-1 price per tab
 export const TIER_STEP = 12;                                       // each tier costs 12x the one above it
-export const baseCost = (s, i, k) => pw(TIER_STEP, k).mul(TAB_BASE[i]).mul(costMult(s));
+export const baseCost = (s, i, k) => pw(TIER_STEP, k).mul(TAB_BASE[i]).mul(costMult(s)).mul(1-leveled(s,"wheel",.15,.01));
 // price of the next unit
 export const unitCost = (s, i, k) => baseCost(s, i, k).mul(pw(costR(k), s.bought[i][k]));
 // total price of the next n units: first x (r^n - 1)/(r - 1)
@@ -63,6 +63,7 @@ export function buy(s, i, k, want = 1) {
   if (n <= 0) return 0;
   s.cur[ENERGY] = fix(s.cur[ENERGY].sub(costN(s, i, k, n)));
   s.bought[i][k] += n; s.units[i][k] = s.units[i][k].add(n);
+  founder(s,i,k);
   return n;
 }
 
@@ -70,7 +71,7 @@ export function buy(s, i, k, want = 1) {
 // Making 1 Ore consumes 2 Dirt, 1 Silicon consumes 2 Ore, ... Output is capped by the input you hold.
 export const CHAIN_IN = 2;
 // Logistics cards cut it: x0.8 per level
-export const chainIn = (s, i) => CHAIN_IN * 0.8 ** cardLevel(s, 'l' + i);
+export const chainIn = (s, i) => CHAIN_IN * 0.8 ** cardLevel(s, 'l' + i) * (i===CHIP ? .9 ** cardLevel(s,'transistor') : 1);
 export const chainSrc = i => (i > DIRT && i < NT ? i - 1 : -1);
 export const isStarved = (s, i) => !!(s.starved && s.starved[i]);
 
@@ -103,9 +104,13 @@ export const pullCost = s => Math.ceil(PULL_BASE * PULL_GROWTH ** (s.pullsTotal 
 // XP from tiers waits on the unit until you claim it (tap the orb); stacked tiers claim all at once.
 export const pendingXP = (s, i, k) => Math.max(0, tierLevel(s, i, k) - s.tierSeen[i][k]);
 export const totalPending = s => { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += pendingXP(s, i, k); return n; };
+export const xpReward = (s,n) => n + Math.floor((n*cardLevel(s,"library") + (s.xpQuarters||0))/4);
 export function claimXP(s, i, k, rng = Math.random) {
   const n = pendingXP(s, i, k); if (!n) return 0;
-  s.xp = (s.xp || 0) + n; s.tierSeen[i][k] += n; return n;
+  const quarters = n*cardLevel(s,'library') + (s.xpQuarters||0);
+  const gained = xpReward(s,n);
+  s.xpQuarters = quarters%4;
+  s.xp = (s.xp || 0) + gained; s.tierSeen[i][k] += n; return gained;
 }
 export function claimAllXP(s, rng = Math.random) { let n = 0; for (let i = 0; i < NT; i++) for (let k = 0; k < TIERS; k++) n += claimXP(s, i, k, rng); return n; }
 // Pulls wait until the player opens them (🃏 button glows): returns the cards drawn, for the reveal animation.
@@ -115,7 +120,7 @@ export function openPulls(s, rng = Math.random) {
   for (let n = 0; n < PULLS_PER_STEP && (s.xp || 0) >= pullCost(s) && poolSize(s) > 0; n++) { s.xp -= pullCost(s); s.pullsTotal = (s.pullsTotal || 0) + 1; got.push(...drawPack(s, rng)); }
   return got;
 }
-function awardCards() {}
+
 // speed now comes only from that unit's common card: x2 per card level above 1
 export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
 // A unit runs on its own only once you own its card; otherwise tap to run one cycle.
@@ -125,7 +130,7 @@ export function startCycle(s, i, k) {
   if (isAuto(s, i, k) || !D(s.units[i][k]).gte(1)) return false;
   (s.run || (s.run = grid(false)))[i][k] = true; return true;
 }
-export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k); };
+export const cycleTime = (s, i, k) => { return CYCLES[k] / 2 ** speedLevel(s, i, k) / speedFactor(s); };
 
 // ---- unlocks --------------------------------------------------------------------------------------------
 // Energy generators beyond the first two need progress in another tab.
@@ -157,10 +162,12 @@ export const canUnlock = (s, i) => i > ENERGY && i < SPACE && !s.tabSeen[i] && t
 export function unlockTab(s, i, rng = Math.random) {
   if (!canUnlock(s, i)) return null;
   s.cur[ENERGY] = fix(s.cur[ENERGY].sub(unlockCost(s, i))); s.tabSeen[i] = true;
-  const pool = CARDS.filter(c => c.rarity === 'common' && c.i === i && c.k < 3), got = [];
-  for (let n = 0; n < 1; n++) { const c = !Object.keys(s.cards).length ? CARD[FIRST_CARD] : n === 0 ? CARD[cardId(i, 0)] : pool[Math.floor(rng() * pool.length)];
-    const b = cardLevel(s, c.id); s.cards[c.id] = (s.cards[c.id] || 0) + 1; got.push({ id: c.id, up: cardLevel(s, c.id) > b, level: cardLevel(s, c.id) }); }
-  return got;
+  if (s.cards.apollo) {
+    const gift = energyRate(s).mul(60*cardLevel(s,'apollo')).floor();
+    s.cur[ENERGY] = s.cur[ENERGY].add(gift);
+  }
+  const id = Object.keys(s.cards).length ? cardId(i,0) : FIRST_CARD;
+  return isMaxed(s,id) ? [] : [grantCard(s,id,false)];
 }
 export function tabUnlocked(s, i) {
   if (i === ENERGY || s.tabSeen[i]) return true;
@@ -217,13 +224,15 @@ export const eurekaMult = s => pw(1.25, treeLvl(s, 'eureka'));
 export function rateParts(s, i, k) {
   const B = bonus(s);
   return { unit: B.unit[i][k], tab: B.tab[i], all: B.all, legacy: prestigeMult(s), tree: s.research ? treeMult(s, i).mul(eurekaMult(s)) : treeMult(s, i),
+    discovery: k===0 ? D(resourceFactor(s,i)) : ONE,
+    critical: k===0 ? D(criticalFactor(s,i,0,null)) : ONE,
     ach: achMult(s), ad: adMult(s), lucky: luckyMult(s), fork: new Decimal(i === AI && buffLeft(s, 'fork') > 0 ? 3 : 1),
     gen: i === ENERGY ? genMult(s, k) : ONE, energy: i === ENERGY && k === 0 ? energyMult(s) : ONE };
 }
 export const unitMult = (s, i, k) => Object.values(rateParts(s, i, k)).reduce((a, b) => a.mul(b), ONE);
 // What one unit type produces per second in total (resource for tier 1, units of the tier above otherwise).
 export const ratePerSec = (s, i, k, m = unitMult(s, i, k)) =>
-  s.units[i][k].floor().mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).div(CYCLES[k]);
+  s.units[i][k].floor().mul(perCycle(k)).mul(m).mul(pw(2, speedLevel(s, i, k))).mul(speedFactor(s)).div(CYCLES[k]);
 // ⚡ ceiling: above it, ⚡/s is square-rooted ((raw/cap)^0.5). Each Singularity and the Overdrive node raise it.
 export const energyCap = s => pw(1e3, (s.prestiges || 0) + 2 * treeLvl(s, "ceiling")).mul(1e18);
 export const softcap = (s, raw) => { const c = energyCap(s); return raw.lte(c) ? raw : c.mul(raw.div(c).sqrt()); };
@@ -270,7 +279,7 @@ export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || 
 // Legacy = floor(10 x log10(1 + Intelligence made this run / 10,000)).
 // plus floor(log10(1 + ⚡ made this run / 1e12)) so a run that hits the ⚡ ceiling is always worth resetting.
 export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.earned && s.earned[AI]).div(1e4).add(1).log10())
-  + Math.floor(D(s.earned && s.earned[ENERGY]).div(1e12).add(1).log10()));
+  + Math.floor(D(s.earned && s.earned[ENERGY]).div(1e12).add(1).log10())).mul(1 + leveled(s,'singularity',.5,.05)).floor();
 // Multiplier 1.05^effective Legacy; past LEGACY_SOFT it only grows logarithmically (soft cap).
 export const LEGACY_SOFT = 100;
 export const legacyEff = L => (L <= LEGACY_SOFT ? L : LEGACY_SOFT * (1 + Math.log(L / LEGACY_SOFT)));
@@ -283,6 +292,10 @@ export function prestige(s) {
   fresh.legacy = D(s.legacy).add(gain); fresh.legacyTotal = D(s.legacyTotal).add(gain);
   fresh.prestiges = (s.prestiges || 0) + 1;
   fresh.tree = { ...(s.tree || {}) }; fresh.ach = { ...(s.ach || {}) };
+  fresh.dryPacks = s.dryPacks || 0;
+  fresh.xpQuarters = s.xpQuarters || 0;
+  fresh.discoveries = s.discoveries;
+  criticalEvents.delete(s);
   fresh.cards = { ...(s.cards || {}) }; fresh.xp = s.xp || 0; fresh.packs = s.packs || 0; fresh.pullsTotal = s.pullsTotal || 0; // cards & XP are permanent
   // ad rewards were paid for with real attention: they survive a Singularity
   fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
@@ -338,7 +351,7 @@ export const cooldownLeft = (s, id) => Math.max(0, ((s.cd && s.cd[id]) || 0) - (
 export function useAbility(s, id) {
   const a = ABILITIES.find(x => x.id === id); if (!a || (s.power || 0) < a.cost || cooldownLeft(s, id) > 0) return false;
   s.power -= a.cost; s.abilitiesUsed = (s.abilitiesUsed || 0) + 1;
-  if (id === 'overclock') { const c0 = s.clock || 0; for (let n = 0; n < 60; n++) tick(s, 5); s.clock = c0; } // doesn't skip cooldowns
+  if (id === 'overclock') { const c0 = s.clock || 0; for (let n = 0; n < 60; n++) tick(s, 5,null); s.clock = c0; } // doesn't skip cooldowns
   else (s.buffs || (s.buffs = {}))[id] = (s.clock || 0) + a.dur;
   (s.cd || (s.cd = {}))[id] = (s.clock || 0) + a.cd;
   return true;
@@ -348,6 +361,8 @@ export function useAbility(s, id) {
 const tot = s => s.units.flat().reduce((a, b) => a.add(b), ZERO);
 const own = (i, k, n = 1) => s => s.units[i][k].gte(n);
 export const ACHIEVEMENTS = [
+  ['firstSpark','First Spark','Generate 250 Energy to unlock First Spark',s=>s.earned[ENERGY].gte(250),'spark'],
+  ['firekeeper', 'Keeper of the Flame', 'Buy 10 Campfires to unlock Prometheus', s => s.bought[0][0]>=10],
   ['campfire', '🔥 First Flame', 'Build a Campfire', own(ENERGY, 0)],
   ['wheel', '🌊 Going With the Flow', 'Build a Water Wheel', own(ENERGY, 1)],
   ['coal', '🏭 Industrial Revolution', 'Build a Coal Plant', own(ENERGY, 2)],
@@ -372,23 +387,26 @@ export const ACHIEVEMENTS = [
   ['speed8', '🏎️ Blur', 'Reach tier 8 on one unit', s => s.units.some((r, i) => r.some((_, k) => tierLevel(s, i, k) >= 8))],
   ['eup', '🔌 Plugged In', 'Buy an Energy upgrade', s => s.eup.some(x => x > 0)],
   ['eup10', '🔋 Overcharged', 'Own 10 Energy upgrades', s => s.eup.reduce((a, b) => a + b, 0) >= 10],
-  ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses', s => MILESTONES.filter(m => msReached(s, m)).length >= 5],
+  ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses to unlock Library of Alexandria', s => MILESTONES.filter(m => msReached(s, m)).length >= 5,'library'],
   ['research1', '🔬 Eureka', 'Make an AI breakthrough', s => s.research >= 1],
-  ['research10', '📚 Research Lab', '10 breakthroughs in one run', s => s.research >= 10],
+  ['research10', '📚 Research Lab', '10 breakthroughs in one run unlock Large Hadron Collider', s => s.research >= 10,'collider'],
   ['research25', '🧬 Singularity Near', '25 breakthroughs in one run', s => s.research >= 25],
-  ['space', '🚀 Liftoff', 'Unlock Space', s => tabUnlocked(s, SPACE)],
-  ['units1m', '🐜 Swarm', 'Own 1M units total', s => tot(s).gte(1e6)],
+  ['space', '🚀 Liftoff', 'Unlock Space to earn Apollo 11', s => tabUnlocked(s, SPACE),'apollo'],
+  ['units1m', '🐜 Swarm', 'Own 1M units total to unlock Great Pyramid', s => tot(s).gte(1e6),'pyramid'],
   ['ability', '🔋 Power User', 'Use an ability', s => (s.abilitiesUsed || 0) >= 1],
   ['ability25', '⚙️ Overclocker', 'Use 25 abilities', s => (s.abilitiesUsed || 0) >= 25],
   ['prestige', '♾️ Singularity', 'Prestige once', s => (s.prestiges || 0) >= 1],
   ['prestige5', '🌀 Eternal Return', 'Prestige 5 times', s => (s.prestiges || 0) >= 5],
   ['tree', '🌳 Roots', 'Buy a Legacy upgrade', s => Object.keys(s.tree || {}).length >= 1],
-].map(([id, name, desc, test]) => ({ id, name, desc, test }));
+].map(([id, name, desc, test, reward]) => ({ id, name, desc, test, reward }));
 export const achMult = s => new Decimal(1 + 0.02 * Object.keys(s.ach || {}).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length);
 export function checkAchievements(s) {
   if (s.noAch) return [];
   const fresh = [];
   for (const a of ACHIEVEMENTS) if (!(s.ach && s.ach[a.id]) && a.test(s)) { (s.ach || (s.ach = {}))[a.id] = Date.now(); fresh.push(a); }
+  for (const a of ACHIEVEMENTS) {
+    if (a.reward && s.ach?.[a.id] && !s.cards[a.reward]) grantCard(s,a.reward);
+  }
   if (fresh.length) (s.toasts || (s.toasts = [])).push(...fresh.map(a => a.id));
   return fresh;
 }
@@ -408,19 +426,19 @@ export function unstick(s) {
 }
 
 // ---- time -------------------------------------------------------------------------------------------
-export function tick(s, dt) {
+export function tick(s, dt, rng = Math.random) {
   dt = Math.max(0, +dt || 0);
   // split the step where an ad boost runs out, so a boost never pays for time past its end (offline catch-up too)
   const edge = Math.min(...[adBoostLeft(s), droneLeft(s)].filter(x => x > 1e-3 && x < dt));
-  if (edge < dt) { tick(s, edge); tick(s, dt - edge); return; }
+  if (edge < dt) { tick(s, edge,rng); tick(s, dt - edge,rng); return; }
   s.power = Math.min(powerCap(s), (s.power || 0) + powerRate(s) * dt);
-  for (let i = 0; i < NT; i++) if (tabUnlocked(s, i)) produce(s, i, dt);
+  for (let i = 0; i < NT; i++) if (tabUnlocked(s, i)) produce(s, i, dt,rng);
   s.clock = (s.clock || 0) + dt; // after production: buffs active at the start of the step apply to all of it
   autoBuy(s, dt);
   settle(s);
 }
 // One tab's production for dt seconds (no clock, Power or buff bookkeeping).
-function produce(s, i, dt) {
+function produce(s, i, dt, rng) {
   const base = rateParts(s, i, 0), shared = base.tab.mul(base.all).mul(base.legacy).mul(base.tree).mul(base.ach).mul(base.ad).mul(base.lucky).mul(base.fork);
   // top tier first so cascades move in one tick
   for (let k = TIERS - 1; k >= 0; k--) {
@@ -429,7 +447,7 @@ function produce(s, i, dt) {
     // No card for this unit = manual: a cycle runs only after you tap it (startCycle), then stops.
     const auto = isAuto(s, i, k);
     if (!auto && !(s.run && s.run[i] && s.run[i][k])) continue;
-    let cyc = pw(2, speedLevel(s, i, k)).mul(dt).div(CYCLES[k]).add(s.prog[i][k]);
+    let cyc = pw(2, speedLevel(s, i, k)).mul(dt).mul(speedFactor(s)).div(CYCLES[k]).add(s.prog[i][k]);
     if (!auto && cyc.gte(1)) { cyc = ONE; s.run[i][k] = false; }
     let whole;
     if (cyc.lt(1e15)) { const cn = cyc.toNumber(), w = Math.floor(cn); s.prog[i][k] = cn - w; whole = w; }
@@ -437,17 +455,21 @@ function produce(s, i, dt) {
     if (!D(whole).gt(0)) continue;
     let m = shared.mul(bonus(s).unit[i][k]);
     if (i === ENERGY) { m = m.mul(genMult(s, k)); if (k === 0) m = m.mul(energyMult(s)); }
+    const crit = k===0 ? criticalFactor(s,i,whole,rng) : 1;
+    const hit = rng && whole<=32 && crit>1;
+    if (k===0) m=m.mul(base.discovery).mul(crit);
     let out = u.mul(perCycle(k)).mul(m).mul(whole);
     // whole units/resources only: keep the fraction as carry for the next cycle
     if (out.lt(1e15)) { const f = out.toNumber() + ((s.carry && s.carry[i][k]) || 0), w = Math.floor(f + 1e-9); (s.carry || (s.carry = grid(0)))[i][k] = f - w; out = new Decimal(w); } else out = out.floor();
     if (k === 0 && i === ENERGY) { // apply the ceiling to this step's output via the rate ratio
       const raw = rawEnergyRate(s); const f = raw.gt(0) ? softcap(s, raw).div(raw) : ONE;
-      const made = out.mul(f); s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made); continue;
+      const made = out.mul(f); if (hit) criticalEvents.set(s,{i,amount:made}); s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made); continue;
     }
     if (k === 0) {
       // Chain cost: each unit of this tab's resource is made from CHAIN_IN of the previous tab's resource.
       let made = out; const src = chainSrc(i);
       if (src >= 0) { const ci = chainIn(s, i), can = s.cur[src].div(ci).floor(); (s.starved || (s.starved = {}))[i] = made.gt(can); if (made.gt(can)) made = can; s.cur[src] = fix(s.cur[src].sub(made.mul(ci))); }
+      if (hit && made.eq(out) && made.gt(0)) criticalEvents.set(s,{i,amount:made});
       s.cur[i] = s.cur[i].add(made); s.earned[i] = s.earned[i].add(made);
     }
     else s.units[i][k - 1] = s.units[i][k - 1].add(out);
@@ -458,14 +480,16 @@ function settle(s) {
   for (const row of s.units) for (let k = 0; k < row.length; k++) row[k] = fix(row[k]);
   for (let i = 0; i < NT; i++) tabUnlocked(s, i); // latch tab unlocks
   unstick(s);
-  awardCards(s);
+
   checkAchievements(s);
 }
+export const offlineHours = s => 8 + 4 * treeLvl(s,'offline') + 2*cardLevel(s,'pyramid');
 export function catchUp(s, now = Date.now()) {
-  let dt = Math.max(0, Math.min((now - (+s.t || now)) / 1000, (8 + 4 * treeLvl(s, 'offline')) * 3600));
+  criticalEvents.delete(s);
+  let dt = Math.max(0, Math.min((now - (+s.t || now)) / 1000, offlineHours(s) * 3600));
   const max = Math.max(1, dt / 5000); // at most ~5,000 steps so a long absence doesn't freeze page load
   const sec = dt, before = s.earned.slice();
-  while (dt > 0) { const step = Math.min(dt, max); tick(s, step); dt -= step; }
+  while (dt > 0) { const step = Math.min(dt, max); tick(s, step,null); dt -= step; }
   s.t = now;
   const gains = s.earned.map((value, i) => fix(value.sub(before[i])));
   s.offline = sec >= OFFLINE_AD_MIN && gains.some(x => x.gt(0)) ? { sec, gains } : null; // welcome-back offer (not saved)
@@ -589,6 +613,10 @@ export function load(raw) {
   s.sensorAcc = Math.min(1, num(raw.sensorAcc));
   s.tierSeen = rows(raw.tierSeen, x => Math.floor(num(x)), 0); s.xp = num(raw.xp); s.packs = Math.floor(num(raw.packs)); s.pullsTotal = Math.floor(num(raw.pullsTotal)); s.run = rows(raw.run, Boolean, false);
   s.cards = cleanCards(raw.cards);
+  s.dryPacks = Math.min(9,Math.floor(num(raw.dryPacks)));
+  s.xpQuarters = Math.min(3,Math.floor(num(raw.xpQuarters)));
+  s.discoveries = raw.discoveries===true;
+  for (let i=0;i<NT;i++) for (let k=0;k<TIERS;k++) founder(s,i,k);
   s.power = Math.min(num(raw.power), powerCap(s)); s.clock = num(raw.clock); s.t = num(raw.t, Date.now());
   s.buffs = raw.buffs && typeof raw.buffs === 'object' ? raw.buffs : {}; s.cd = raw.cd && typeof raw.cd === 'object' ? raw.cd : {};
   s.abilitiesUsed = Math.floor(num(raw.abilitiesUsed)); s.headApplied = !!raw.headApplied;
@@ -743,35 +771,119 @@ const person = slug => { const [who, epithet, flavor] = PORTRAIT[slug]; return {
 export const cardId = (i, k) => `c${i}_${k}`;
 // The very first pull is always Prometheus · Campfire (he brought fire); after that, random from the pool.
 export const FIRST_CARD = 'c0_0';
-function drawCard(s, rng, seen, modern) {
-  let id;
-  if (modern && !Object.keys(s.cards || {}).length) id = FIRST_CARD;
-  else {
-    let { common, rare } = cardPool(s);
-    // Keep the same rarity roll whenever its bucket has an unused card.
-    const unusedCommon = common.filter(c => !seen.has(c.id)), unusedRare = rare.filter(c => !seen.has(c.id));
-    if (unusedCommon.length || unusedRare.length) { common = unusedCommon; rare = unusedRare; }
-    const fresh = modern ? common.filter(c => !s.cards[c.id]) : [];
-    const rolledRare = rare.length && rng() < RARE_CHANCE;
-    const list = rolledRare || !common.length ? rare : fresh.length && rng() < NEW_BIAS ? fresh : common;
-    if (!list.length) return null;
-    id = list[Math.floor(rng() * list.length)].id;
-  }
-  const before = cardLevel(s, id); (s.cards || (s.cards = {}))[id] = (s.cards[id] || 0) + 1;
-  const g = { id, up: cardLevel(s, id) > before, level: cardLevel(s, id) };
-  if (modern) { (s.pulls || (s.pulls = [])).push(g); if (s.pulls.length > 200) s.pulls.splice(0, s.pulls.length - 200); }
+// Discovery cards affect resource output only. Multiplying every tier would compound
+// the same bonus up to twelve times in a single production chain.
+const discoveries = [
+  ['spark','rare',ENERGY,'First Spark','Critical chance','Energy gets +5% critical chance, then +1 point per level.'],
+  ['dynamo','rare',ENERGY,'Dynamo','Energy','2× Energy, then +0.1× per level.'],
+  ['forge','rare',ORE,'Blast Furnace','Ore','2× Ore, then +0.1× per level.'],
+  ['wafer','rare',CHIP,'Wafer Scale','Chips','2× Chips, then +0.1× per level.'],
+  ['wheel','legendary',ENERGY,'The Wheel','Unit costs','Units cost 15% less, then 1 point less per level.'],
+  ['electricity','legendary',ENERGY,'Electricity','Critical power','All resources gain 2% critical chance. Critical hits gain +2× per level.'],
+  ['transistor','legendary',CHIP,'Transistor','Chip efficiency','Each level cuts Silicon per Chip by 10%.'],
+  ['internet','legendary',COMP,'The Internet','Automation','Each automated unit type adds 1% to resource output, plus 0.1 point per level.'],
+  ['learning','legendary',AI,'Deep Learning','Intelligence','Each unique card adds 1% Intelligence per level.'],
+  ['pyramid','epic',DIRT,'Great Pyramid','Offline time','+2 hours of offline earnings per level.'],
+  ['library','epic',DIRT,'Library of Alexandria','Tier XP','+25% tier XP per level. Fractions carry over.'],
+  ['apollo','epic',SPACE,'Apollo 11','New frontiers','Gain 60 seconds of Energy per level when opening a resource tab.'],
+  ['collider','epic',ORE,'Large Hadron Collider','Extra cards','Each pack has a 5% chance per level to give one extra card.'],
+  ['relativity','mythic',ENERGY,'Relativity','All resources','2× resource output, then +0.1× per level.'],
+  ['gravity','mythic',ENERGY,'Gravity','Cycle speed','2× cycle speed, then +0.1× per level.'],
+  ['evolution','mythic',DIRT,'Evolution','Collection','Every 10 unique cards add 10% resource output, plus 1 point per level.'],
+  ['singularity','mythic',AI,'The Singularity','Legacy','Gain 50% more Legacy, then 5 points more per level. Rounded down.'],
+  ['simulation','mythic',COMP,'The Simulation','Critical chance','All resources gain 5% critical chance, then +1 point per level.'],
+].map(([id,rarity,i,who,subject,desc]) => ({id,rarity,i,who,subject,desc,title:who+' · '+subject,img:'discoveries/'+id+'.svg',flavor:''}));
+
+const sets = [
+  {name:'Age of Electricity', ids:['c0_2','c0_3','dynamo'], desc:'+25% Energy'},
+  {name:'Silicon Valley', ids:['c3_4','c3_5','wafer'], desc:'+25% Chips'},
+];
+export const cardSets = s => sets.map(({name,ids,desc}) => ({name,desc:ids.map(id=>CARD[id].who).join(' + ')+' · '+desc,
+  owned:ids.filter(id=>s.cards[id]).length,total:ids.length}));
+const leveled = (s,id,first,step) => {
+  const level = cardLevel(s,id);
+  return level ? first + (level-1)*step : 0;
+};
+export const speedFactor = s => 1 + leveled(s,'gravity',1,.1);
+function resourceFactor(s,i) {
+  let factor = 1 + leveled(s,'relativity',1,.1);
+  const specialist = i===ENERGY ? 'dynamo' : i===ORE ? 'forge' : i===CHIP ? 'wafer' : null;
+  if (specialist) factor *= 1 + leveled(s,specialist,1,.1);
+  const set = i===ENERGY ? sets[0] : i===CHIP ? sets[1] : null;
+  if (set && set.ids.every(id=>s.cards[id])) factor *= 1.25;
+  if (s.cards.internet) factor *= 1 + leveled(s,'internet',.01,.001)*Object.keys(s.cards).filter(id=>CARD[id]?.rarity==='common').length;
+  if (s.cards.evolution) factor *= 1 + leveled(s,'evolution',.1,.01)*Math.floor(Object.keys(s.cards).length/10);
+  if (i===AI && s.cards.learning) factor *= 1 + .01*cardLevel(s,'learning')*Object.keys(s.cards).length;
+  return factor;
+}
+export const critChance = (s,i) => Math.min(.5,(i===ENERGY ? leveled(s,'spark',.05,.01) : 0)
+  + (s.cards.electricity ? .02 : 0) + leveled(s,'simulation',.05,.01));
+export const critPower = s => 5 + 2*cardLevel(s,'electricity');
+const criticalEvents = new WeakMap();
+export function takeCritical(s) {
+  const hit = criticalEvents.get(s);
+  criticalEvents.delete(s);
+  return hit || null;
+}
+// Offline, warp and very fast batches use the mean. Keep live rolls bounded per frame.
+function criticalFactor(s,i,count,rng) {
+  const p = critChance(s,i), extra = critPower(s)-1;
+  if (!p || !rng || count>32) return 1 + p*extra;
+  let hits=0;
+  for (let n=0;n<count;n++) if (rng()<p) hits++;
+  return 1 + hits*extra/count;
+}
+function grantCard(s,id,record=true) {
+  const before = cardLevel(s,id);
+  s.cards[id] = (s.cards[id] || 0) + 1;
+  const level = cardLevel(s,id), g = {id,up:level>before,level};
+  if (record) { (s.pulls ||= []).push(g); if (s.pulls.length>200) s.pulls.shift(); }
   return g;
 }
-export function pullCard(s, rng = Math.random) { return drawCard(s, rng, new Set(), true); }
-function drawPack(s, rng, modern = true) {
-  const seen = new Set(), got = [];
-  for (let n = 0; n < PACK_SIZE; n++) {
-    const g = drawCard(s, rng, seen, modern); if (!g) break;
+function founder(s,i,k) {
+  if (s.bought[i][k]>=10) s.discoveries=true;
+  const id = cardId(i,k);
+  if (s.bought[i][k]>=10 && !s.cards[id]) grantCard(s,id);
+}
+const premium = c => c.rarity==='legendary' || c.rarity==='mythic';
+export const packsUntilLegendary = s => cardPool(s).rare.some(premium) ? 10-(s.dryPacks||0) : null;
+function drawCard(s,rng,seen,modern,guarantee=false) {
+  if (modern && !Object.keys(s.cards).length) return grantCard(s,FIRST_CARD);
+  const {common,rare} = cardPool(s);
+  const pool = [...common,...rare];
+  const unused = pool.filter(c=>!seen.has(c.id));
+  const available = unused.length ? unused : pool;
+  if (!available.length) return null;
+  const roll = rng();
+  const rarity = roll<RARE_CHANCE ? 'rare' : roll<.19 ? 'legendary' : roll<.21 ? 'epic' : roll<.215 ? 'mythic' : 'common';
+  let list = available.filter(c=>c.rarity===(guarantee && rarity!=='mythic' ? 'legendary' : rarity));
+  if (guarantee && !list.length) list=available.filter(premium);
+  if (!list.length) list = available.filter(c=>c.rarity==='common');
+  // Exhaust lower grades first. A small early pool must not turn every third card into a Mythic.
+  for (const fallback of ['rare','epic','legendary','mythic']) {
+    if (list.length) break;
+    list = available.filter(c=>c.rarity===fallback);
+  }
+  if (modern && list[0].rarity==='common') {
+    const fresh = list.filter(c=>!s.cards[c.id]);
+    if (fresh.length && rng()<NEW_BIAS) list=fresh;
+  }
+  return grantCard(s,list[Math.floor(rng()*list.length)].id,modern);
+}
+export function pullCard(s,rng=Math.random) { return drawCard(s,rng,new Set(),true); }
+function drawPack(s,rng,modern=true) {
+  const seen = new Set(), got = [], remaining = packsUntilLegendary(s);
+  const size = PACK_SIZE + (s.cards.collider && rng()<.05*cardLevel(s,'collider') ? 1 : 0);
+  for (let n=0;n<size;n++) {
+    const g = drawCard(s,rng,seen,modern,n===0 && remaining===1);
+    if (!g) break;
     seen.add(g.id); got.push(g);
   }
+  if (remaining && got.length) s.dryPacks = got.some(g=>premium(CARD[g.id])) ? 0 : Math.min(9,(s.dryPacks||0)+1);
   return got;
 }
 export const CARDS = [
+  ...discoveries,
   ...TABS.flatMap((t, i) => t.units.map((u, k) => { const p = person(UNIT_PEOPLE[i][k]);
     return { id: cardId(i, k), rarity: 'common', i, k, ...p, title: `${p.who} · ${u}`, desc: `Lv1: ${u} runs on its own. Each level after: x2 speed` }; })),
   ...TABS.map((t, i) => i).filter(i => i > DIRT).map((i, n) => { const [slug, who, flavor] = LOGI[n]; const p = { who, flavor, img: `logistics/${slug}.svg` };
@@ -792,12 +904,12 @@ export const isMaxed = (s, id) => cardLevel(s, id) >= MAX_CARD_LEVEL;
 export const poolSize = s => { const p = cardPool(s); return p.common.length + p.rare.length; };
 export function cardPool(s) {
   const common = CARDS.filter(c => c.rarity === 'common' && unitVisible(s, c.i, c.k) && !isMaxed(s, c.id));
-  const rare = CARDS.filter(c => c.rarity === 'rare' && tabUnlocked(s, c.i) && !isMaxed(s, c.id));
+  const rare = CARDS.filter(c => c.rarity !== 'common' && (!c.subject || s.discoveries) && tabUnlocked(s, c.i) && !isMaxed(s, c.id));
   return { common, rare };
 }
 export function openPack(s, rng = Math.random) {
   const c = packCost(s); if ((s.xp || 0) < c) return null;
-  if (!cardPool(s).common.length) return null;
+  if (!poolSize(s)) return null;
   s.xp -= c; s.packs = (s.packs || 0) + 1;
   return drawPack(s, rng, false);
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+<defs>
+  <radialGradient id="sky"><stop stop-color="#135356"/><stop offset="1" stop-color="#101427"/></radialGradient>
+  <linearGradient id="metal" x2=".4" y2="1"><stop stop-color="#d6ffe4"/><stop offset=".6" stop-color="#4ceeb8"/><stop offset="1" stop-color="#135356"/></linearGradient>
+  <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#4ceeb8" opacity=".2"/></pattern>
+</defs>
+<rect width="180" height="180" fill="url(#sky)"/>
+<rect width="150" height="150" x="15" y="15" fill="url(#grid)"/>
+<path d="M15 30V15h15m120 0h15v15m0 120v15h-15m-120 0H15v-15" fill="none" stroke="#4ceeb8" stroke-width="2"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="url(#metal)">
+<path d="m90 22 60 33v68l-60 35-60-35V55Z" stroke="#d6ffe4" stroke-width="3"/>
+<path d="m90 90 60-35v68l-60 35Z" fill="#135356" stroke="#d6ffe4" stroke-width="3"/>
+<path d="m30 55 60 35v68" fill="none" stroke="#d6ffe4" stroke-width="3"/>
+<path d="m50 44 60 34v68m-40-113 60 34v67M110 33 50 67v67m80-90L70 78v68M30 78l60 35 60-35M30 100l60 35 60-35" fill="none" stroke="#101427" stroke-width="3"/>
+<path d="m112 102 16-10v19l-16 10ZM52 72l16 9v18l-16-9Z" fill="#d6ffe4"/>
+<path d="M135 24h10v10h-10zm14 14h8v8h-8zM22 130h8v8h-8Z"/>
+</g>
+</svg>

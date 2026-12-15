@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="google-adsense-account" content="ca-pub-5573004096887368"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=76"><link rel="stylesheet" href="src/theme.css?v=77"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="google-adsense-account" content="ca-pub-5573004096887368"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=76"><link rel="stylesheet" href="src/theme.css?v=78"></head>
 <body class="th-energy">
 <header id="hdr">
   <button id="ebtn" class="th-energy" title="Go to the Energy tab"><span id="ebolt">⚡</span> <b id="eamt"></b> <small id="erate"></small></button>
@@ -18,7 +18,13 @@
 <div id="cardmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-label="Cards"><button class="modal-x off" aria-label="Close">✕</button>
   <h2>Card collection</h2>
   <button id="adpack" class="wide"></button>
-  <p class="muted">Every unit tier you reach (25, 50, 100, 200… owned) gives 1 XP: the ring turns solid gold, tap the orb (or ⭐ Claim) to collect, stacked tiers all at once. When XP reaches the pull cost the 🃏 button turns gold: click it to open 3 cards. The cost grows 7% with every pull ever made. Your first pull is always Prometheus · Campfire. Lv1 (1 copy) makes that unit run on its own (no card = tap to run); each further level (3, 6, 10… copies) doubles its speed, up to Lv20 (x524,288); maxed cards stop dropping. Logistics cards cut what a tab eats from the tab below. Cards are permanent. Frames upgrade with level: Lv5 epic, Lv10 legendary.</p>
+  <p id="packgoal"></p>
+  <div id="cardsets"></div>
+  <details class="sec"><summary><h3>How cards work</h3></summary>
+    <p>Buy 10 Campfires to unlock Prometheus. Buy 10 of any other unit to get its automation card. Claim XP from gold rings at unit milestones. Open a pack with XP using 🃏.</p>
+    <p>Common cards automate one unit. Each new level doubles its speed. Other cards change production, costs and rewards. Collect matching cards to activate a set bonus.</p>
+    <p>Cards survive Singularity. Copies level them up at 3, 6, 10… copies. Level 20 cards stop dropping.</p>
+  </details>
   <details class="sec" open><summary><h3 id="colsum"></h3></summary><div id="collection" class="cardgrid"></div></details>
   <details class="sec"><summary><h3>Card index</h3></summary><div id="cardindex"></div></details>
   <details class="sec"><summary><h3>🕘 Recent pulls</h3></summary><div id="packres" class="cardgrid"></div></details></div></div>
@@ -26,10 +32,10 @@
   <h2>☰ Settings</h2>
   <details id="legacybox" class="sec"><summary><h3>🌳 Legacy tree</h3> <span id="legacytxt" class="mult"></span></summary><div id="tree"></div></details>
   <details class="sec" open><summary><h3>♾️ Prestige / Singularity</h3></summary><p class="muted">Reset this run for Legacy. All-time Legacy multiplies all production, permanently; spend it in the Legacy tree.</p><button id="prestige" class="wide"></button></details>
-  <details class="sec"><summary><h3>🎨 Graphics</h3></summary><p class="muted">Turns off decorative motion including floaters and pulses. Defaults to your system's reduced-motion setting.</p><button id="fxbtn" class="wide"></button></details>
+  <details class="sec"><summary><h3>🎨 Graphics &amp; sound</h3></summary><p class="muted">Turns off decorative motion including floaters and pulses. Defaults to your system's reduced-motion setting.</p><button id="fxbtn" class="wide"></button><button id="soundbtn" class="wide"></button></details>
   <details class="sec"><summary><h3>📊 Stats</h3></summary><div id="stats" class="stats"></div></details>
   <details class="sec"><summary><h3>🗑️ Reset save</h3></summary><button id="reset" class="wide danger">Wipe save and start over</button></details>
   <label hidden><input type="checkbox" id="studio-opt"> Share sessions, device information, progress and reward interactions with Ananta Games and GameAnalytics to improve game balance. Uses a device identifier. Turn off here at any time. Changing this saves and reloads the game. <a href="https://www.gameanalytics.com/trust/privacy-notice" target="_blank" rel="noopener">Privacy</a></label>
   <details class="sec"><summary><h3>📺 Ads &amp; dev</h3></summary><div id="devinfo" class="muted"></div></details>
 </div></div>
-<script type="module" src="src/main.js?v=77"></script></body></html>
+<script type="module" src="src/main.js?v=78"></script></body></html>

@@ -1,5 +1,8 @@
 name: Channel builds
 on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['roblox/**', '.github/workflows/roblox.yml', '**/*.md']
   push:
     branches: [main, studio-analytics]
   release:
@@ -9,6 +12,7 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +26,7 @@ jobs:
           ITCH_H5_ADS: ${{ vars.ITCH_H5_ADS }}
           GA_WEB_SDK: ${{ github.event_name == 'release' && secrets.GA_WEB_SDK || '' }}
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: channels-${{ github.sha }}
           path: packages/

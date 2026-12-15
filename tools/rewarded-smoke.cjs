@@ -24,10 +24,14 @@ const {provider} = require(path.join(root,'release.json'));
           window.ready = config.onReady;
           window.adBreak = options => {
             window.requests++;
-            options.beforeReward(() => {});
+            let shown = false;
+            options.beforeReward(() => { shown = true; });
             window.finish = outcome => {
               if (outcome === 'skip') options.adDismissed();
-              if (outcome === 'watch') options.adViewed();
+              if (outcome === 'watch') {
+                if (!shown) throw new Error('Cannot complete a rewarded ad before showAdFn() is called');
+                options.adViewed();
+              }
               options.adBreakDone();
             };
           };`});

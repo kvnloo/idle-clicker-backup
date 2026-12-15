@@ -194,3 +194,13 @@ body.fx-low .pop,body.fx-low .row .ico.pop,body.fx-low .pane.enter,body.fx-low #
 
 #cardmodal .modal-x{position:sticky;top:0;float:right;z-index:4;min-height:32px;background:#252d35}
 @media(max-width:540px){#ftr{max-height:24dvh}.fp>button{flex:1 1 130px}#ebtn{flex:1 1 120px}#hright{gap:.18rem}#hright .icon{padding:.36rem .45rem}}
+
+/* Keep the first purchase above the sticky footer in short game embeds. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .era { min-height: 60px; padding: 6px 16px; }
+  .era small, .era p { display: none; }
+  #emult, #msbox { margin-block: 4px; }
+  #hdr { flex-wrap: nowrap; }
+  #tabs { order: 0; flex: 1 1 auto; }
+  #ebtn { flex: none; }
+}

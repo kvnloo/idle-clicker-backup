@@ -1,15 +1,26 @@
 // Rewarded-ad adapter. One interface, pluggable providers:
 //   showRewarded(placement) -> Promise<{ rewarded: boolean }>
 //   isAvailable()           -> boolean (provider ready and no ad currently showing)
-// Provider: ?ads=<name> or window.AD_PROVIDER, default 'sim' (a fake full-screen ad, no network).
-// ?ads=off disables ads entirely. Rewards and rate limits live in game.js; this file only shows ads.
-// Emits ad_start / ad_complete / ad_skip through setTracker(fn) with { pl: placement }.
-const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
-export const provider = ['localhost','127.0.0.1'].includes(globalThis.location?.hostname) ? (qs.get('ads') || 'sim') : 'off';
+// Only local QA can select a provider with a query string. Release builds pin it.
+import {config} from './studio-config.js';
+const local = ['localhost','127.0.0.1'].includes(globalThis.location?.hostname);
+const qs = new URLSearchParams(globalThis.location?.search);
+const h5Mode = local ? 'test' : config.h5Ads;
+export const provider = local ? (qs.get('ads') || 'sim')
+  : globalThis.location?.hostname === 'dirt-to-ai.fly.dev' && ['test','live'].includes(h5Mode) ? 'adsense' : 'off';
 export const SIM_SECONDS = qs.get('dev') === '1' ? 5 : 15;
 let tracker = () => {};
 export const setTracker = f => { tracker = f; };
-let busy = false, loaded = false;
+let busy = false, loaded = false, loading = false;
+export const isLoading = () => loading;
+export const isBusy = () => busy;
+function bounded(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Ad SDK timed out')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 function loadScript(src, attrs = {}) {
   return new Promise((res, rej) => {
@@ -50,9 +61,12 @@ const sim = {
 const crazygames = {
   init: async () => { await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js'); await window.CrazyGames.SDK.init(); },
   ready: () => loaded && !!(window.CrazyGames && window.CrazyGames.SDK),
-  show: () => new Promise(resolve => window.CrazyGames.SDK.ad.requestAd('rewarded', {
-    adStarted: () => {}, adFinished: () => resolve(true), adError: e => { console.warn('crazygames ad error', e); resolve(false); },
-  })),
+  show: () => new Promise((resolve, reject) => {
+    const request = window.CrazyGames.SDK.ad.requestAd('rewarded', {
+      adStarted: () => {}, adFinished: () => resolve(true), adError: reject,
+    });
+    request?.catch?.(reject);
+  }),
 };
 
 // ---- STUB: Poki SDK v2 — untested; rewardedBreak() resolves true when the reward should be given. ----
@@ -62,37 +76,55 @@ const poki = {
   show: () => window.PokiSDK.rewardedBreak().then(Boolean, () => false),
 };
 
-// ---- STUB: Google H5 Games Ads (AdSense adBreak) — untested; needs window.ADSENSE_CLIENT = 'ca-pub-…'. ----
+// Google H5. Script load alone does not mean a rewarded ad can be requested.
 const adsense = {
   init: async () => {
-    if (!window.ADSENSE_CLIENT) throw new Error('set window.ADSENSE_CLIENT to use ?ads=adsense');
-    const attrs = { 'data-ad-client': window.ADSENSE_CLIENT, crossorigin: 'anonymous' };
-    if (qs.get('dev') === '1') attrs['data-adbreak-test'] = 'on';
-    await loadScript('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(window.ADSENSE_CLIENT), attrs);
-    window.adsbygoogle = window.adsbygoogle || [];
+    const client = document.querySelector('meta[name="google-adsense-account"]')?.content;
+    if (!client) throw new Error('Missing AdSense client');
+    const attrs = { 'data-ad-client': client, crossorigin: 'anonymous' };
+    if (h5Mode !== 'live') attrs['data-adbreak-test'] = 'on';
+    window.adsbygoogle ||= [];
     window.adBreak = window.adConfig = o => window.adsbygoogle.push(o);
-    window.adConfig({ preloadAdBreaks: 'on' });
+    const ready = new Promise(resolve => window.adConfig({ preloadAdBreaks: 'on', sound: 'off', onReady: resolve }));
+    await loadScript('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client), attrs);
+    await ready;
   },
   ready: () => loaded && typeof window.adBreak === 'function',
-  // beforeReward only fires when an ad is actually available; adBreakDone always fires last.
-  show: placement => new Promise(resolve => {
-    let viewed = false;
-    window.adBreak({ type: 'reward', name: placement, beforeReward: showAdFn => showAdFn(),
-      adViewed: () => { viewed = true; }, adDismissed: () => { viewed = false; }, adBreakDone: () => resolve(viewed) });
+  show: placement => new Promise((resolve, reject) => {
+    let viewed = false, dismissed = false;
+    window.adBreak({ type: 'reward', name: placement,
+      beforeReward: show => { try { show(); } catch (e) { reject(e); } },
+      beforeAd() {}, afterAd() {},
+      adViewed: () => { viewed = true; }, adDismissed: () => { dismissed = true; },
+      adBreakDone: () => {
+        if (viewed || dismissed) resolve(viewed && !dismissed);
+        else reject(new Error('No rewarded ad available'));
+      },
+    });
   }),
 };
 
 const PROVIDERS = { sim, crazygames, poki, adsense };
 const P = PROVIDERS[provider] || null;
 if (!P && provider !== 'off') console.warn(`unknown ad provider "${provider}"; ads disabled`);
-if (P && P.init && typeof document !== 'undefined') P.init().then(() => { loaded = true; }, e => console.warn('ad provider init failed:', e));
+if (P && P.init && typeof document !== 'undefined') {
+  loading = true;
+  bounded(P.init(), 15000).then(() => { loaded = true; }, e => console.warn('ad provider init failed:', e))
+    .finally(() => { loading = false; });
+}
 
 export const isAvailable = () => !!P && !busy && P.ready();
 export async function showRewarded(placement) {
-  if (!isAvailable()) return { rewarded: false };
-  busy = true; tracker('ad_start', { pl: placement });
-  let rewarded = false;
-  try { rewarded = !!(await P.show(placement)); } catch (e) { console.error(e); } finally { busy = false; }
+  if (!isAvailable()) return { rewarded: false, unavailable: true };
+  busy = true;
+  let rewarded = false, unavailable = false;
+  try {
+    tracker('ad_start', { pl: placement });
+    rewarded = await bounded(P.show(placement), 120000) === true;
+  } catch (e) {
+    unavailable = true;
+    console.warn('Rewarded ad unavailable', e);
+  } finally { busy = false; }
   tracker(rewarded ? 'ad_complete' : 'ad_skip', { pl: placement });
-  return { rewarded };
+  return { rewarded, unavailable };
 }

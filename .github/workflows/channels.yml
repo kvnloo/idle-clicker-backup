@@ -15,10 +15,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: DATA=/tmp/d node test.mjs && node studio.test.mjs
+      - run: DATA=/tmp/d node --test test.mjs *.test.mjs
       - run: python3 tools/channels.py "$VERSION" packages
         env:
           VERSION: ${{ github.event.release.tag_name || 'v0.0.0' }}
+          ITCH_H5_ADS: ${{ vars.ITCH_H5_ADS }}
           GA_WEB_SDK: ${{ github.event_name == 'release' && secrets.GA_WEB_SDK || '' }}
       - uses: actions/upload-artifact@v4
         with:

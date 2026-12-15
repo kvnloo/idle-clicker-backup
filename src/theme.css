@@ -194,3 +194,14 @@ body.fx-low .pop,body.fx-low .row .ico.pop,body.fx-low .pane.enter,body.fx-low #
 
 #cardmodal .modal-x{position:sticky;top:0;float:right;z-index:4;min-height:32px;background:#252d35}
 @media(max-width:540px){#ftr{max-height:24dvh}.fp>button{flex:1 1 130px}#ebtn{flex:1 1 120px}#hright{gap:.18rem}#hright .icon{padding:.36rem .45rem}}
+
+.away{width:100%;font-size:clamp(.76rem,3vw,.9rem);font-variant-numeric:tabular-nums;border-collapse:collapse;color:#9ca6b9}
+.away :is(td,th){padding:.35em .16em;text-align:right;border-bottom:1px solid #ffffff12;overflow-wrap:anywhere}
+.away th:first-child{text-align:left}
+.away .earned{color:#f6f7fa}
+.away .earned td:nth-child(3){color:#82d8a4}
+.away .earned td:nth-child(4){color:#ffca71;font-weight:700}
+#double-ad:not(:disabled),#adpack:not(:disabled){background:linear-gradient(#794cdb,#512ea6);border:1px solid #a283ec;color:white}
+@media(max-height:530px){.modal:has(.away){padding:.6rem 1rem}.away :is(td,th){padding-block:.12em}.modal:has(.away) p{margin:.25rem}}
+
+.ad-notice{top:1rem;bottom:auto;pointer-events:none}

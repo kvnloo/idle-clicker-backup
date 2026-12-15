@@ -1,4 +1,4 @@
-import sys, subprocess, zipfile, re, json, hashlib
+import os, sys, subprocess, zipfile, re, json, hashlib
 from pathlib import Path
 from studio_config import build
 version, dest = sys.argv[1:]
@@ -11,21 +11,18 @@ for channel in ['itch','fly','crazy-basic','crazy-full']:
     full = channel == 'crazy-full'
     provider = 'crazygames' if full else 'off'
     ads = f'export const provider = "{provider}";\n'
-    if channel == 'itch':
-        provider = 'adsense'
+    if full or channel == 'itch':
         src = Path('src/ads.js').read_text()
-        ads = '''export const provider = 'adsense';
-window.ADSENSE_CLIENT = 'ca-pub-5573004096887368';
-'''
+        if channel == 'itch':
+            provider = 'adsense'
+            mode = 'live' if os.environ.get('ITCH_H5_ADS') == 'live' else 'test'
+            ads = f"export const provider = 'adsense';\nconst h5Mode = '{mode}';\n"
         ads += src[src.index('let tracker'):src.index("// ---- 'sim'")]
-        ads += src[src.index('const adsense ='):src.index('const PROVIDERS')].replace("if (qs.get('dev') === '1') ", '')
-        ads += 'const P = adsense;\n'+src[src.index('if (P && P.init'):]
-        ads = ads.replace('window.ADSENSE_CLIENT =', 'if (typeof window !== "undefined") window.ADSENSE_CLIENT =')
-    elif not full:
-        ads += 'export const setTracker=()=>{}, isAvailable=()=>false, showRewarded=async()=>({rewarded:false});'
+        end = '// ---- STUB: Poki' if full else 'const PROVIDERS'
+        ads += src[src.index(f'const {provider} ='):src.index(end)]
+        ads += f'const P = {provider};\n' + src[src.index('if (P && P.init'):]
     else:
-        src = Path('src/ads.js').read_text()
-        ads += src[src.index('let tracker'):src.index("// ---- 'sim'")]+src[src.index('// ---- CrazyGames'):src.index('// ---- STUB: Poki')]+ 'const P = crazygames;\n'+src[src.index('if (P && P.init'):]
+        ads += 'export const setTracker=()=>{}, isAvailable=()=>false, isLoading=()=>false, isBusy=()=>false, showRewarded=async()=>({rewarded:false});'
     subprocess.run(['node','--input-type=module'],input=ads+f'\nif(provider!=="{provider}" || isAvailable()) throw Error();',text=True,check=True)
     path = out/f'{channel}-{version}.zip'
     with zipfile.ZipFile(path,'w') as z:

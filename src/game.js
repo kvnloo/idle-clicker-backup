@@ -464,12 +464,12 @@ function settle(s) {
 export function catchUp(s, now = Date.now()) {
   let dt = Math.max(0, Math.min((now - (+s.t || now)) / 1000, (8 + 4 * treeLvl(s, 'offline')) * 3600));
   const max = Math.max(1, dt / 5000); // at most ~5,000 steps so a long absence doesn't freeze page load
-  const sec = dt, e0 = s.earned[ENERGY];
+  const sec = dt, before = s.earned.slice();
   while (dt > 0) { const step = Math.min(dt, max); tick(s, step); dt -= step; }
   s.t = now;
-  const gain = fix(s.earned[ENERGY].sub(e0));
-  s.offline = sec >= OFFLINE_AD_MIN && gain.gt(0) ? { sec, gain } : null; // welcome-back offer (not saved)
-  return { sec, gain };
+  const gains = s.earned.map((value, i) => fix(value.sub(before[i])));
+  s.offline = sec >= OFFLINE_AD_MIN && gains.some(x => x.gt(0)) ? { sec, gains } : null; // welcome-back offer (not saved)
+  return { sec, gain: gains[ENERGY] };
 }
 
 // ---- rewarded ads: rewards + limits only (the ad SDK adapter is src/ads.js) -------------------------
@@ -493,10 +493,16 @@ export function droneReward(s, kind) {
 export const adCooldown = (s, now = Date.now()) => Math.max(0, Math.min(AD_GAP_MS, (s.lastAd || 0) + AD_GAP_MS - now));
 export const adReady = (s, now = Date.now()) => adCooldown(s, now) === 0;
 export function markAd(s, now = Date.now()) { if (!adReady(s, now)) return false; s.lastAd = now; return true; }
-// Welcome back: watching an ad adds 2x the offline ⚡ gain (x3 total). Either choice clears the offer.
+// Match gross production once, including resources consumed by downstream units.
 export function claimOffline(s, watched) {
-  const o = s.offline; s.offline = null; if (!o || !watched) return ZERO;
-  const extra = o.gain.mul(2); s.cur[ENERGY] = s.cur[ENERGY].add(extra); s.earned[ENERGY] = s.earned[ENERGY].add(extra); return extra;
+  const offer = s.offline;
+  s.offline = null;
+  if (!offer || !watched) return ZERO;
+  offer.gains.forEach((amount, i) => {
+    s.cur[i] = s.cur[i].add(amount);
+    s.earned[i] = s.earned[i].add(amount);
+  });
+  return offer.gains[ENERGY];
 }
 // AI Research card: one free breakthrough per FREE_RESEARCH_MS.
 export const freeResearchLeft = (s, now = Date.now()) => Math.max(0, Math.min(FREE_RESEARCH_MS, (s.freeResearchAt || 0) + FREE_RESEARCH_MS - now));

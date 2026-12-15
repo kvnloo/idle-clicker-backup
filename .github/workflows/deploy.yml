@@ -10,9 +10,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: DATA=/tmp/d node test.mjs && node studio.test.mjs
+      - run: DATA=/tmp/d node --test test.mjs *.test.mjs
       - run: python3 tools/studio_config.py
         env:
+          FLY_H5_ADS: ${{ vars.FLY_H5_ADS }}
           GA_WEB_SDK: ${{ secrets.GA_WEB_SDK }}
       - name: smoke-check page files
         run: |

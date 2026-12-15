@@ -1,5 +1,5 @@
-import * as G from './game.js?v=51';
-import * as Ads from './ads.js?v=52';
+import * as G from './game.js?v=52';
+import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
@@ -130,7 +130,12 @@ function revealCards(got) {
   const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
 }
 $('claimall').onclick = act(() => G.claimAllXP(s));
-$('adpack').onclick = () => watchAd('pack', () => { G.adPack(s); });
+$('adpack').onclick = () => watchAd('pack', () => {
+  const got = G.adPack(s);
+  pullsShown = s.pulls.length;
+  closeModal($('cardmodal'));
+  revealCards(got);
+});
 // frame grade: the card's rarity (common / rare logistics) until it levels up: Lv5 epic, Lv10 legendary (visual only)
 const grade = (c, L) => (L >= 10 ? 'legendary' : L >= 5 ? 'epic' : c.rarity);
 const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = grade(c, L);
@@ -282,7 +287,7 @@ const TUTORIAL = [
 ];
 let tutEl = null, tutTarget = null;
 function tutorial() {
-  if (tutDone.__skip) return hideTut();
+  if (document.querySelector('.modal-bg:not([hidden])') || tutDone.__skip) return hideTut();
   for (const t of TUTORIAL) if (!tutDone[t.id] && t.done && t.done()) { tutDone[t.id] = 1; tutSave(); }
   const step = TUTORIAL.find(t => !tutDone[t.id] && t.when());
   if (!step || (step.tab != null && tab !== step.tab)) return hideTut();
@@ -323,8 +328,9 @@ function renderInner() {
   // rewarded ads: 📺 Boost button + active drone buff
   const now = Date.now(), avail = Ads.isAvailable(), adCd = G.adCooldown(s, now), bl = G.adBoostLeft(s), dl = G.droneLeft(s);
   const ab = $('adboost'); ab.style.display = Ads.provider === 'off' ? 'none' : '';
-  ab.innerHTML = `📺 Boost x2` + (bl > 0 ? ` <small>${clock(bl)}</small>` : ' <small>+4h</small>') + (avail && adCd ? ` <small>· ${Math.ceil(adCd / 1000)}s</small>` : '');
-  ab.title = 'Watch an ad: x2 all production for 4h (stacks to 12h)';
+  ab.innerHTML = `📺 Watch ad · 2×` + (bl > 0 ? ` <small>${clock(bl)}</small>` : ' <small>+4h</small>') + (avail && adCd ? ` <small>· ${Math.ceil(adCd / 1000)}s</small>` : '');
+  ab.title = 'Watch ad · 2× production for 4h';
+  if (!avail) ab.textContent = adStatus();
   ab.disabled = !avail || adCd > 0 || bl > G.AD_BOOST_CAP - 60;
   if (!ab.disabled) offerOnce('boost');
   $('dronebuff').textContent = dl > 0 ? `🛸 Drone x${s.droneMult} production · ${clock(dl)}` : '';
@@ -378,7 +384,18 @@ function renderInner() {
   pullToasts();
   const tp = G.totalPending(s); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
   $('adpack').style.display = Ads.provider === 'off' ? 'none' : '';
-  $('adpack').disabled = !adOk() || !G.poolSize(s); $('adpack').textContent = !G.poolSize(s) ? '📺 Every card in reach is maxed' : adOk() ? `📺 Watch an ad: free pack (${G.PACK_SIZE} cards)` : `📺 Ad pack in ${Math.ceil(G.adCooldown(s) / 1000)}s`;
+  const pack = $('adpack');
+  if (!$('cardmodal').hidden && Ads.provider !== 'off') {
+    pack.disabled = !adOk() || !G.poolSize(s);
+    pack.textContent = !G.poolSize(s) ? 'Every card in reach is maxed' : adStatus() || '📺 Watch ad for a card pack';
+    if (!pack.disabled) offerOnce('pack');
+  }
+  const double = $('double-ad');
+  if (double) {
+    double.disabled = !adOk();
+    double.textContent = adStatus() || '📺 Watch ad to double';
+    if (!double.disabled) offerOnce('offline');
+  }
   const rp = G.readyPulls(s), xpf = Math.min(1, (s.xp || 0) / G.pullCost(s));
   $('xpn').textContent = rp ? `${rp} card${rp > 1 ? 's' : ''} ready!` : `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
   $('cardsbtn').classList.toggle('ready', rp > 0); $('cardsbtn').style.setProperty('--xp', (100 * xpf).toFixed(1) + '%');
@@ -485,12 +502,34 @@ function renderInner() {
 const offered = new Set(); // persistent buttons count one offer per session
 function offerOnce(pl) { if (!offered.has(pl)) { offered.add(pl); track('ad_offer', { pl }); } }
 const adOk = () => Ads.isAvailable() && G.adReady(s);
+function adStatus() {
+  if (Ads.isLoading() || Ads.isBusy()) return 'Loading ad…';
+  if (!Ads.isAvailable()) return 'Ad unavailable';
+  const seconds = Math.ceil(G.adCooldown(s) / 1000);
+  return seconds ? `📺 ${seconds}s` : '';
+}
 async function watchAd(pl, reward) {
-  if (!adOk() || !G.markAd(s)) return false; // global limit: 1 ad per minute
+  if (!adOk()) return false;
   save();
-  const { rewarded } = await Ads.showRewarded(pl);
-  if (rewarded) reward();
-  render(); save(); return rewarded;
+  const state = s;
+  const blocker = el('div', { className: 'modal-bg', textContent: 'Loading ad…' }, document.body);
+  const result = Ads.showRewarded(pl);
+  render();
+  const { rewarded, unavailable } = await result.finally(() => {
+    blocker.remove();
+    last = performance.now();
+  });
+  if (state !== s) return false;
+  if (rewarded) {
+    G.markAd(s);
+    reward();
+  } else {
+    const notice = el('div', { className: 'ctoast ad-notice', textContent: unavailable ? 'Ad unavailable' : 'Ad skipped' }, document.body);
+    setTimeout(() => notice.remove(), 2500);
+  }
+  render(); save();
+  if (document.hidden) away = true;
+  return rewarded;
 }
 $('adboost').onclick = () => watchAd('boost', () => G.addAdBoost(s));
 // small modal; resolves with the clicked button's key, or null for ✕ / Escape
@@ -500,24 +539,41 @@ function dialog(html, buttons) {
     bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><button class="modal-x off" aria-label="Close">✕</button>${html}<div class="modal-btns"></div></div>`;
     const esc = e => { if (e.key === 'Escape') done(null); };
     const done = k => { removeEventListener('keydown', esc); bg.remove(); resolve(k); };
-    for (const b of buttons) { const el = document.createElement('button'); el.textContent = b.label; el.disabled = !!b.disabled; el.onclick = () => done(b.key); bg.querySelector('.modal-btns').appendChild(el); }
+    for (const b of buttons) { const el = document.createElement('button'); if (b.id) el.id = b.id; el.textContent = b.label; el.disabled = !!b.disabled; el.onclick = () => done(b.key); bg.querySelector('.modal-btns').appendChild(el); }
     bg.querySelector('.modal-x').onclick = () => done(null);
     addEventListener('keydown', esc); document.body.appendChild(bg);
   });
 }
-// (a) welcome back after >= 2 min away: Collect, or watch an ad for x3
+// The base earnings are already in the wallet. Keep the offer on a skip or no-fill.
+const awayAmount = x => x.lt(1e6) ? Math.floor(x.toNumber()+1e-9).toLocaleString('en-US') : fmt(x);
+function awaySummary(offer) {
+  const ads = Ads.provider !== 'off';
+  const rows = offer.gains.map((gain, i) => {
+    const t = G.TABS[i];
+    return `<tr class="${gain.gt(0) ? 'earned' : ''}"><th scope="row">${t.icon} ${t.cur}</th><td>${awayAmount(gain)}</td>` +
+      (ads ? `<td>+${awayAmount(gain)}</td><td>${awayAmount(gain.mul(2))}</td>` : '') + '</tr>';
+  }).join('');
+  return `<h2>Welcome back!</h2><p>You earned · ${clock(offer.sec)}</p>
+    <table class="away"><thead><tr><th></th><th>Keep</th>${ads ? '<th>+ Ad</th><th>2×</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
+}
 async function welcomeBack() {
-  const o = s.offline; if (!o) return;
-  const can = adOk(); if (can) track('ad_offer', { pl: 'offline' });
-  const k = await dialog(`<h2>Welcome back!</h2><p>While you were away (${clock(o.sec)}) you produced <b>${fmt(o.gain)} ⚡</b>.</p>`,
-    [{ key: 'collect', label: 'Collect' }, ...(can ? [{ key: 'ad', label: `📺 Watch ad: collect x3 (+${fmt(o.gain.mul(2))} ⚡)` }] : [])]);
-  if (!(k === 'ad' && await watchAd('offline', () => G.claimOffline(s, true)))) G.claimOffline(s, false);
+  const offer = s.offline;
+  if (!offer) return;
+  const ads = Ads.provider !== 'off';
+  while (s.offline === offer) {
+    const choice = await dialog(`<div id="away-summary">${awaySummary(offer)}</div>`, [
+      { key: 'collect', label: 'Keep' },
+      ...(ads ? [{ key: 'ad', id: 'double-ad', label: adStatus() || '📺 Watch ad to double', disabled: !adOk() }] : []),
+    ]);
+    if (choice !== 'ad') { G.claimOffline(s, false); break; }
+    if (await watchAd('offline', () => G.claimOffline(s, true))) break;
+  }
   render(); save();
 }
 // (b) energy drone: drifts across every 3–5 min (10–20s with ?dev=1), stays ~15s
 const scheduleDrone = () => setTimeout(spawnDrone, (DEV ? 10 + Math.random() * 10 : 180 + Math.random() * 120) * 1000);
 function spawnDrone() {
-  if (document.querySelector('.modal-bg:not([hidden])') || document.visibilityState !== 'visible') return scheduleDrone();
+  if (Ads.isBusy() || document.querySelector('.modal-bg:not([hidden])') || document.visibilityState !== 'visible') return scheduleDrone();
   const d = document.createElement('button'); d.className = 'drone'; d.title = 'Catch the energy drone!'; d.innerHTML = '<span>⚡</span>';
   d.style.top = (12 + Math.random() * 50) + 'vh';
   d.onclick = () => { d.remove(); droneChoice(); };
@@ -535,10 +591,39 @@ async function droneChoice() {
   render(); save(); scheduleDrone();
 }
 
-let last = performance.now();
-setInterval(() => { const n = performance.now(); try { G.tick(s, (n - last) / 1000); } catch (e) { console.error(e); } last = n; render(); }, 100);
-setInterval(save, 5000);
-window.addEventListener('beforeunload', save);
+let last = performance.now(), away = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (Ads.isBusy() || away) return;
+    save();
+    away = true;
+  } else if (away) {
+    away = false;
+    last = performance.now();
+    const pending = s.offline;
+    G.catchUp(s);
+    if (pending) {
+      if (s.offline) {
+        pending.sec += s.offline.sec;
+        pending.gains = pending.gains.map((gain, i) => gain.add(s.offline.gains[i]));
+        $('away-summary').innerHTML = awaySummary(pending);
+      }
+      s.offline = pending;
+    } else welcomeBack();
+    save();
+    render();
+  }
+});
+setInterval(() => {
+  if (away || Ads.isBusy()) return;
+  const n = performance.now();
+  try { G.tick(s, (n - last) / 1000); } catch (e) { console.error(e); }
+  last = n;
+  render();
+}, 100);
+const saveVisible = () => { if (!away) save(); };
+setInterval(saveVisible, 5000);
+window.addEventListener('beforeunload', saveVisible);
 window.__game = { G, Ads, get s() { return s; }, setTab: x => { tab = x; render(); } };
 render();
 welcomeBack(); scheduleDrone();

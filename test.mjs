@@ -216,7 +216,7 @@ const O = NS(); O.units[E][0] = D(1); O.cur[E] = D(0); O.t = Date.now() - 100e3;
 O.t = Date.now() - 48 * 3600e3; const before = O.cur[E]; G.catchUp(O); eq(O.cur[E].sub(before), 8 * 3600, 'capped at 8h');
 console.log('offline ok');
 
-// ---- rewarded ads: boost timer + stacking cap, drone, offline x3, research freebie, global rate limit ----
+// ---- rewarded ads: boost timer + stacking cap, drone, offline x2, research freebie, global rate limit ----
 const AB = NS(); AB.units[E][0] = D(10); const r0 = G.energyRate(AB);
 assert.ok(G.addAdBoost(AB)); assert.equal(G.adBoostLeft(AB), 4 * 3600); eq(G.energyRate(AB), r0.mul(2), 'boost x2');
 AB.units[DIRT][0] = D(1); AB.tabSeen[DIRT] = true; eq(G.unitMult(AB, DIRT, 0), 2, 'boost hits every tab');
@@ -230,10 +230,10 @@ assert.equal(G.adBoostLeft(G.load({ ...JSON.parse(G.serialize(AB)), adEnd: 1e12 
 const DR = NS(); DR.units[E][0] = D(1); assert.ok(G.droneReward(DR, 'free')); eq(G.energyRate(DR), 2); G.tick(DR, 61); eq(G.energyRate(DR), 1, 'free drone: 1 min');
 G.droneReward(DR, 'ad'); eq(G.energyRate(DR), 5); G.droneReward(DR, 'free'); eq(G.energyRate(DR), 5, 'free does not downgrade'); assert.equal(G.droneLeft(DR), 600);
 G.addAdBoost(DR); eq(G.energyRate(DR), 10, 'drone x boost stack'); assert.ok(!G.droneReward(DR, 'bogus'));
-// offline: x3 total when watched; offline catch-up uses up the boost
+// offline: x2 total when watched; offline catch-up uses up the boost
 const OF = NS(); OF.units[E][0] = D(1); OF.cur[E] = D(0); OF.t = Date.now() - 100e3; G.catchUp(OF); assert.equal(OF.offline, null, 'under 2 min: no offer');
 OF.cur[E] = D(0); OF.t = Date.now() - 600e3; const res = G.catchUp(OF); assert.ok(OF.offline && Math.abs(OF.offline.sec - 600) < 2); eq(res.gain, 600, 'offline gain', 0.01);
-const c1 = OF.cur[E]; eq(G.claimOffline(OF, true), res.gain.mul(2)); eq(OF.cur[E], c1.add(res.gain.mul(2)), 'collect x3 = +2x on top'); eq(OF.cur[E], 1800, 'x3 total', 0.01);
+const c1 = OF.cur[E]; eq(G.claimOffline(OF, true), res.gain); eq(OF.cur[E], c1.add(res.gain), 'collect x2 = +1x on top'); eq(OF.cur[E], 1200, 'x2 total', 0.01);
 eq(G.claimOffline(OF, true), 0, 'cannot claim twice'); assert.ok(!G.serialize({ ...OF, offline: { sec: 1, gain: D(1) } }).includes('"offline"'), 'offer not saved');
 const OF2 = NS(); OF2.units[E][0] = D(1); OF2.cur[E] = D(0); OF2.t = Date.now() - 600e3; G.catchUp(OF2); eq(G.claimOffline(OF2, false), 0); eq(OF2.cur[E], 600, 'plain collect', 0.01); assert.equal(OF2.offline, null);
 const OB = NS(); OB.units[E][0] = D(1); OB.cur[E] = D(0); OB.adEnd = 1000; OB.t = Date.now() - 3000e3; G.catchUp(OB); eq(OB.cur[E], 1000 * 2 + 2000, 'offline respects remaining boost', 0.01); assert.equal(G.adBoostLeft(OB), 0);

@@ -161,3 +161,51 @@ test('production illustrations animate and respect reduced effects',async()=>{
   assert.equal(await p.evaluate(()=>document.querySelector('.panorama').getAnimations({subtree:true}).length),0);
   await p.close();
 });
+
+test('each non-Energy tab spawns its own workers and equipment when bought',async()=>{
+  const p=await game();
+  for(let i=1;i<8;i++){
+    const counts=await p.evaluate(i=>{
+      const {G,s,setTab}=__game;
+      s.tabSeen.fill(true);s.cur[0]=G.D('1e100');setTab(i);
+      const count=()=>document.querySelectorAll('.panorama .worker').length;
+      const before=count();
+      G.buy(s,i,0,1);setTab(i);
+      const first=count();
+      G.buy(s,i,0,9);G.buy(s,i,1);setTab(i);
+      return [before,first,count(),document.querySelectorAll('.panorama .equipment').length,
+        document.querySelector('.panorama').dataset.tab];
+    },i);
+    assert.deepEqual(counts,[0,1,3,1,String(i)]);
+  }
+  await p.close();
+});
+test('Dirt keeps its own scene after Space opens, including on reload',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {G,s}=__game;s.cur[0]=G.D('1e100');s.tabSeen.fill(true);
+    G.buy(s,1,0,1);localStorage.setItem('dirt-to-ai-v9',G.serialize(s));
+  });
+  await p.reload();
+  await p.evaluate(()=>__game.setTab(1));
+  assert.equal(await p.locator('.panorama .shovel').count(),1);
+  assert.equal(await p.locator('.panorama .orbit').count(),0);
+  await p.close();
+});
+test('production advances between ticks and a manual bar stops after one cycle',async()=>{
+  const p=await game();
+  await p.tap('#b0_0');
+  await p.tap('#cy0_0');
+  const samples=await p.evaluate(async()=>{
+    const fill=document.getElementById('cyf0_0'),widths=[];
+    for(let i=0;i<15;i++){
+      await new Promise(requestAnimationFrame);
+      widths.push(Math.round(fill.getBoundingClientRect().width));
+    }
+    return widths;
+  });
+  assert.ok(new Set(samples).size>8,samples.join(','));
+  await p.waitForFunction(()=>!__game.s.run[0][0]);
+  assert.equal(await p.locator('#cyf0_0').evaluate(el=>el.getBoundingClientRect().width),0);
+  await p.close();
+});

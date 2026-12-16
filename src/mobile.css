@@ -122,3 +122,15 @@ body.fx-low :is(.panorama,.ie) * { animation:none }
   .toast.achievement .tb { display:inline; margin-left:6px; font-size:.76rem }
   .toast.achievement :is(.td,.tt) { display:none }
 }
+
+.row .cyc > span { width:100%; transform-origin:left center; transform:scaleX(0) }
+.row .cyc em { font-variant-numeric:tabular-nums }
+body:not(.fx-low) .buy .pb > span { transition:width 100ms linear }
+.worker .swing { transform-origin:0px -23px; animation:dig 1.25s ease-in-out var(--delay) infinite }
+.worker .nod { animation:nod 1.25s ease-in-out var(--delay) infinite }
+.worker .chips { animation:scatter 1.25s ease-out var(--delay) infinite }
+.conveyor { animation:belt 2.5s linear infinite }
+@keyframes dig { 0%,100% { transform:rotate(-69deg) } 55%,70% { transform:rotate(5deg) } }
+@keyframes nod { 55%,70% { transform:translate(2px,2px) } }
+@keyframes scatter { 0%,52%,100% { opacity:0 } 54% { opacity:1 } 94% { transform:translate(12px,-19px);opacity:0 } }
+@keyframes belt { to { transform:translateX(-80px) } }

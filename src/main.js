@@ -1,4 +1,4 @@
-import { illustratedUnit, showWorld } from './world.js';
+import { illustratedUnit, showWorld } from './world.js?v=2';
 import * as G from './game.js?v=55';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
@@ -81,7 +81,15 @@ function costBtn(btn, label, cost, have, perSec) {
   cost = G.D(cost); have = G.D(have); perSec = G.D(perSec);
   const ok = have.gte(cost), pct = cost.gt(0) ? Math.min(100, 100 * have.div(cost).toNumber()) : 100;
   const t = ok ? '' : perSec.gt(0) ? ' ' + clock(cost.sub(have).div(perSec).toNumber()) : '';
-  btn.innerHTML = `${ok ? label : "Can't buy: " + label}<span class="pb"><span style="width:${pct}%"></span><em>${Math.floor(pct)}%${t}</em></span>`;
+  // Keep the progress element in place so consecutive purchases can interpolate.
+  if (!btn.lastElementChild?.classList.contains('pb')) {
+    btn.innerHTML = '<span class="pb"><span></span><em></em></span>';
+    btn.prepend(document.createTextNode(''));
+  }
+  btn.firstChild.data = ok ? label : "Can't buy: " + label;
+  const bar = btn.lastElementChild;
+  bar.firstChild.style.width = pct + '%';
+  bar.lastChild.textContent = Math.floor(pct) + '%' + t;
   btn.disabled = !ok;
 }
 const save = () => { s.t = Date.now(); localStorage.setItem(KEY, G.serialize(s)); }; // Decimals -> strings
@@ -424,7 +432,22 @@ function tutorial() {
   tutEl.querySelector('.tut-arrow').style.left = Math.max(12, Math.min(w - 24, r.left + r.width / 2 - left - 8)) + 'px';
 }
 function hideTut() { if (tutEl) { tutEl.remove(); tutEl = null; } if (tutTarget) { tutTarget.classList.remove('tut-hl'); tutTarget = null; } }
+// The economy still settles at 10 Hz. Paint only visible, running bars between
+// ticks. A manual cycle fills once, while automated cycles wrap without rewinding.
+const movingBars = [];
+let frame = null;
+function animateBars() {
+  frame = null;
+  if (!movingBars.length || document.hidden || Ads.isBusy()) return;
+  const elapsed = (performance.now() - last) / 1000;
+  for (const {fill, progress, seconds, auto} of movingBars) {
+    const phase = progress + elapsed / seconds;
+    fill.style.transform = `scaleX(${auto ? phase % 1 : Math.min(1, phase)})`;
+  }
+  frame = requestAnimationFrame(animateBars);
+}
 function renderInner() {
+  movingBars.length = 0;
   while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); const a = G.ACHIEVEMENTS.find(x => x.id === id); if (a) { toast(a); track('ach', { id }); } }
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }
   if (!G.tabUnlocked(s, tab)) tab = 0;
@@ -553,7 +576,7 @@ function renderInner() {
   }
 
   // ---- pane: the current tab ----
-  showWorld($('pane'+i).querySelector('.era'), s);
+  showWorld($('pane'+i).querySelector('.era'), s, i);
   if (i === G.ENERGY) {
     const P = G.energyParts(s);
     const parts = [P.milestones.gt(1) && `🏁 Milestones x${fmt(P.milestones)}`, P.upgrades.gt(1) && `🔌 Energy upgrades x${fmt(P.upgrades)}`, P.research.gt(1) && `🔬 Research x${fmt(P.research)}`, P.surge.gt(1) && `⚡ Surge x5`].filter(Boolean);
@@ -605,10 +628,18 @@ function renderInner() {
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
       const manualIdle = has && !G.isRunning(s, i, k);
       $('c' + id).classList.toggle('manual', has && !G.isAuto(s, i, k)); $('c' + id).classList.toggle('idle', manualIdle);
-      if (!has) { f.style.width = '0%'; tx.textContent = `${secs(cyc)} cycle`; }
-      else if (manualIdle) { f.style.width = '0%'; tx.textContent = `▶ Tap to run: +${fmt(per)} ${what} in ${secs(cyc)} (get the card to automate)`; }
-      else if (cyc < 0.5) { f.style.width = '100%'; tx.textContent = `+${fmt(G.ratePerSec(s, i, k, mult))} ${what}/s`; }
-      else { const p = s.prog[i][k] || 0; f.style.width = (100 * p).toFixed(1) + '%'; tx.textContent = `+${fmt(per)} ${what} in ${secs(cyc * (1 - p))}`; }
+      const progress = s.prog[i][k] || 0;
+      if (has && !manualIdle && cyc >= .5 && !fxLow() && !Ads.isBusy()) {
+        movingBars.push({fill:f, progress, seconds:cyc, auto:G.isAuto(s,i,k)});
+        if (frame === null) frame = requestAnimationFrame(animateBars);
+      } else {
+        const value = !has || manualIdle ? 0 : cyc < .5 ? 1 : progress;
+        f.style.transform = `scaleX(${value})`;
+      }
+      if (!has) { tx.textContent = `${secs(cyc)} cycle`; }
+      else if (manualIdle) { tx.textContent = `▶ Tap to run: +${fmt(per)} ${what} in ${secs(cyc)} (get the card to automate)`; }
+      else if (cyc < 0.5) { tx.textContent = `+${fmt(G.ratePerSec(s, i, k, mult))} ${what}/s`; }
+      else { tx.textContent = `+${fmt(per)} ${what} in ${secs(cyc * (1 - progress))}`; }
       // juice: "+X" when a cycle completes (rate floaters for sub-0.5s cycles), glow pulse on a new tier
       const fx = FX[id] ||= { p: s.prog[i][k] || 0, tl, at: now - Math.random() * 1400, run: has && !manualIdle };
       if (tl > fx.tl) pulse(card, 'tierup'); fx.tl = tl;

@@ -414,7 +414,7 @@ function G.poolSize(s) local p=G.cardPool(s); return #p.common+#p.rare end
 local function filtered(a,p) local out={}; for _,v in ipairs(a) do if p(v) then table.insert(out,v) end end; return out end
 local function drawCard(s,rng,seen,modern)
  rng=rng or math.random; local id
- if modern and count(s.cards)==0 then id=G.FIRST_CARD
+ if modern and (s.cards[G.FIRST_CARD] or 0)==0 then id=G.FIRST_CARD
  else
   local pool=G.cardPool(s); local common,rare=pool.common,pool.rare
   local uc=filtered(common,function(c) return not seen[c.id] end); local ur=filtered(rare,function(c) return not seen[c.id] end)

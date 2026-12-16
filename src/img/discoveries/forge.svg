@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+<defs>
+  <radialGradient id="sky"><stop stop-color="#803235"/><stop offset="1" stop-color="#101427"/></radialGradient>
+  <linearGradient id="metal" x2=".4" y2="1"><stop stop-color="#ffd890"/><stop offset=".6" stop-color="#f87853"/><stop offset="1" stop-color="#803235"/></linearGradient>
+  <pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#f87853" opacity=".2"/></pattern>
+</defs>
+<rect width="180" height="180" fill="url(#sky)"/>
+<rect width="150" height="150" x="15" y="15" fill="url(#grid)"/>
+<path d="M15 30V15h15m120 0h15v15m0 120v15h-15m-120 0H15v-15" fill="none" stroke="#f87853" stroke-width="2"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="url(#metal)">
+<path d="M39 80C26 59 66 52 59 28q20 9 16 27 18-13 11-37 39 17 29 48 16-8 15-24 23 22 3 38Z"/>
+<path d="M74 80q-8-10 24-34-5 17 11 34Z" fill="#ffd890"/>
+<path d="M20 88h42v-6h89v24h-25q-25 11 5 33v9H55v-9q29-19 8-30-30 0-43-21Z" stroke="#f87853"/>
+<path d="M68 89h77M62 141h63" stroke="#ffd890" stroke-width="4"/>
+<path d="M32 45l-5-7m112-8 4-6M52 26l-3-5" stroke="#f87853" stroke-width="4"/>
+</g>
+</svg>

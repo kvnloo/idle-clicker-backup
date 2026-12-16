@@ -105,13 +105,18 @@ const {provider} = require(path.join(root,'release.json'));
       const pack=page.locator('#adpack');
       assert.ok(await pack.isDisabled());
       await page.evaluate(()=>{__game.s.lastAd=0});
+      // Returning players may have earned cards from achievements during catch-up.
+      const before = await page.evaluate(()=>({
+        pulls: __game.s.pulls?.length || 0,
+        copies: Object.values(__game.s.cards).reduce((a,b)=>a+b,0)
+      }));
       await pack.tap();
       await page.evaluate(()=>finish('watch'));
       await page.locator('.reveal').waitFor();
-      assert.deepEqual(await page.evaluate(()=>[__game.s.pulls.length,__game.s.xp,__game.s.pullsTotal]),[3,0,0]);
+      assert.deepEqual(await page.evaluate(()=>[__game.s.pulls.length,__game.s.xp,__game.s.pullsTotal]),[before.pulls+3,0,0]);
       await page.reload();
       assert.equal(await double.count(),0);
-      assert.ok(await page.evaluate(()=>Object.values(__game.s.cards).reduce((a,b)=>a+b,0)===11));
+      assert.equal(await page.evaluate(()=>Object.values(__game.s.cards).reduce((a,b)=>a+b,0)),before.copies+3);
     }
     // A tab can be backgrounded and resumed repeatedly without a page reload.
     await page.evaluate(()=>{

@@ -1,4 +1,4 @@
-import * as G from './game.js?v=52';
+import * as G from './game.js?v=54';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
@@ -112,7 +112,7 @@ function toast(a) {
 // ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
 $('ebtn').onclick = () => { tab = G.ENERGY; render(); };
 $('ebolt').innerHTML = BOLT;
-G.TABS.forEach((t, i) => { el('button', { className: 'tab th-' + t.id, id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } else if (G.canUnlock(s, i)) { const got = G.unlockTab(s, i); tab = i; save(); render(); showPack(got, `${G.TABS[i].icon} ${G.TABS[i].cur} unlocked!`); } } }, $('tabs')); });
+G.TABS.forEach((t, i) => { el('button', { className: 'tab th-' + t.id, id: 'tab' + i, onclick: () => { if (G.tabUnlocked(s, i)) { tab = i; render(); } else if (G.canUnlock(s, i)) { const got = G.unlockTab(s, i); tab = i; save(); render(); if (got) revealCards(got, `${G.TABS[i].icon} ${G.TABS[i].cur} unlocked!`); } } }, $('tabs')); });
 // popups: close with ✕, Escape or a click on the backdrop
 const openModal = id => { $(id).hidden = false; render(); };
 const closeModal = m => { m.hidden = true; };
@@ -120,45 +120,82 @@ for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.que
 addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
 $('trophy').onclick = () => openModal('achmodal');
 $('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); pullsShown = (s.pulls || []).length; save(); render(); revealCards(got); } else openModal('cardmodal'); };
+// The game starts silent. Play one brief chord per pack, based on the highest rarity.
+const tones = { common: 330, rare: 392, legendary: 494, epic: 587, mythic: 784 };
+let audio, sounds = localStorage.getItem('dta-sounds') === 'on';
+function showSoundSetting() {
+  $('soundbtn').textContent = `Card sounds: ${sounds ? 'ON' : 'OFF'}`;
+  $('soundbtn').setAttribute('aria-pressed', String(sounds));
+}
+$('soundbtn').onclick = () => {
+  sounds = !sounds;
+  localStorage.setItem('dta-sounds', sounds ? 'on' : 'off');
+  showSoundSetting();
+};
+showSoundSetting();
+function chime(got) {
+  if (!sounds || !got.length || !window.AudioContext || document.hidden || fxLow()) return;
+  try {
+    audio ||= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const peak = Math.max(...got.map(g => tones[G.CARD[g.id].rarity]));
+    for (const [i, hz] of [330, peak * 1.5].entries()) {
+      const tone = audio.createOscillator(), gain = audio.createGain(), at = audio.currentTime + i * .12;
+      tone.frequency.value = hz;
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(.05, at + .01);
+      gain.gain.exponentialRampToValueAtTime(.0001, at + .34);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(at); tone.stop(at + .35);
+    }
+  } catch { /* Audio is optional in embedded browsers. */ }
+}
 // Show the cards together, merging copies only when a batch repeats an ID.
-function revealCards(got) {
-  // merge duplicates: one card face per id with xN, keeping the highest level reached
+function revealCards(got, title) {
+  if (!got.length && !title) return;
+  hideTut();
+  chime(got);
   const by = new Map(); for (const g of got) { const o = by.get(g.id); by.set(g.id, o ? { ...g, n: o.n + 1, up: o.up || g.up } : { ...g, n: 1 }); }
   const total = got.length; got = [...by.values()];
   const bg = el('div', { className: 'modal-bg reveal' }, document.body);
-  bg.innerHTML = `<div class="modal"><h2>🃏 ${total} new card${total > 1 ? 's' : ''}!</h2><div class="flipgrid">${got.map(g => `<div class="flip"><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
-  const close = () => bg.remove(); bg.querySelector('button').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pull-title"><h2 id="pull-title">${title || `🃏 ${total} new card${total > 1 ? 's' : ''}!`}</h2><div class="flipgrid">${got.map((g, i) => `<div class="flip" style="--delay:${Math.min(i, 4) * 90}ms"><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
+  const done = bg.querySelector('button');
+  const close = () => { bg.remove(); removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc);
+  done.onclick = close;
+  done.focus({ preventScroll: true });
+  bg.onclick = e => { if (e.target === bg) close(); };
 }
 $('claimall').onclick = act(() => G.claimAllXP(s));
-$('adpack').onclick = () => watchAd('pack', () => {
+$('adpack').onclick = () => G.poolSize(s) && watchAd('pack', () => {
   const got = G.adPack(s);
-  pullsShown = s.pulls.length;
+  if (!got.length) return;
+  pullsShown = (s.pulls || []).length;
   closeModal($('cardmodal'));
   revealCards(got);
 });
-// frame grade: the card's rarity (common / rare logistics) until it levels up: Lv5 epic, Lv10 legendary (visual only)
-const grade = (c, L) => (L >= 10 ? 'legendary' : L >= 5 ? 'epic' : c.rarity);
-const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = grade(c, L);
-  const t = G.TABS[c.i], subject = c.rarity === 'rare' ? `${t.cur} Logistics` : t.units[c.k];
+const cardSubject = c => c.subject || (c.rarity === 'common' ? G.TABS[c.i].units[c.k] : `${G.TABS[c.i].cur} Logistics`);
+const cardHtml = (id, extra = '') => { const c = G.CARD[id], L = G.cardLevel(s, id), n = (s.cards && s.cards[id]) || 0, g = c.rarity;
+  const t = G.TABS[c.i], subject = cardSubject(c);
   return `<article class="gcard th-${t.id} ${c.rarity} g-${g}${extra}">
     <div class="frame"><img src="src/img/${c.img}" alt="" width="180" height="180"></div>
     <div class="card-meta"><span>${t.cur}</span><span>${g}</span></div>
     <b>${c.who}</b>${c.epithet ? `<small class="ep">${c.epithet}</small>` : ''}
     <strong class="card-subject">${subject}</strong><small class="ef">${c.desc}</small>
-    <small class="flav">${c.flavor}</small><div class="card-progress"><span>Lv ${L}</span><span>${n}/${G.copiesFor(L + 1)} copies</span></div>
+    ${c.flavor ? `<small class="flav">${c.flavor}</small>` : ''}<div class="card-progress"><span>Lv ${L}</span><span>${G.isMaxed(s, id) ? 'MAX' : `${n}/${G.copiesFor(L + 1)} copies`}</span></div>
   </article>`; };
-const showPack = (got, title) => got && dialog(`<h2>${title}</h2><div class="cardgrid">${got.map(g => cardHtml(g.id, g.up ? ' up' : '')).join('')}</div>${got.some(g => g.up) ? '<p class="mult">⬆ Level up!</p>' : ''}`, [{ key: 'ok', label: 'Nice' }]);
 // card index: every card, grouped by tab, with person -> unit and owned level
 function cardIndex() {
   return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
-    return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Person</th><th>Card for</th><th>Type</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
-      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" alt="" loading="lazy" width="36" height="36"></td><td>${c.who}${c.epithet ? `<br><small class="ep">${c.epithet}</small>` : ''}</td><td>${c.rarity === 'rare' ? t.cur + ' Logistics' : t.units[c.k]}</td><td>${c.rarity === 'rare' ? '🚚 rare' : 'common'}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
+    return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Card</th><th>Effect</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
+      return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" alt="" loading="lazy" width="36" height="36"></td><td>${c.who}<br><small class="ep">${c.rarity}</small></td><td>${c.desc}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
 let pullsShown = 0;
 function pullToasts() {
   const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }
   const fresh = p.slice(pullsShown); pullsShown = p.length;
   for (const g of fresh.slice(-5)) { const c = G.CARD[g.id], t = el('div', { className: 'ctoast' }, document.body);
-    t.innerHTML = `<img src="src/img/${c.img}"><div><b>🃏 ${c.who}</b><br><small>${c.rarity === 'rare' ? G.TABS[c.i].cur + ' Logistics' : G.TABS[c.i].units[c.k]} · Lv${g.level}${g.up ? (g.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small></div>`;
+    t.innerHTML = `<img src="src/img/${c.img}"><div><b>🃏 ${c.who}</b><br><small>${cardSubject(c)} · Lv${g.level}${g.up ? (g.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small></div>`;
     setTimeout(() => t.remove(), 4000); }
   if (fresh.length > 5) { const t = el('div', { className: 'ctoast' }, document.body); t.textContent = `+${fresh.length - 5} more cards`; setTimeout(() => t.remove(), 4000); }
 }
@@ -249,10 +286,10 @@ function themeTo(i) {
   clearFloaters(); // a hidden pane never fires animationend, so its floaters would leak
   if (!first && !fxLow()) pulse($('pane' + i), 'enter');
 }
-function floater(row, text) {
+function floater(row, text, critical = false) {
   if (floaters >= 14 || fxLow() || document.hidden) return;
   floaters++;
-  const f = el('span', { className: 'fl', textContent: text }, row);
+  const f = el('span', { className: critical ? 'fl critical' : 'fl', textContent: text }, row);
   f.style.setProperty('--x', (50 + Math.random() * 34).toFixed(1) + '%');
   f.addEventListener('animationend', () => { f.remove(); floaters--; }, { once: true });
 }
@@ -271,9 +308,9 @@ const TUTORIAL = [
   { id: 'tier', sel: firstClaim, when: () => G.totalPending(s) > 0, done: () => (s.xp || 0) > 0 || (s.pullsTotal || 0) > 0,
     text: '⭐ The ring around a unit fills as you own more (25, 50, 100…). <b>Gold ring = a new tier: tap the orb to claim XP.</b>' },
   { id: 'pull', sel: () => $('cardsbtn'), when: () => G.readyPulls(s) > 0, done: () => (s.pullsTotal || 0) > 0,
-    text: '🃏 Enough XP for a card pull! <b>Click here to open 3 cards.</b>' },
+    text: '🃏 Enough XP for a card pull! <b>Click here to open your pack.</b>' },
   { id: 'cards', sel: () => $('cardsbtn'), when: () => anyCard(), ack: true,
-    text: '⚙️ Each card is a person tied to one unit. <b>1 copy = that unit runs on its own.</b> More copies level it up: every level doubles its speed. Click 🃏 any time to see every card and who it belongs to.' },
+    text: '⚙️ <b>Common cards automate units.</b> Each level doubles their speed. Tap 🃏 to explore card effects and set bonuses.' },
   { id: 'tab', sel: () => $('tab' + G.nextTab(s)), when: () => G.nextTab(s) > 0 && G.nextTab(s) < G.SPACE && G.canUnlock(s, G.nextTab(s)), done: () => s.tabSeen[1],
     text: '🔓 You can afford a new resource! <b>Click the glowing tab</b> to unlock it (it comes with a card).' },
   { id: 'chain', sel: () => $('tab2'), when: () => s.tabSeen[2], ack: true,
@@ -382,7 +419,7 @@ function renderInner() {
 
   // ---- popups (only drawn while open) ----
   pullToasts();
-  const tp = G.totalPending(s); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
+  const tp = G.xpReward(s, G.totalPending(s)); $('claimall').hidden = !tp; $('claimall').textContent = `⭐ Claim ${tp} XP`;
   $('adpack').style.display = Ads.provider === 'off' ? 'none' : '';
   const pack = $('adpack');
   if (!$('cardmodal').hidden && Ads.provider !== 'off') {
@@ -397,13 +434,22 @@ function renderInner() {
     if (!double.disabled) offerOnce('offline');
   }
   const rp = G.readyPulls(s), xpf = Math.min(1, (s.xp || 0) / G.pullCost(s));
-  $('xpn').textContent = rp ? `${rp} card${rp > 1 ? 's' : ''} ready!` : `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
+  $('xpn').textContent = rp ? `${rp} pack${rp > 1 ? 's' : ''} ready!` : `${Math.floor(s.xp || 0)}/${G.pullCost(s)} XP`;
   $('cardsbtn').classList.toggle('ready', rp > 0); $('cardsbtn').style.setProperty('--xp', (100 * xpf).toFixed(1) + '%');
   if (!$('cardmodal').hidden) {
-    if ($('cardindex').dataset.k !== JSON.stringify(s.cards)) { $('cardindex').dataset.k = JSON.stringify(s.cards); $('cardindex').innerHTML = cardIndex(); }
+    const remaining = G.packsUntilLegendary(s);
+    $('packgoal').hidden = remaining == null;
+    if (remaining != null) $('packgoal').textContent = remaining === 1 ? 'Legendary or Mythic guaranteed next pack' : `Legendary or Mythic within ${remaining} packs`;
+    const key = JSON.stringify(s.cards);
+    if ($('collection').dataset.k !== key) {
+      $('collection').dataset.k = key;
+      $('cardindex').innerHTML = cardIndex();
+      $('collection').innerHTML = G.CARDS.filter(c => s.cards[c.id]).map(c => cardHtml(c.id)).join('');
+      $('cardsets').innerHTML = G.cardSets(s).map(set =>
+        `<div class="${set.owned === set.total ? 'complete' : ''}"><b>${set.name} · ${set.owned}/${set.total}</b> ${set.desc}</div>`).join('');
+    }
     const pk = (s.pulls || []).length; if ($('packres').dataset.k !== String(pk)) { $('packres').dataset.k = pk; $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }
-    const own = G.CARDS.filter(c => s.cards[c.id]); $('colsum').textContent = `Collection ${own.length}/${G.CARDS.length} · XP ${Math.floor(s.xp || 0)}/${G.pullCost(s)} to next pull · ${s.pullsTotal || 0} pulls so far`;
-    const key = JSON.stringify(s.cards); if ($('collection').dataset.k !== key) { $('collection').dataset.k = key; $('collection').innerHTML = own.map(c => cardHtml(c.id)).join(''); }
+    $('colsum').textContent = `Collection ${Object.keys(s.cards).length}/${G.CARDS.length} · XP ${Math.floor(s.xp || 0)}/${G.pullCost(s)} to next pull · ${s.pullsTotal || 0} pulls so far`;
   }
   if (!$('achmodal').hidden) {
     $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toNumber().toFixed(2)} all production)`;
@@ -418,7 +464,7 @@ function renderInner() {
     $('prestige').disabled = pg.lt(1);
     $('prestige').textContent = pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : `♾️ Singularity: first Legacy at 10T ⚡ or 10K Intelligence made this run (now ${fmt(G.D(s.earned[G.ENERGY]))} ⚡)`;
     const units = s.units.flat().reduce((a, b) => a.add(b.floor()), G.D(0));
-    $('stats').innerHTML = [['Time this run', clock(s.clock || 0)], ['⚡ made this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(eRate)], ['Units owned', fmt(units)],
+    $('stats').innerHTML = [['Time this run', clock(s.clock || 0)], ['Offline limit', G.offlineHours(s) + 'h'], ['⚡ made this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(eRate)], ['Units owned', fmt(units)],
       ['Tabs unlocked', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0],
       ['Achievements', `${achGot}/${G.ACHIEVEMENTS.length}`], ['Singularities', s.prestiges || 0], ['All-time Legacy', fmt(s.legacyTotal)]]
       .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
@@ -440,9 +486,11 @@ function renderInner() {
       const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
       return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : seen ? ICON[m.i] : '🔒'} ${seen ? m.name : '???'}</b>: ${seen ? m.desc : 'Locked'}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : '🔒 Locked'}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
-    const src = G.chainSrc(i), need = src >= 0 ? ` · each uses ${G.CHAIN_IN} ${G.TABS[src].cur}${G.isStarved(s, i) ? ` — ⚠️ short on ${G.TABS[src].cur}, output capped` : ''}` : '';
+    const src = G.chainSrc(i), need = src >= 0 ? ` · each uses ${+G.chainIn(s, i).toPrecision(3)} ${G.TABS[src].cur}${G.isStarved(s, i) ? ` — ⚠️ short on ${G.TABS[src].cur}, output capped` : ''}` : '';
     $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s)${need}`;
   }
+  const chance = G.critChance(s, i), critical = G.takeCritical(s);
+  if (chance > 0) $('intro' + i).textContent += ` ✦ ${+(100 * chance).toFixed(2)}% chance of ${G.critPower(s, i)}× ${t.cur}`;
   const mine = G.breakthroughsFor(s, i);
   $('bonus' + i).innerHTML = mine.length ? `<details><summary>⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab</summary><ul>${mine.slice(-8).reverse().map(b => `<li>#${b.n}: ${b.text}</li>`).join('')}</ul></details>` : '';
   if (i === G.AI) { $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join(''); }
@@ -461,14 +509,15 @@ function renderInner() {
       $('cy' + id).style.display = $('m' + id).style.display = 'none';
     } else {
       $('cy' + id).style.display = $('m' + id).style.display = '';
-      const mult = G.unitMult(s, i, k), lvl = G.speedLevel(s, i, k), cyc = G.cycleTime(s, i, k), per = s.units[i][k].mul(mult);
+      const P = G.rateParts(s, i, k), mult = G.unitMult(s, i, k), cyc = G.cycleTime(s, i, k);
+      const per = s.units[i][k].mul(mult).div(P.critical), speed = 2 ** G.speedLevel(s, i, k) * G.speedFactor(s);
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
-      $('d' + id).textContent = `${cl ? `🃏 Lv${cl}${cl >= 1 ? ' auto' : ''}${lvl ? ` · ⏩ x${fmt(G.Decimal.pow(2, lvl))}` : ''} · ` : ''}Tier ${tl}${G.pendingXP(s, i, k) ? ` · ⭐ tap orb: +${G.pendingXP(s, i, k)} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`;
-      const px = G.pendingXP(s, i, k), ring = $('r' + id);
+      const px = G.xpReward(s, G.pendingXP(s, i, k)), ring = $('r' + id);
+      $('d' + id).textContent = cl ? `🃏 Lv${cl} auto${speed > 1 ? ` · ⏩ x${fmt(speed)}` : ''} · Tier ${tl}${px ? ` · ⭐ tap orb: +${px} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`
+        : `${s.bought[i][k]}/10 bought · Unlock ${G.CARD[G.cardId(i, k)].who}${px ? ' · ⭐ Claim XP' : ''}`;
       ring.style.setProperty('--p', px ? '100%' : (100 * G.tierProgress(s, i, k)).toFixed(1) + '%'); ring.classList.toggle('claim', px > 0);
-      ring.title = px ? `Tap to claim ${px} XP` : '';
-      const P = G.rateParts(s, i, k);
-      const parts = [P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, Ads.provider !== 'off' && P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
+      ring.title = px ? `Tap to claim ${px} XP` : $('d' + id).textContent;
+      const parts = [P.discovery.gt(1) && `Cards x${fmt(P.discovery)}`, P.critical.gt(1) && `✦ Critical average x${fmt(P.critical)}`, P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, Ads.provider !== 'off' && P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);
       $('m' + id).textContent = mult.gt(1) ? `x${fmt(mult)}` : ''; $('m' + id).title = parts.join(' · ');
       // progress bar over the cycle; under 0.5s it would flicker, so show a solid bar with the rate instead
       const f = $('cyf' + id), tx = $('cyt' + id), has = s.units[i][k].gt(0);
@@ -482,7 +531,8 @@ function renderInner() {
       const fx = FX[id] ||= { p: s.prog[i][k] || 0, tl, at: now - Math.random() * 1400, run: has && !manualIdle };
       if (tl > fx.tl) pulse(card, 'tierup'); fx.tl = tl;
       const running = has && !manualIdle, p = s.prog[i][k] || 0;
-      if (running && cyc >= 0.5 && p + 0.25 < fx.p) floater(card, `+${fmt(per)}`);
+      if (k === 0 && critical?.i === i) floater(card, `✦ CRITICAL +${fmt(critical.amount)} ${t.icon}`, true);
+      else if (running && cyc >= 0.5 && p + 0.25 < fx.p) floater(card, `+${fmt(per)}`);
       else if (running && cyc < 0.5 && now - fx.at > 1400) { fx.at = now; floater(card, `+${fmt(G.ratePerSec(s, i, k, mult))}/s`); }
       else if (fx.run && !running && has) floater(card, `+${fmt(per)}`); // a tapped (manual) cycle just finished
       fx.p = p; fx.run = running;
@@ -553,7 +603,7 @@ function awaySummary(offer) {
     return `<tr class="${gain.gt(0) ? 'earned' : ''}"><th scope="row">${t.icon} ${t.cur}</th><td>${awayAmount(gain)}</td>` +
       (ads ? `<td>+${awayAmount(gain)}</td><td>${awayAmount(gain.mul(2))}</td>` : '') + '</tr>';
   }).join('');
-  return `<h2>Welcome back!</h2><p>You earned · ${clock(offer.sec)}</p>
+  return `<h2>Welcome back!</h2><p>You earned · ${clock(offer.sec)} · ${G.offlineHours(s)}h limit</p>
     <table class="away"><thead><tr><th></th><th>Keep</th>${ads ? '<th>+ Ad</th><th>2×</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 async function welcomeBack() {

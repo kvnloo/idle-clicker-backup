@@ -868,7 +868,7 @@ function founder(s,i,k) {
 const premium = c => c.rarity==='legendary' || c.rarity==='mythic';
 export const packsUntilLegendary = s => cardPool(s).rare.some(premium) ? 10-(s.dryPacks||0) : null;
 function drawCard(s,rng,seen,modern,guarantee=false) {
-  if (modern && !Object.keys(s.cards).length) return grantCard(s,FIRST_CARD);
+  if (modern && !guarantee && !s.cards[FIRST_CARD]) return grantCard(s,FIRST_CARD);
   const {common,rare} = cardPool(s);
   const pool = [...common,...rare];
   const unused = pool.filter(c=>!seen.has(c.id));

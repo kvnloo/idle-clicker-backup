@@ -1,5 +1,5 @@
 import { illustratedUnit, showWorld } from './world.js?v=2';
-import * as G from './game.js?v=56';
+import * as G from './game.js?v=57';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';

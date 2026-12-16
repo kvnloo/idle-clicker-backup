@@ -34,3 +34,10 @@ The ENG-3406 prestige fixtures run the frozen reference with tab retention
 (`fresh.tabSeen = s.tabSeen.map((_,i)=>tabUnlocked(s,i))` before `applyHeadStart(fresh)`).
 Neither reference scenario has purchases. Tests in `tests/rebuild.luau` cover
 purchased generators, automatic cycles, timer limits, sensors and rejoining.
+
+ENG-3412 grants the first automation card at ten whole units owned. Check after
+a purchase, after each production cascade, and when loading a save. Production
+leaves purchase prices alone. The frozen JS reference includes these same
+three checks. For each era, the high-ownership fixture checks automation on
+load and a separate one-unit fixture checks manual cycles. The manual UI
+fixture starts at nine Campfires to exercise the ownership label.

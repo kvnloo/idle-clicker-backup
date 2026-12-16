@@ -1,0 +1,32 @@
+local G=require('../core')
+local function check(name,fn)
+ local ok,reason=pcall(fn)
+ print(name,ok,reason)
+ return ok
+end
+local bought=check('buy',function()
+ local s=G.newState();s.cur[1]=G.D(1e5)
+ G.buy(s,1,1,9);assert(not G.isAuto(s,1,1))
+ G.buy(s,1,1,1);assert(s.cards.c0_0==1)
+end)
+local generated=check('produce',function()
+ for i=1,8 do for k=1,11 do
+  local s=G.newState();s.tabSeen=table.create(8,true);s.noAch=true
+  s.units[i][k]=G.D(9);s.units[i][k+1]=G.D(1)
+  local cost=G.unitCost(s,i,k)
+  G.startCycle(s,i,k+1);G.tick(s,G.cycleTime(s,i,k+1)+.01)
+  assert(G.isAuto(s,i,k) and s.bought[i][k]==0 and cost:eq(G.unitCost(s,i,k)))
+  assert(s.earned[i]:eq(0))
+  G.tick(s,1);assert(s.cards[G.cardId(i,k)]==1)
+ end end
+end)
+local loaded=check('load',function()
+ local s=G.newState();s.units[1][1]=G.D(10);s.units[1][2]=G.D(9.99)
+ assert(G.load(G.serialize(s)).cards.c0_0==1)
+end)
+local kept=check('preserve',function()
+ local s=G.newState();s.cards.c0_0=3;s.units[1][1]=G.D(10);s.units[1][2]=G.D(9.99)
+ local t=G.load(G.serialize(s))
+ assert(t.cards.c0_0==3 and not G.isAuto(t,1,2))
+end)
+assert(bought and generated and loaded and kept)

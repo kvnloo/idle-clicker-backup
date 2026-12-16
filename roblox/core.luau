@@ -62,12 +62,21 @@ function G.maxAfford(s,i,k,money)
  while G.costN(s,i,k,n+1):lte(money) do n+=1 end
  return n
 end
+local function founder(s,i,k)
+ if s.units[i][k]:lt(10) then return end
+ local id=G.cardId(i,k)
+ if (s.cards[id] or 0)>0 then return end
+ s.cards[id]=1
+ s.pulls=s.pulls or {}
+ table.insert(s.pulls,{id=id,up=true,level=1})
+ if #s.pulls>200 then table.remove(s.pulls,1) end
+end
 function G.buy(s,i,k,want)
  if not G.canBuy(s,i,k) then return 0 end
  local mx=G.maxAfford(s,i,k); want=want or 1
  local n=if want==math.huge then mx else math.min(math.floor(tonumber(want) or 0),mx)
  if n<=0 then return 0 end
- s.cur[1]=fix(s.cur[1]:sub(G.costN(s,i,k,n))); s.bought[i][k]+=n; s.units[i][k]=s.units[i][k]:add(n); return n
+ s.cur[1]=fix(s.cur[1]:sub(G.costN(s,i,k,n))); s.bought[i][k]+=n; s.units[i][k]=s.units[i][k]:add(n); founder(s,i,k); return n
 end
 function G.chainIn(s,i) return 2*.8^G.cardLevel(s,'l'..(i-1)) end
 function G.chainSrc(i) return if i>2 and i<=8 then i-1 else -1 end
@@ -320,6 +329,8 @@ local function produce(s,i,dt)
    s.cur[i]=s.cur[i]:add(made); s.earned[i]=s.earned[i]:add(made)
   else s.units[i][k-1]=s.units[i][k-1]:add(out) end
  end
+ -- Start new automation on the next step, after this cascade.
+ for k=1,11 do founder(s,i,k) end
 end
 function G.autoBuyOnce(s,i)
  local budget=s.cur[1]:mul(.1)
@@ -462,7 +473,9 @@ function G.load(raw)
  s.pw=cleanLevels(raw.pw,defs); s.sensor=arr(raw.sensor,boolean); s.sensorOn=arr(raw.sensorOn,boolean)
  for i=1,8 do s.sensorOn[i]=s.sensorOn[i] and s.sensor[i] end
  s.sensorAcc=math.min(1,num(raw.sensorAcc)); s.tierSeen=rows(raw.tierSeen,int,0); s.xp=num(raw.xp); s.packs=int(raw.packs); s.pullsTotal=int(raw.pullsTotal); s.run=rows(raw.run,boolean,false)
- s.cards=cleanLevels(raw.cards,G.CARDS); s.power=math.min(num(raw.power),G.powerCap(s)); s.clock=num(raw.clock); s.t=num(raw.t,G.now())
+ s.cards=cleanLevels(raw.cards,G.CARDS)
+ for i=1,8 do for k=1,12 do founder(s,i,k) end end
+ s.power=math.min(num(raw.power),G.powerCap(s)); s.clock=num(raw.clock); s.t=num(raw.t,G.now())
  s.buffs=cleanTimers(raw.buffs,{'surge','fork'}); s.cd=cleanTimers(raw.cd,{'surge','fork','overclock','drill'})
  s.abilitiesUsed=int(raw.abilitiesUsed); s.headApplied=boolean(raw.headApplied); s.history={}
  for _,v in ipairs(obj(raw.history)) do if type(v)=='string' and #s.history<50 then table.insert(s.history,string.sub(v,1,1000)) end end

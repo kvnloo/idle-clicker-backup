@@ -378,7 +378,7 @@ const tot = s => s.units.flat().reduce((a, b) => a.add(b), ZERO);
 const own = (i, k, n = 1) => s => s.units[i][k].gte(n);
 export const ACHIEVEMENTS = [
   ['firstSpark','First Spark','Generate 250 Energy to unlock First Spark',s=>s.earned[ENERGY].gte(250),'spark'],
-  ['firekeeper', 'Keeper of the Flame', 'Buy 10 Campfires to unlock Prometheus', s => s.bought[0][0]>=10],
+  ['firekeeper', 'Keeper of the Flame', 'Own 10 Campfires to unlock Prometheus', s => s.units[0][0].gte(10)],
   ['campfire', '🔥 First Flame', 'Build a Campfire', own(ENERGY, 0)],
   ['wheel', '🌊 Going With the Flow', 'Build a Water Wheel', own(ENERGY, 1)],
   ['coal', '🏭 Industrial Revolution', 'Build a Coal Plant', own(ENERGY, 2)],
@@ -490,6 +490,8 @@ function produce(s, i, dt, rng) {
     }
     else s.units[i][k - 1] = s.units[i][k - 1].add(out);
   }
+  // Award after the cascade so a new card cannot automate elapsed time retroactively.
+  for (let k=0;k<TIERS-1;k++) founder(s,i,k);
 }
 function settle(s) {
   for (let j = 0; j < NT; j++) { s.cur[j] = fix(s.cur[j]); s.earned[j] = fix(s.earned[j]); }
@@ -858,9 +860,10 @@ function grantCard(s,id,record=true) {
   return g;
 }
 function founder(s,i,k) {
-  if (s.bought[i][k]>=10) s.discoveries=true;
+  if (s.units[i][k].lt(10)) return;
+  s.discoveries=true;
   const id = cardId(i,k);
-  if (s.bought[i][k]>=10 && !s.cards[id]) grantCard(s,id);
+  if (!s.cards[id]) grantCard(s,id);
 }
 const premium = c => c.rarity==='legendary' || c.rarity==='mythic';
 export const packsUntilLegendary = s => cardPool(s).rare.some(premium) ? 10-(s.dryPacks||0) : null;

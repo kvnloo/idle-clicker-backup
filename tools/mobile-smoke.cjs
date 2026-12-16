@@ -92,3 +92,19 @@ test('a delayed native click after touch release buys exactly once',async()=>{
   });
   assert.equal(count,1);
 });
+test('a second touch outside the pane cancels resource navigation',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    __game.s.tabSeen[1]=true;
+    const pane=document.querySelector('#panes'), header=document.querySelector('#hdr');
+    const touch=(identifier,target,clientX)=>new Touch({identifier,target,clientX,clientY:180});
+    const first=touch(1,pane,300), second=touch(2,header,50);
+    const fire=(target,type,touches,changed)=>target.dispatchEvent(
+      new TouchEvent(type,{bubbles:true,touches,changedTouches:[changed]}));
+    fire(pane,'touchstart',[first],first);
+    fire(header,'touchstart',[first,second],second);
+    fire(header,'touchend',[first],second);
+    fire(pane,'touchend',[],touch(1,pane,70));
+  });
+  assert.ok(await p.locator('#pane0').isVisible());
+});

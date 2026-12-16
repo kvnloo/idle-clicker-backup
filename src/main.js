@@ -246,9 +246,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape') setPowers(false); });
 // switches resources. Never invoke a locked tab's purchase handler.
 const panes = $('panes');
 let origin;
-panes.addEventListener('touchstart', e => {
-  origin = compact.matches && e.touches.length === 1 && !e.target.closest('input') ? e.touches[0] : null;
-}, { passive:true });
+// A second finger can land outside the pane and must still cancel the swipe.
+document.addEventListener('touchstart', e => {
+  origin = compact.matches && e.touches.length === 1 && panes.contains(e.target)
+    && !e.target.closest('input') ? e.touches[0] : null;
+}, { capture:true, passive:true });
 panes.addEventListener('touchcancel', () => { origin = null; });
 panes.addEventListener('touchend', e => {
   const start = origin;

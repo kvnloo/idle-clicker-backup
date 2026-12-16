@@ -18,7 +18,7 @@ test('standalone game offers installable icons and offline navigation', () => {
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)], [n,n]);
   }
 });
-function worker() {
+function worker(fetch=async()=>{throw Error('offline')}) {
   const events = {}, origin = 'https://example.test';
   const cached = new Map(), deleted = [];
   const cache = {
@@ -32,7 +32,7 @@ function worker() {
       keys:async()=>['unrelated', 'dirt-to-ai-shell-old'],
       delete:async key=>deleted.push(key),
     },
-    fetch:async()=>{throw Error('offline')},
+    fetch,
   });
   return { events, cached, origin, deleted };
 }
@@ -59,4 +59,16 @@ test('versioned modules work offline and the worker bypasses unrelated requests'
   assert.equal(await lookup('/src/main.js?v=123'),'/src/main.js');
   for(const path of ['/stats?key=abc','/unknown','https://other.test/src/main.js']) assert.equal(await lookup(path),undefined);
   assert.equal(await lookup('/src/main.js','POST'),undefined);
+});
+for (const status of [200,404,500,503]) test('shell response for HTTP '+status,async()=>{
+  const network = {status};
+  const {events,cached,origin}=worker(async()=>network);
+  const navigate=()=>{
+    let response;
+    events.fetch({request:{url:origin+'/index.html',method:'GET'},respondWith:p=>{response=p}});
+    return response;
+  };
+  assert.equal(await navigate(),network);
+  cached.set('/',true);
+  assert.equal(await navigate(),status>=500 ? '/' : network);
 });

@@ -21,9 +21,13 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || !paths.has(path)) return;
 
   // Check the server first so a returning player picks up a release immediately.
-  event.respondWith(fetch(request).catch(async error => {
-    const cached = await (await caches.open(current)).match(path);
-    if (!cached) throw error;
-    return cached;
-  }));
+  const cached = async () => (await caches.open(current)).match(path);
+  event.respondWith(fetch(request).then(
+    async response => response.status >= 500 ? (await cached()) ?? response : response,
+    async error => {
+      const fallback = await cached();
+      if (!fallback) throw error;
+      return fallback;
+    }
+  ));
 });

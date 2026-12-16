@@ -1,5 +1,5 @@
 import { illustratedUnit, showWorld } from './world.js?v=2';
-import * as G from './game.js?v=57';
+import * as G from './game.js?v=58';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
@@ -130,8 +130,19 @@ const openModal = id => { $(id).hidden = false; render(); };
 const closeModal = m => { m.hidden = true; };
 for (const id of ['achmodal', 'setmodal', 'cardmodal']) { const m = $(id); m.querySelector('.modal-x').onclick = () => closeModal(m); m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); }
 addEventListener('keydown', e => { if (e.key === 'Escape') for (const m of document.querySelectorAll('#achmodal, #setmodal, #cardmodal')) closeModal(m); });
+const achievementTiles = G.ACHIEVEMENTS.map(a => {
+  const tile = el('div', { className: 'ach' }, $('achpanel'));
+  const card = G.CARD[a.reward || (a.id === 'firekeeper' ? 'c0_0' : '')];
+  if (card) el('img', { src: 'src/img/' + card.img, alt: '' }, tile);
+  const title = el('b', {}, tile);
+  el('small', { textContent: a.desc }, tile);
+  if (!a.test.target) return { a, tile, title };
+  const meter = el('progress', { max: a.test.target, value: 0 }, tile);
+  meter.setAttribute('aria-label', a.name);
+  return { a, tile, title, meter, count: el('small', { className: 'goal-count' }, tile) };
+});
 $('trophy').onclick = () => openModal('achmodal');
-$('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); pullsShown = (s.pulls || []).length; save(); render(); revealCards(got); } else openModal('cardmodal'); };
+$('cardsbtn').onclick = () => { if (G.readyPulls(s)) { const got = G.openPulls(s); lastPull = s.pulls?.at(-1); save(); render(); revealCards(got); } else openModal('cardmodal'); };
 // The game starts silent. Play one brief chord per pack, based on the highest rarity.
 const tones = { common: 330, rare: 392, legendary: 494, epic: 587, mythic: 784 };
 let audio, sounds = localStorage.getItem('dta-sounds') === 'on';
@@ -206,7 +217,7 @@ $('claimall').onclick = act(() => G.claimAllXP(s));
 $('adpack').onclick = () => G.poolSize(s) && watchAd('pack', () => {
   const got = G.adPack(s);
   if (!got.length) return;
-  pullsShown = (s.pulls || []).length;
+  lastPull = s.pulls?.at(-1);
   closeModal($('cardmodal'));
   revealCards(got);
 });
@@ -225,10 +236,13 @@ function cardIndex() {
   return G.TABS.map((t, i) => { const cs = G.CARDS.filter(c => c.i === i);
     return `<h4>${t.icon} ${t.cur}</h4><table class="cidx"><tr><th></th><th>Card</th><th>Effect</th><th>Owned</th></tr>${cs.map(c => { const L = G.cardLevel(s, c.id), n = s.cards[c.id] || 0;
       return `<tr class="${n ? 'own' : ''}"><td><img src="src/img/${c.img}" alt="" loading="lazy" width="36" height="36"></td><td>${c.who}<br><small class="ep">${c.rarity}</small></td><td>${c.desc}</td><td>${n ? `Lv${L} (${n})${c.rarity === 'common' ? ' · auto' : ''}` : '—'}</td></tr>`; }).join('')}</table>`; }).join(''); }
-let pullsShown = 0;
+let lastPull, recentPull = null;
 function pullToasts() {
-  const p = s.pulls || []; if (p.length <= pullsShown) { pullsShown = Math.min(pullsShown, p.length); return; }
-  const fresh = p.slice(pullsShown); pullsShown = p.length;
+  // History shifts at 200 entries, so length alone cannot identify new cards.
+  const p = s.pulls || [], latest = p.at(-1);
+  if (latest === lastPull) return;
+  const fresh = p.slice(p.lastIndexOf(lastPull) + 1);
+  lastPull = latest;
   for (const g of fresh.slice(-5)) { const c = G.CARD[g.id], t = el('div', { className: 'ctoast' }, document.body);
     t.innerHTML = `<img src="src/img/${c.img}"><div><b>🃏 ${c.who}</b><br><small>${cardSubject(c)} · Lv${g.level}${g.up ? (g.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small></div>`;
     setTimeout(() => t.remove(), 4000); }
@@ -237,7 +251,19 @@ function pullToasts() {
 $('menu').onclick = () => openModal('setmodal');
 
 // ---- settings popup: Legacy tree, Singularity, stats, reset ----
-$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Reset this run for +${fmt(g)} Legacy? Keep cards, XP, unlocked tabs and sensors. Restart with one of each generator type you bought. They run automatically and faster.`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
+$('prestige').onclick = () => {
+  const g = G.prestigeGain(s);
+  if (g.lt(1) || !confirm(`Reset this run for +${fmt(g)} Legacy? Keep cards, XP, unlocked tabs and sensors. Restart with one of each generator type you bought. They run automatically and faster.`)) return;
+  G.claimAllXP(s);
+  G.prestige(s);
+  track('prestige', { n: s.prestiges });
+  closeModal($('setmodal'));
+  setPowers(false);
+  tab = 0;
+  scrollTo(0, 0);
+  save();
+  render();
+};
 el('button', { id: 'treeall', className: 'wide', textContent: '⬆ Buy all affordable Legacy upgrades (cheapest first)', onclick: act(() => G.buyAllTree(s)) }, $('tree'));
 for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', onclick: act(() => G.buyTree(s, n.id)) }, $('tree'));
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
@@ -605,12 +631,22 @@ function renderInner() {
       $('cardsets').innerHTML = G.cardSets(s).map(set =>
         `<div class="${set.owned === set.total ? 'complete' : ''}"><b>${set.name} · ${set.owned}/${set.total}</b> ${set.desc}</div>`).join('');
     }
-    const pk = (s.pulls || []).length; if ($('packres').dataset.k !== String(pk)) { $('packres').dataset.k = pk; $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }
+    if (recentPull !== s.pulls?.at(-1)) { recentPull = s.pulls?.at(-1); $('packres').innerHTML = (s.pulls || []).slice(-12).reverse().map(g => cardHtml(g.id, g.up ? ' up' : '')).join('') || '<p class="muted">No pulls yet this session.</p>'; }
     $('colsum').textContent = `Collection ${Object.keys(s.cards).length}/${G.CARDS.length} · XP ${Math.floor(s.xp || 0)}/${G.pullCost(s)} to next pull · ${s.pullsTotal || 0} pulls so far`;
   }
   if (!$('achmodal').hidden) {
     $('achsum').textContent = `🏆 Achievements ${achGot}/${G.ACHIEVEMENTS.length} (x${G.achMult(s).toNumber().toFixed(2)} all production)`;
-    $('achpanel').innerHTML = G.ACHIEVEMENTS.map(a => `<div class="ach ${s.ach && s.ach[a.id] ? 'got' : ''}"><b>${s.ach && s.ach[a.id] ? a.name : '🔒 ' + a.name.replace(/^\S+\s/, '')}</b><br><small>${a.desc}</small></div>`).join('');
+    for (const { a, tile, title, meter, count } of achievementTiles) {
+      const got = !!s.ach?.[a.id];
+      tile.classList.toggle('got', got);
+      title.textContent = (got ? '' : '🔒 ') + a.name;
+      if (!meter) continue;
+      const n = got ? meter.max : G.D(a.test.read(s)).min(meter.max).floor().toNumber();
+      if (meter.value !== n || !count.textContent) {
+        meter.value = n;
+        count.textContent = fmt(n) + ' / ' + fmt(meter.max);
+      }
+    }
   }
   if (!$('setmodal').hidden) {
     $('legacytxt').textContent = `Legacy: ${fmt(s.legacy || 0)} to spend (all-time ${fmt(s.legacyTotal)} = x${factor(G.prestigeMult(s))} production)`;
@@ -619,7 +655,19 @@ function renderInner() {
     $('treeall').disabled = !G.TREE.some(n => G.treeLvl(s, n.id) < n.max && s.legacy.gte(G.treeCost(s, n.id)));
     const pg = G.prestigeGain(s);
     $('prestige').disabled = pg.lt(1);
-    $('prestige').textContent = pg.gte(1) ? `♾️ Singularity: +${fmt(pg)} Legacy` : `♾️ Singularity: first Legacy at 10T ⚡ or 10K Intelligence made this run (now ${fmt(G.D(s.earned[G.ENERGY]))} ⚡)`;
+    const ready = pg.gte(1);
+    $('prestige').textContent = ready ? `♾️ Singularity: +${fmt(pg)} Legacy` : '♾️ Singularity';
+    if (ready) {
+      const next = G.prestigeMult({ legacyTotal: s.legacyTotal.add(pg) });
+      setHTML($('legacy-progress'), `<b>x${factor(G.prestigeMult(s))} → x${factor(next)} production${tp ? ' · ⭐ +' + tp + ' XP' : ''}</b>`);
+    } else {
+      setHTML($('legacy-progress'), 'First Legacy · made this run' + [G.ENERGY, G.AI].map(i => {
+        const target = G.firstLegacy[i], n = G.D(s.earned[i]).floor().toNumber();
+        const show = x => x < 1e6 ? x.toLocaleString('en-US') : fmt(x);
+        const current = n < target && show(n) === show(target) ? '&lt;' + show(target) : show(n);
+        return `<label>${i === G.AI ? 'Intelligence' : '⚡'} ${current} / ${show(target)}<progress value="${n}" max="${target}"></progress></label>`;
+      }).join(' or '));
+    }
     const units = s.units.flat().reduce((a, b) => a.add(b.floor()), G.D(0));
     $('stats').innerHTML = [['Time this run', clock(s.clock || 0)], ['Offline limit', G.offlineHours(s) + 'h'], ['⚡ made this run', fmt(s.earned[G.ENERGY])], ['⚡/s', fmt(eRate)], ['Units owned', fmt(units)],
       ['Tabs unlocked', `${G.TABS.filter((_, j) => G.tabUnlocked(s, j)).length}/${G.NT}`], ['Breakthroughs', s.research], ['Abilities used', s.abilitiesUsed || 0],

@@ -209,3 +209,148 @@ test('production advances between ticks and a manual bar stops after one cycle',
   assert.equal(await p.locator('#cyf0_0').evaluate(el=>el.getBoundingClientRect().width),0);
   await p.close();
 });
+
+test('manual units do not advertise passive income or a purchase countdown',async()=>{
+  const p=await game();
+  await p.tap('#b0_0');
+  assert.equal(await p.textContent('#erate'),'+0/s');
+  assert.doesNotMatch(await p.textContent('#b0_1 em'),/:/);
+  await p.evaluate(()=>{
+    const {G,s,setTab}=__game;
+    s.tabSeen[1]=true;s.cur[0]=G.D(10000);G.buy(s,1,0,9);setTab(1);
+  });
+  assert.match(await p.textContent('#intro1'),/\+0\/s/);
+  await p.evaluate(()=>{__game.s.mastered[1][0]=true;__game.setTab(1)});
+  assert.match(await p.textContent('#intro1'),/\+[1-9]/);
+  await p.close();
+});
+
+test('breakthroughs remain readable during ticks and new research',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    G.applyBreakthrough(s,{kind:'all',mult:1.5,name:'Scaling law',desc:'All production x1.5'});
+    setTab(0);
+    document.querySelector('#bonus0 summary').click();
+    G.applyBreakthrough(s,{kind:'energy',mult:2,name:'Room-temp superconductor',desc:'⚡ production x2'});
+    setTab(0);
+  });
+  await p.waitForTimeout(280);
+  assert.equal(await p.locator('#bonus0[open] li').count(),2);
+  await p.close();
+});
+
+test('each resource shows its next bonus, actual progress and completion',async()=>{
+  const p=await game(320,568);
+  for(let i=1;i<8;i++) {
+    const result=await p.evaluate(i=>{
+      const {s,G,setTab}=__game;
+      s.tabSeen.fill(true);
+      const ms=G.MILESTONES.filter(m=>m.i===i);
+      return [500,1000,1e9].map((value,j)=>{
+        s.earned[i]=G.D(value);setTab(i);
+        const goal=document.querySelector('#pane'+i+' progress'), m=ms[j];
+        return [goal?.parentElement.textContent.includes(m.name),goal?.parentElement.textContent.includes(m.desc),goal?.position];
+      });
+    },i);
+    assert.deepEqual(result,[[true,true,.5],[true,true,.001],[true,true,1]]);
+  }
+  await p.close();
+});
+
+test('a payout clears the unit details on a narrow phone',async()=>{
+  const p=await game(320,568);
+  await p.tap('#b0_0');await p.tap('#cy0_0');
+  await p.waitForSelector('#c0_0 .fl');
+  await p.waitForTimeout(160);
+  assert.ok(await p.evaluate(()=>{
+    const a=document.querySelector('#c0_0 .fl').getBoundingClientRect();
+    const b=document.querySelector('#c0_0 .mid').getBoundingClientRect();
+    return a.left>=0 && a.right<=b.left;
+  }));
+  await p.close();
+});
+
+test('mobile achievements leave header controls visible',async()=>{
+  const p=await game(320,568);
+  await p.tap('#b0_0');
+  await p.waitForSelector('.achievement.in');
+  assert.ok(await p.evaluate(()=>document.querySelector('.achievement').getBoundingClientRect().top>=document.getElementById('hdr').getBoundingClientRect().bottom));
+  await p.close();
+});
+
+test('late game prices and desktop tab labels fit their controls',async()=>{
+  for (const [w,h] of [[1280,800],[320,568],[844,390],[768,1024]]) {
+    const p=await game(w,h);
+    await p.evaluate(()=>{
+      document.querySelector('.tut-skip')?.click();
+      const {s,G,setTab}=__game;
+      s.tabSeen.fill(true);
+      s.cur[0]=G.D('1.234e110');
+      s.units[0][0]=G.D('1e90');
+      setTab(6);
+      document.querySelector('#modemax').click();
+    });
+    const clipped=await p.evaluate(()=>[...document.querySelectorAll('#tabs .tn,#b6_0')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.textContent));
+    assert.deepEqual(clipped,[],String(w));
+    await p.close();
+  }
+});
+
+test('the next unlock tracks the energy balance, including after a purchase',async()=>{
+  const p=await game();
+  const progress=()=>p.locator('#tab1').evaluate(b=>parseFloat(b.style.getPropertyValue('--paid')));
+  assert.equal(await progress(),1);
+  await p.tap('#b0_0');
+  assert.ok(Math.abs(await progress()-.6)<.001);
+  await p.close();
+});
+
+test('an empty supply chain does not announce phantom production',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    document.querySelector('.tut-skip')?.click();
+    const {G,s,setTab}=__game;
+    s.tabSeen.fill(true);s.cur[0]=G.D('1e15');
+    G.buy(s,2,0,1);G.startCycle(s,2,0);setTab(2);
+    G.tick(s,1.1);setTab(2);
+  });
+  assert.equal(await p.locator('#c2_0 .fl').count(),0);
+  assert.match(await p.textContent('#cyt2_0'),/\+0 Ore/);
+  await p.close();
+});
+
+test('a newly earned bonus is confirmed once and previous milestones stay quiet on entry',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    s.tabSeen.fill(true);s.earned[1]=G.D(995);setTab(1);
+    s.earned[1]=G.D(1004);setTab(1);
+  });
+  const badge=p.locator('#goal1 .earned');
+  assert.equal(await badge.count(),1);
+  assert.match(await badge.textContent(),/✓ Biofuel.*production x1.5/);
+  await badge.waitFor({state:'hidden',timeout:3400});
+  assert.match(await p.locator('#goal1').textContent(),/Peat Bricks/);
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    setTab(0);s.earned[1]=G.D(1e6);setTab(1);
+  });
+  assert.equal(await p.locator('#goal1 .earned:visible').count(),0);
+  await p.close();
+});
+
+test('fractional bonuses remain visible on Energy and unit multipliers',async()=>{
+  const p=await game();
+  await p.tap('#b0_0');
+  await p.waitForSelector('.achievement.in');
+  assert.equal(await p.textContent('#m0_0'),'x1.02');
+  await p.evaluate(()=>{
+    const {G,s,setTab}=__game;
+    s.tabSeen[1]=true;s.earned[1]=G.D(1000);setTab(0);
+  });
+  assert.equal(await p.textContent('#emult b'),'x1.5');
+  assert.match(await p.textContent('#fhint'),/production x1\.5/);
+  assert.match(await p.locator('#m0_0').getAttribute('title'),/⚡ x1\.5/);
+  await p.close();
+});

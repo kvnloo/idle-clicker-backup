@@ -282,8 +282,13 @@ export const breakthroughsFor = (s, i) => (s.bt || []).filter(b => b.i === i || 
 // ---- prestige ("Singularity") -----------------------------------------------------------------------
 // Legacy = floor(10 x log10(1 + Intelligence made this run / 10,000)).
 // plus floor(log10(1 + ⚡ made this run / 1e12)) so a run that hits the ⚡ ceiling is always worth resetting.
-export const prestigeGain = s => new Decimal(Math.floor(10 * D(s.earned && s.earned[AI]).div(1e4).add(1).log10())
-  + Math.floor(D(s.earned && s.earned[ENERGY]).div(1e12).add(1).log10())).mul(1 + leveled(s,'singularity',.5,.05)).floor();
+const energyScale = 1e12, intelScale = 1e4, intelWeight = 10;
+export const firstLegacy = {
+  [ENERGY]: 9 * energyScale,
+  [AI]: Math.ceil((10 ** (1 / intelWeight) - 1) * intelScale),
+};
+export const prestigeGain = s => new Decimal(Math.floor(intelWeight * D(s.earned && s.earned[AI]).div(intelScale).add(1).log10())
+  + Math.floor(D(s.earned && s.earned[ENERGY]).div(energyScale).add(1).log10())).mul(1 + leveled(s,'singularity',.5,.05)).floor();
 // Multiplier 1.05^effective Legacy; past LEGACY_SOFT it only grows logarithmically (soft cap).
 export const LEGACY_SOFT = 100;
 export const legacyEff = L => (L <= LEGACY_SOFT ? L : LEGACY_SOFT * (1 + Math.log(L / LEGACY_SOFT)));
@@ -376,9 +381,11 @@ export function useAbility(s, id) {
 // ---- achievements: each = +2% all production, permanent -------------------------------------------
 const tot = s => s.units.flat().reduce((a, b) => a.add(b), ZERO);
 const own = (i, k, n = 1) => s => s.units[i][k].gte(n);
+// The meter and the unlock use the same predicate.
+const goal = (target, read) => Object.assign(s => D(read(s)).gte(target), { target, read });
 export const ACHIEVEMENTS = [
-  ['firstSpark','First Spark','Generate 250 Energy to unlock First Spark',s=>s.earned[ENERGY].gte(250),'spark'],
-  ['firekeeper', 'Keeper of the Flame', 'Own 10 Campfires to unlock Prometheus', s => s.units[0][0].gte(10)],
+  ['firstSpark','First Spark','Generate 250 Energy to unlock First Spark',goal(250, s => s.earned[ENERGY]),'spark'],
+  ['firekeeper', 'Keeper of the Flame', 'Own 10 Campfires to unlock Prometheus', goal(10, s => s.units[0][0])],
   ['campfire', '🔥 First Flame', 'Build a Campfire', own(ENERGY, 0)],
   ['wheel', '🌊 Going With the Flow', 'Build a Water Wheel', own(ENERGY, 1)],
   ['coal', '🏭 Industrial Revolution', 'Build a Coal Plant', own(ENERGY, 2)],
@@ -388,31 +395,31 @@ export const ACHIEVEMENTS = [
   ['antimatter', '🌑 Mirror Matter', 'Build an Antimatter Plant', own(ENERGY, 9)],
   ['dyson', '🌞 Dyson Sphere', 'Build a Dyson Swarm', own(ENERGY, 10)],
   ['stellar', '🌠 Move the Sun', 'Build a Stellar Engine', own(ENERGY, 11)],
-  ['e1m', '⚡ Megawatt', 'Hold 1M ⚡', s => s.cur[ENERGY].gte(1e6)],
-  ['e1b', '⚡ Gigawatt', 'Hold 1B ⚡', s => s.cur[ENERGY].gte(1e9)],
-  ['e1t', '⚡ Terawatt', 'Hold 1T ⚡', s => s.cur[ENERGY].gte(1e12)],
-  ['e1qi', '⚡ Kardashev I', 'Hold 1Qi ⚡', s => s.cur[ENERGY].gte(1e18)],
+  ['e1m', '⚡ Megawatt', 'Hold 1M ⚡', goal(1e6, s => s.cur[ENERGY])],
+  ['e1b', '⚡ Gigawatt', 'Hold 1B ⚡', goal(1e9, s => s.cur[ENERGY])],
+  ['e1t', '⚡ Terawatt', 'Hold 1T ⚡', goal(1e12, s => s.cur[ENERGY])],
+  ['e1qi', '⚡ Kardashev I', 'Hold 1Qi ⚡', goal(1e18, s => s.cur[ENERGY])],
   ['dirt', '🪏 Ground Breaking', 'Dig your first Dirt', s => s.earned[DIRT].gte(1)],
   ['ore', '⛏️ Strike Ore', 'Produce Ore', s => s.earned[ORE].gte(1)],
   ['si', '🧪 Pure Silicon', 'Produce Silicon', s => s.earned[SI].gte(1)],
   ['chip', '🔲 Tape-Out', 'Produce your first Chip', s => s.earned[CHIP].gte(1)],
   ['comp', '🖥️ Online', 'Produce Compute', s => s.earned[COMP].gte(1)],
   ['intel', '🧠 It Thinks', 'Produce Intelligence', s => s.earned[AI].gte(1)],
-  ['comp1m', '💾 Big Iron', 'Make 1M Compute in one run', s => s.earned[COMP].gte(1e6)],
+  ['comp1m', '💾 Big Iron', 'Make 1M Compute in one run', goal(1e6, s => s.earned[COMP])],
   ['speed', '⏩ Tier Up', 'Reach a unit tier (25 owned)', s => s.units.some((r, i) => r.some((_, k) => tierLevel(s, i, k) >= 1))],
   ['speed8', '🏎️ Blur', 'Reach tier 8 on one unit', s => s.units.some((r, i) => r.some((_, k) => tierLevel(s, i, k) >= 8))],
   ['eup', '🔌 Plugged In', 'Buy an Energy upgrade', s => s.eup.some(x => x > 0)],
-  ['eup10', '🔋 Overcharged', 'Own 10 Energy upgrades', s => s.eup.reduce((a, b) => a + b, 0) >= 10],
-  ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses to unlock Library of Alexandria', s => MILESTONES.filter(m => msReached(s, m)).length >= 5,'library'],
+  ['eup10', '🔋 Overcharged', 'Own 10 Energy upgrades', goal(10, s => s.eup.reduce((a, b) => a + b, 0))],
+  ['mile5', '🏁 Milestone Hunter', 'Reach 5 milestone bonuses to unlock Library of Alexandria', goal(5, s => MILESTONES.filter(m => msReached(s, m)).length),'library'],
   ['research1', '🔬 Eureka', 'Make an AI breakthrough', s => s.research >= 1],
-  ['research10', '📚 Research Lab', '10 breakthroughs in one run unlock Large Hadron Collider', s => s.research >= 10,'collider'],
-  ['research25', '🧬 Singularity Near', '25 breakthroughs in one run', s => s.research >= 25],
+  ['research10', '📚 Research Lab', '10 breakthroughs in one run unlock Large Hadron Collider', goal(10, s => s.research),'collider'],
+  ['research25', '🧬 Singularity Near', '25 breakthroughs in one run', goal(25, s => s.research)],
   ['space', '🚀 Liftoff', 'Unlock Space to earn Apollo 11', s => tabUnlocked(s, SPACE),'apollo'],
-  ['units1m', '🐜 Swarm', 'Own 1M units total to unlock Great Pyramid', s => tot(s).gte(1e6),'pyramid'],
+  ['units1m', '🐜 Swarm', 'Own 1M units total to unlock Great Pyramid', goal(1e6, s => tot(s)),'pyramid'],
   ['ability', '🔋 Power User', 'Use an ability', s => (s.abilitiesUsed || 0) >= 1],
-  ['ability25', '⚙️ Overclocker', 'Use 25 abilities', s => (s.abilitiesUsed || 0) >= 25],
+  ['ability25', '⚙️ Overclocker', 'Use 25 abilities', goal(25, s => (s.abilitiesUsed || 0))],
   ['prestige', '♾️ Singularity', 'Prestige once', s => (s.prestiges || 0) >= 1],
-  ['prestige5', '🌀 Eternal Return', 'Prestige 5 times', s => (s.prestiges || 0) >= 5],
+  ['prestige5', '🌀 Eternal Return', 'Prestige 5 times', goal(5, s => (s.prestiges || 0))],
   ['tree', '🌳 Roots', 'Buy a Legacy upgrade', s => Object.keys(s.tree || {}).length >= 1],
 ].map(([id, name, desc, test, reward]) => ({ id, name, desc, test, reward }));
 export const achMult = s => new Decimal(1 + 0.02 * Object.keys(s.ach || {}).filter(id => ACHIEVEMENTS.some(a => a.id === id)).length);

@@ -372,3 +372,83 @@ test('produced Campfires advance the ownership label and automate at ten',async(
   assert.equal(await p.evaluate(()=>__game.s.bought[0][0]),8);
   await p.close();
 });
+
+test('locked achievements keep full titles and show live progress toward illustrated cards',async()=>{
+  const p=await game(320,568);
+  await p.tap('#trophy');
+  const spark=p.locator('#achpanel .ach').first();
+  assert.match(await spark.locator('b').textContent(),/First Spark/);
+  assert.match(await p.locator('#achpanel .ach').nth(1).textContent(),/Keeper of the Flame/);
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    s.earned[0]=G.D(125);s.units[0][0]=G.D(8);setTab(0);
+  });
+  assert.equal(await spark.locator('progress').evaluate(b=>b.position),.5);
+  assert.equal(await p.locator('#achpanel .ach').nth(1).locator('progress').evaluate(b=>b.position),.8);
+  await p.waitForFunction(()=>document.querySelector('#achpanel img')?.naturalWidth>0);
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    s.earned[0]=G.D(250);G.tick(s,0);setTab(0);
+  });
+  assert.ok(await spark.evaluate(b=>b.classList.contains('got')));
+  assert.equal(await p.locator('#achmodal .modal').evaluate(m=>m.scrollWidth<=m.clientWidth),true);
+  await p.close();
+});
+
+test('Singularity shows real thresholds, both routes and the permanent production change',async()=>{
+  const p=await game();
+  await p.tap('#menu');
+  for(const [i,threshold] of [[0,9e12],[6,2590]]) {
+    await p.evaluate(([i,n])=>{
+      const {s,G,setTab}=__game;
+      s.earned.fill(G.D(0));s.earned[i]=G.D(n-1);setTab(0);
+    },[i,threshold]);
+    assert.ok(await p.isDisabled('#prestige'));
+    if (i===0) assert.match(await p.textContent("#legacy-progress"), /<9\.00 T/);
+    assert.equal(await p.locator('#legacy-progress progress').nth(i===0?0:1).evaluate(b=>b.max),threshold);
+    await p.evaluate(i=>{
+      const {s,G,setTab}=__game;
+      s.earned[i]=s.earned[i].add(1);setTab(0);
+    },i);
+    assert.ok(await p.isEnabled('#prestige'));
+    assert.match(await p.textContent('#legacy-progress'),/x1 → x1\.27/);
+  }
+  await p.close();
+});
+
+test('confirmed Singularity collects outstanding XP exactly once, including Library carry',async()=>{
+  const p=await game(320,568);
+  await p.evaluate(()=>{
+    document.querySelector('.tut-skip')?.click();
+    const {G,s,setTab}=__game;
+    s.xp=1;s.xpQuarters=3;s.cards.library=1;s.units[0][0]=G.D(25);
+    s.units[1][0]=G.D(50);s.tabSeen[1]=true;s.earned[0]=G.D(1e14);
+    setTab(1);
+  });
+  await p.tap('#menu');
+  p.once('dialog',d=>d.dismiss());
+  await p.tap('#prestige');
+  assert.deepEqual(await p.evaluate(()=>[__game.s.xp,__game.G.totalPending(__game.s)]),[1,3]);
+  p.once('dialog',d=>d.accept());
+  await p.tap('#prestige');
+  assert.deepEqual(await p.evaluate(()=>[__game.s.xp,__game.s.xpQuarters,__game.G.totalPending(__game.s)]),[5,2,0]);
+  assert.ok(await p.isHidden('#setmodal'));
+  await p.reload();
+  await p.waitForFunction(()=>window.__game);
+  assert.equal(await p.evaluate(()=>__game.s.xp),5);
+  await p.close();
+});
+
+test('recent cards and notifications continue after the 200th card',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    s.pulls=Array.from({length:200},()=>({id:'c0_0',level:1}));
+    s.cards.c0_0=1;setTab(0);document.querySelector('#cardsbtn').click();
+    document.querySelectorAll('.ctoast').forEach(t=>t.remove());
+    s.cur[0]=G.D(1e6);G.buy(s,0,0,1);G.buy(s,0,1,10);setTab(0);
+  });
+  assert.match(await p.textContent('#packres'),/Vitruvius/);
+  assert.equal(await p.locator('.ctoast').filter({hasText:'Vitruvius'}).count(),1);
+  await p.close();
+});

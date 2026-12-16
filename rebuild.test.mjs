@@ -77,3 +77,14 @@ test('legacy saves, offline progress, card stacking and capped acceleration', ()
   }
   assert.equal(G.cycleTime(s,0,11),9.375/16);
 });
+
+test('first Legacy targets match both payout boundaries', () => {
+  for (const [i, target] of [[G.ENERGY, 9e12], [G.AI, 2590]]) {
+    const s = G.newState();
+    assert.equal(G.firstLegacy[i], target);
+    s.earned[i] = G.D(target - 1);
+    assert.ok(G.prestigeGain(s).eq(0));
+    s.earned[i] = G.D(target);
+    assert.ok(G.prestigeGain(s).eq(1));
+  }
+});

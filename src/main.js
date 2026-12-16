@@ -1,4 +1,4 @@
-import * as G from './game.js?v=54';
+import * as G from './game.js?v=55';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
@@ -226,7 +226,7 @@ function pullToasts() {
 $('menu').onclick = () => openModal('setmodal');
 
 // ---- settings popup: Legacy tree, Singularity, stats, reset ----
-$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Singularity: reset everything for +${fmt(g)} Legacy (all-time Legacy multiplies all production, permanently)?`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
+$('prestige').onclick = () => { const g = G.prestigeGain(s); if (g.gte(1) && confirm(`Reset this run for +${fmt(g)} Legacy? Keep cards, XP, unlocked tabs and sensors. Restart with one of each generator type you bought. They run automatically and faster.`)) { G.prestige(s); track('prestige', { n: s.prestiges }); tab = 0; save(); render(); } };
 el('button', { id: 'treeall', className: 'wide', textContent: '⬆ Buy all affordable Legacy upgrades (cheapest first)', onclick: act(() => G.buyAllTree(s)) }, $('tree'));
 for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', onclick: act(() => G.buyTree(s, n.id)) }, $('tree'));
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
@@ -593,7 +593,7 @@ function renderInner() {
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
       const px = G.xpReward(s, G.pendingXP(s, i, k)), ring = $('r' + id);
       $('d' + id).textContent = cl ? `🃏 Lv${cl} auto${speed > 1 ? ` · ⏩ x${fmt(speed)}` : ''} · Tier ${tl}${px ? ` · ⭐ tap orb: +${px} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`
-        : `${s.bought[i][k]}/10 bought · Unlock ${G.CARD[G.cardId(i, k)].who}${px ? ' · ⭐ Claim XP' : ''}`;
+        : `${s.mastered[i][k] ? `auto · ⏩ x${fmt(speed)} · ` : ''}${s.bought[i][k]}/10 bought · Unlock ${G.CARD[G.cardId(i, k)].who}${px ? ' · ⭐ Claim XP' : ''}`;
       ring.style.setProperty('--p', px ? '100%' : (100 * G.tierProgress(s, i, k)).toFixed(1) + '%'); ring.classList.toggle('claim', px > 0);
       ring.title = px ? `Tap to claim ${px} XP` : $('d' + id).textContent;
       const parts = [P.discovery.gt(1) && `Cards x${fmt(P.discovery)}`, P.critical.gt(1) && `✦ Critical average x${fmt(P.critical)}`, P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, Ads.provider !== 'off' && P.ad.gt(1) && `📺 Ad x${fmt(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${fmt(P.energy)}`, P.gen.gt(1) && `🏁 x${fmt(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${fmt(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${fmt(P.tab)}`, P.all.gt(1) && `🔬 Global x${fmt(P.all)}`, P.legacy.gt(1) && `Legacy x${fmt(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${fmt(P.tree)}`].filter(Boolean);

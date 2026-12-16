@@ -108,3 +108,21 @@ test('a second touch outside the pane cancels resource navigation',async()=>{
   });
   assert.ok(await p.locator('#pane0').isVisible());
 });
+test('Singularity keeps the rebuild running after a phone reload',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {s,G}=__game;
+    s.earned[G.ENERGY]=G.D(1e14);
+    s.tabSeen[1]=true;
+    s.bought[0][0]=9;
+    s.units[0][0]=G.D(9);
+  });
+  p.on('dialog',dialog=>dialog.accept());
+  await p.locator('#menu').tap();
+  await p.locator('#prestige').tap();
+  await p.waitForFunction(()=>__game.s.prestiges===1);
+  await p.reload();
+  await p.waitForFunction(()=>window.__game?.s.earned[0].gt(0));
+  assert.ok(await p.evaluate(()=>__game.s.tabSeen[1] && __game.s.bought[0][0]===0));
+  await p.close();
+});

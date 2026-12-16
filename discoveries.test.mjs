@@ -75,3 +75,41 @@ test('a critical cannot manufacture Ore without Dirt',()=>{
   s.units[G.ORE][0]=G.D(10); s.cur[G.DIRT]=G.D(4); G.tick(s,1,()=>0);
   assert.equal(s.cur[G.ORE].toNumber(),2); assert.equal(s.cur[G.DIRT].toNumber(),0);
 });
+
+test('a Water Wheel completes Prometheus and Keeper of the Flame at nine bought plus one produced',()=>{
+  const s=start(9);s.noAch=false;
+  const price=G.unitCost(s,0,0);
+  s.units[0][1]=G.D(1);G.startCycle(s,0,1);G.tick(s,3);
+  assert.equal(s.cards.c0_0,1);
+  assert.ok(s.ach.firekeeper);
+  assert.equal(s.bought[0][0],9);
+  assert.ok(G.unitCost(s,0,0).eq(price));
+  assert.equal(s.earned[0].toNumber(),0);
+  G.tick(s,1);
+  assert.ok(s.earned[0].gte(10));
+});
+
+test('production alone grants missing automation once across all eras and producible tiers',()=>{
+  for(let i=0;i<G.NT;i++) for(let k=0;k<G.TIERS-1;k++) {
+    const s=G.newState();s.tabSeen.fill(true);s.noAch=true;
+    s.units[i][k+1]=G.D(10);G.startCycle(s,i,k+1);
+    G.tick(s,G.cycleTime(s,i,k+1)+.01);
+    const id=G.cardId(i,k);
+    assert.equal(s.cards[id],1,id);
+    assert.equal(s.bought[i][k],0);
+    G.startCycle(s,i,k+1);G.tick(s,G.cycleTime(s,i,k+1)+.01);
+    assert.equal(s.cards[id],1);
+    assert.equal(s.pulls.filter(x=>x.id===id).length,1);
+  }
+});
+
+test('existing saves grant missing founders by whole units, preserving owned cards',()=>{
+  const s=G.newState();s.units[1][0]=G.D(10);s.units[2][0]=G.D(9.99);
+  s.units[3][0]=G.D(11);s.cards.c3_0=3;
+  const loaded=G.load(JSON.parse(G.serialize(s)));
+  assert.equal(loaded.cards.c1_0,1);
+  assert.equal(loaded.cards.c2_0,undefined);
+  assert.equal(loaded.cards.c3_0,3);
+  assert.equal(loaded.discoveries,true);
+  assert.equal(G.load(JSON.parse(G.serialize(loaded))).cards.c1_0,1);
+});

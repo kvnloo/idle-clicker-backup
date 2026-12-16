@@ -1,5 +1,5 @@
 import { illustratedUnit, showWorld } from './world.js?v=2';
-import * as G from './game.js?v=55';
+import * as G from './game.js?v=56';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
@@ -683,7 +683,7 @@ function renderInner() {
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
       const px = G.xpReward(s, G.pendingXP(s, i, k)), ring = $('r' + id);
       $('d' + id).textContent = cl ? `🃏 Lv${cl} auto${speed > 1 ? ` · ⏩ x${factor(speed)}` : ''} · Tier ${tl}${px ? ` · ⭐ tap orb: +${px} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`
-        : `${s.mastered[i][k] ? `auto · ⏩ x${factor(speed)} · ` : ''}${s.bought[i][k]}/10 bought · Unlock ${G.CARD[G.cardId(i, k)].who}${px ? ' · ⭐ Claim XP' : ''}`;
+        : `${s.mastered[i][k] ? `auto · ⏩ x${factor(speed)} · ` : ''}${$('n' + id).textContent}/10 owned · Unlock ${G.CARD[G.cardId(i, k)].who}${px ? ' · ⭐ Claim XP' : ''}`;
       ring.style.setProperty('--p', px ? '100%' : (100 * G.tierProgress(s, i, k)).toFixed(1) + '%'); ring.classList.toggle('claim', px > 0);
       ring.title = px ? `Tap to claim ${px} XP` : $('d' + id).textContent;
       const parts = [P.discovery.gt(1) && `Cards x${factor(P.discovery)}`, P.critical.gt(1) && `✦ Critical average x${factor(P.critical)}`, P.ach.gt(1) && `🏆 x${P.ach.toNumber().toFixed(2)}`, P.lucky.gt(1) && `🎲 Lucky x${P.lucky.toNumber().toFixed(2)}`, Ads.provider !== 'off' && P.ad.gt(1) && `📺 Ad x${factor(P.ad)}`, P.fork.gt(1) && 'Fork x3', P.energy.gt(1) && `⚡ x${factor(P.energy)}`, P.gen.gt(1) && `🏁 x${factor(P.gen)}`, P.unit.gt(1) && `🔬 Unit x${factor(P.unit)}`, P.tab.gt(1) && `🔬 Tab x${factor(P.tab)}`, P.all.gt(1) && `🔬 Global x${factor(P.all)}`, P.legacy.gt(1) && `Legacy x${factor(P.legacy)}`, P.tree.gt(1) && `🌳 Tree x${factor(P.tree)}`].filter(Boolean);

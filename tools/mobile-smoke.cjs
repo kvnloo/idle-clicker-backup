@@ -354,3 +354,21 @@ test('fractional bonuses remain visible on Energy and unit multipliers',async()=
   assert.match(await p.locator('#m0_0').getAttribute('title'),/⚡ x1\.5/);
   await p.close();
 });
+
+test('produced Campfires advance the ownership label and automate at ten',async()=>{
+  const p=await game(320,568);
+  await p.evaluate(()=>{
+    document.querySelector('.tut-skip')?.click();
+    const {s,G,setTab}=__game;
+    s.cur[0]=G.D(1000);G.buy(s,0,0,8);G.buy(s,0,1);
+    G.startCycle(s,0,1);G.tick(s,3.01);setTab(0);
+  });
+  assert.match(await p.textContent('#d0_0'),/9\/10 owned · Unlock Prometheus/);
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    G.startCycle(s,0,1);G.tick(s,3.01);setTab(0);
+  });
+  assert.match(await p.textContent('#d0_0'),/Lv1 auto/);
+  assert.equal(await p.evaluate(()=>__game.s.bought[0][0]),8);
+  await p.close();
+});

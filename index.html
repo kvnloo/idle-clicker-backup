@@ -1,4 +1,15 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="google-adsense-account" content="ca-pub-5573004096887368"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=76"><link rel="stylesheet" href="src/theme.css?v=78"></head>
+<!doctype html><html><head><meta charset="utf-8"><meta name="google-adsense-account" content="ca-pub-5573004096887368"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>From Dirt to AI</title><link rel="stylesheet" href="src/style.css?v=76"><link rel="stylesheet" href="src/theme.css?v=79"><link rel="stylesheet" href="src/mobile.css?v=1">
+<!-- standalone -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#101218">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script>
+if (window.top === window && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+</script>
+<!-- /standalone -->
+</head>
 <body class="th-energy">
 <header id="hdr">
   <button id="ebtn" class="th-energy" title="Go to the Energy tab"><span id="ebolt">⚡</span> <b id="eamt"></b> <small id="erate"></small></button>
@@ -10,7 +21,7 @@
 <footer id="ftr">
   <div id="fpowers"></div>
   <div id="fab"><span id="powertxt"></span><span id="abilities"></span></div>
-  <div id="buymode"></div>
+  <div id="buymode"><button id="powerToggle" aria-label="Power" aria-expanded="false" aria-controls="fpowers fab">⚡⌃</button></div>
 </footer>
 <div id="toasts"></div>
 <div id="achmodal" class="modal-bg" hidden><div class="modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="achsum"><button class="modal-x off" aria-label="Close">✕</button>
@@ -38,4 +49,4 @@
   <label hidden><input type="checkbox" id="studio-opt"> Share sessions, device information, progress and reward interactions with Ananta Games and GameAnalytics to improve game balance. Uses a device identifier. Turn off here at any time. Changing this saves and reloads the game. <a href="https://www.gameanalytics.com/trust/privacy-notice" target="_blank" rel="noopener">Privacy</a></label>
   <details class="sec"><summary><h3>📺 Ads &amp; dev</h3></summary><div id="devinfo" class="muted"></div></details>
 </div></div>
-<script type="module" src="src/main.js?v=78"></script></body></html>
+<script type="module" src="src/main.js?v=79"></script></body></html>

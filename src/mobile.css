@@ -1,0 +1,72 @@
+#powerToggle { display: none }
+@media (max-width: 600px), (max-height: 540px) and (orientation: landscape) {
+  body { min-height: 100dvh; --edge-left: max(8px,env(safe-area-inset-left)); --edge-right: max(8px,env(safe-area-inset-right)) }
+  #hdr, #panes, #ftr { padding-inline: var(--edge-left) var(--edge-right) }
+  #hdr, #ftr { gap: 5px; padding-block: 5px }
+  #hdr { padding-top: max(5px,env(safe-area-inset-top)); flex-wrap: wrap }
+  #hdr button, #ftr button { min-height: 44px; min-width: 44px }
+  button, .row .ico, .row .cyc, summary { touch-action: manipulation }
+  #ebtn { display: grid; grid-template-columns: auto minmax(0,1fr); flex: 1 1 114px; gap: 0 5px; padding: 2px 6px; text-align: left }
+  #ebolt { grid-row: span 2 }
+  #ebtn .gi { width: 20px; height: 20px }
+  #ebtn b, #ebtn small, #xpn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #ebtn b { min-width: 0; font-family: var(--ui); font-size: 1rem; line-height: 1 }
+  #ebtn small { line-height: 1; opacity: 1 }
+  #hright { display: contents }
+  #hright .icon { padding: 2px 5px }
+  #cardsbtn, #trophy { display: grid; justify-items: center; align-content: center; line-height: 1.1 }
+  #cardsbtn { width: 76px }
+  #xpn { max-width: 100% }
+  #adboost, #claimall { order: 1; flex: 1 1 44%; font-size: .86rem; white-space: normal; padding: 2px 5px }
+  #tabs { order: 2; flex: 1 0 100%; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity }
+  #tabs .tab { flex: 1 0 116px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 1px 5px; align-content: center; padding: 3px 6px; text-align: left; scroll-snap-align: start }
+  .tab .ti { grid-row: span 2 }
+  .tab .tn, .tab b { font: 700 .84rem/1.1 var(--ui); margin: 0 }
+  .tab .req { font-size: .75rem }
+  .tab.locked { color: #b8c0cd; opacity: .75 }
+  .ctoast { pointer-events: none; max-width: calc(100vw - 50px) }
+  #panes { padding-block: 8px }
+  .era { min-height: clamp(76px,13dvh,110px); padding: 8px 12px; background-size: auto, auto 116px, auto }
+  .era small { font-size: .69rem }
+  .era h1 { margin-block: 3px; font-size: 1.32rem }
+  .era p { font-size: .85rem; max-width: 22ch }
+  #emult, #msbox, .pane .intro { font-size: .9rem; margin-block: 5px }
+  #msbox { padding: 0 9px }
+  #mssum { padding: 0; line-height: 44px }
+  .units { gap: 8px }
+  .units .row { gap: 10px; padding: 8px }
+  .row .top { flex-wrap: wrap; row-gap: 1px }
+  .row .sp { white-space: normal; line-height: 1.15 }
+  .row .ico { flex-basis: 54px; height: 54px }
+  .row .cyc, .row .buy { min-height: 44px; box-sizing: border-box }
+  .row .cyc em { display: grid; place-items: center; white-space: normal; line-height: 1.14; font-size: .84rem; letter-spacing: normal; text-align: center }
+  .row .buy { padding: 4px 9px }
+  .row .mult:empty, .bonus:empty { display: none }
+  #ftr { max-height: 58dvh; overflow-y: auto; padding-bottom: max(5px,env(safe-area-inset-bottom)); overscroll-behavior-y: contain }
+  #ftr:not(.powers-open) :is(#fpowers,#fab) { display: none }
+  #buymode { width: 100%; position: sticky; bottom: 0; margin-inline: auto; padding: 0; border: none }
+  #buymode .mode { flex: 1; font-size: .96rem }
+  #powerToggle { display: block; padding: 0 8px; color: var(--gold) }
+  #ftr.powers-open #powerToggle { border-color: var(--gold) }
+}
+@media (max-height: 650px) and (max-width: 600px) {
+  .era p { display: none }
+  .era { min-height: 62px; padding: 4px 10px; background-position: center, right 77%, center }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #hdr { display: grid; grid-template-columns: 136px minmax(0,1fr) auto auto auto }
+  #tabs { order: 0; min-width: 0 }
+  #adboost { grid-column: 1 / 3 }
+  #claimall { grid-column: 3 / -1 }
+  #adboost:has(+ #claimall[hidden]) { grid-column-end: -1 }
+  #panes { padding-block: 4px }
+  .units .row { padding-block: 4px }
+  .pane { display: grid; grid-template-columns: minmax(0,30%) minmax(0,1fr); grid-template-rows: repeat(6,max-content) 1fr; column-gap: 10px; align-items: start }
+  .pane > * { grid-column: 1 }
+  .pane > .units { grid-column: 2; grid-row: 1 / span 7; width: 100% }
+  .era { background-size: auto, auto 100px, auto; padding: 6px; min-height: 54px }
+  .era h1 { font-size: 1.1rem; max-width: 12ch }
+  #mssum { line-height: 1.2; padding-block: .7rem }
+  .msgrid { grid-template-columns: minmax(0,1fr) }
+  #buymode { max-width: 520px }
+}

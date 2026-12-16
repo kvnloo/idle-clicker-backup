@@ -1,12 +1,13 @@
 // Tiny static server + anonymous play metrics. No dependencies.
 // POST /e {pid, sid, type, ...}  -> appended to $DATA/events.jsonl
 // GET  /stats?key=STATS_KEY      -> JSON summary (players, sessions, active time, progress, rewarded ads)
+import { createHash } from 'node:crypto';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 const ROOT = path.dirname(new URL(import.meta.url).pathname), DATA = process.env.DATA || '/data';
 const LOG = path.join(DATA, 'events.jsonl'), KEY = process.env.STATS_KEY || '';
 try { fs.mkdirSync(DATA, { recursive: true }); } catch {}
 const ECPM = 10; // assumed $ per 1,000 completed rewarded views
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff': 'font/woff', '.ttf': 'font/ttf', '.txt': 'text/plain' };
+const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff': 'font/woff', '.ttf': 'font/ttf', '.txt': 'text/plain' };
 
 export function summarize(lines) {
   const ev = lines.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -44,7 +45,20 @@ export function summarize(lines) {
   };
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((req, res) => {
+// Build one immutable offline inventory per deployment, including uncached card art.
+export function offlineWorker() {
+  const files = fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).sort()
+    .filter(file => /\.(js|css|png|jpg|svg|webp|woff|ttf)$/.test(file) && file !== 'vendor/GameAnalytics.esm.js');
+  const assets = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', ...files.map(file => '/src/' + file)];
+  const worker = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const hash = createHash('sha256').update(worker);
+  for (const asset of assets) hash.update(asset).update(fs.readFileSync(path.join(ROOT, asset === '/' ? 'index.html' : asset)));
+  return `const VERSION = '${hash.digest('hex')}', ASSETS = ${JSON.stringify(assets)};\n${worker}`;
+}
+
+const main = process.argv[1] === new URL(import.meta.url).pathname;
+const worker = main && offlineWorker();
+if (main) http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (req.method === 'POST' && u.pathname === '/e') {
     let b = ''; req.on('data', c => { b += c; if (b.length > 4096) req.destroy(); });
@@ -63,7 +77,10 @@ if (process.argv[1] === new URL(import.meta.url).pathname) http.createServer((re
     const lines = fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean) : [];
     return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(summarize(lines), null, 2));
   }
-  let f = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname));
-  if (!f.startsWith(ROOT) || !/\.(html|js|css|png|jpg|svg|webp|woff|ttf|txt)$/.test(f) || /server\.mjs|test\.mjs/.test(f) || !fs.existsSync(f)) return res.writeHead(404).end('not found');
+  if (u.pathname === '/sw.js') {
+    return res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-cache' }).end(worker);
+  }
+  const f = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname));
+  if (!f.startsWith(ROOT) || !Object.hasOwn(MIME, path.extname(f)) || !fs.statSync(f, { throwIfNoEntry: false })?.isFile()) return res.writeHead(404).end('not found');
   res.writeHead(200, { 'content-type': MIME[path.extname(f)], 'cache-control': 'no-cache' }).end(fs.readFileSync(f));
 }).listen(+process.env.PORT || 8080);

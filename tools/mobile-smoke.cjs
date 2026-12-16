@@ -319,3 +319,38 @@ test('an empty supply chain does not announce phantom production',async()=>{
   assert.match(await p.textContent('#cyt2_0'),/\+0 Ore/);
   await p.close();
 });
+
+test('a newly earned bonus is confirmed once and previous milestones stay quiet on entry',async()=>{
+  const p=await game();
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    s.tabSeen.fill(true);s.earned[1]=G.D(995);setTab(1);
+    s.earned[1]=G.D(1004);setTab(1);
+  });
+  const badge=p.locator('#goal1 .earned');
+  assert.equal(await badge.count(),1);
+  assert.match(await badge.textContent(),/✓ Biofuel.*production x1.5/);
+  await badge.waitFor({state:'hidden',timeout:3400});
+  assert.match(await p.locator('#goal1').textContent(),/Peat Bricks/);
+  await p.evaluate(()=>{
+    const {s,G,setTab}=__game;
+    setTab(0);s.earned[1]=G.D(1e6);setTab(1);
+  });
+  assert.equal(await p.locator('#goal1 .earned:visible').count(),0);
+  await p.close();
+});
+
+test('fractional bonuses remain visible on Energy and unit multipliers',async()=>{
+  const p=await game();
+  await p.tap('#b0_0');
+  await p.waitForSelector('.achievement.in');
+  assert.equal(await p.textContent('#m0_0'),'x1.02');
+  await p.evaluate(()=>{
+    const {G,s,setTab}=__game;
+    s.tabSeen[1]=true;s.earned[1]=G.D(1000);setTab(0);
+  });
+  assert.equal(await p.textContent('#emult b'),'x1.5');
+  assert.match(await p.textContent('#fhint'),/production x1\.5/);
+  assert.match(await p.locator('#m0_0').getAttribute('title'),/⚡ x1\.5/);
+  await p.close();
+});

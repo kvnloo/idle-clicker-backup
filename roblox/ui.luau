@@ -627,7 +627,7 @@ showSettings=function()
  end
  local prestigeSection=disclosure(body,'prestigeSection','♾️ Prestige / Singularity',true,false)
  paragraph(prestigeSection.body,'Info','Reset this run for Legacy. All-time Legacy multiplies all production, permanently; spend it in the Legacy tree.')
- local prestige=button(prestigeSection.body,'prestige','',60,function()local gain=G.prestigeGain(s);if gain:gte(1)then showDialog('Singularity',{{label='Cancel'},{label='Reset for +'..fmt(gain)..' Legacy',fn=function()send('prestige',{},function(ok)if ok then changeTab(1)end end)end}},function(b)paragraph(b,'Confirm','Singularity: reset everything for +'..fmt(gain)..' Legacy (all-time Legacy multiplies all production, permanently)?')end)end end)
+ local prestige=button(prestigeSection.body,'prestige','',60,function()local gain=G.prestigeGain(s);if gain:gte(1)then showDialog('Singularity',{{label='Cancel'},{label='Reset for +'..fmt(gain)..' Legacy',fn=function()send('prestige',{},function(ok)if ok then changeTab(1)end end)end}},function(b)paragraph(b,'Confirm','Reset this run for +'..fmt(gain)..' Legacy? Keep cards, XP, unlocked tabs and sensors. Restart with one of each generator type you bought. They run automatically and faster.')end)end end)
  modalBind(function()local g=G.prestigeGain(s);enabled(prestige,g:gte(1));prestige.Text=if g:gte(1)then '♾️ Singularity: +'..fmt(g)..' Legacy'else '♾️ Singularity: first Legacy at 10T ⚡ or 10K Intelligence made this run (now '..fmt(s.earned[1])..' ⚡)'end)
  local graphics=disclosure(body,'graphics','🎨 Graphics',prefs.panels.graphics==true,true)
  paragraph(graphics.body,'Info','Turns off decorative motion including floaters and pulses. Defaults to your system’s reduced-motion setting.')

@@ -29,3 +29,8 @@ The resulting DirtAI-09.rbxlx and place-manifest.json stay out of Git.
 
 [Roblox publishing](https://create.roblox.com/docs/cloud/guides/usage-place-publishing) ·
 [Passes](https://create.roblox.com/docs/production/monetization/passes)
+
+The ENG-3406 prestige fixtures run the frozen reference with tab retention
+(`fresh.tabSeen = s.tabSeen.map((_,i)=>tabUnlocked(s,i))` before `applyHeadStart(fresh)`).
+Neither reference scenario has purchases. Tests in `tests/rebuild.luau` cover
+purchased generators, automatic cycles, timer limits, sensors and rejoining.

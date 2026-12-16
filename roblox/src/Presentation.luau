@@ -30,7 +30,8 @@ function V.row(s,i,k,mode)
  local cl,tl,px=G.cardLevel(s,G.cardId(i,k)),G.tierLevel(s,i,k),G.pendingXP(s,i,k)
  local what=if k==1 then (if i==1 then '⚡' else G.TABS[i].cur) else G.TABS[i].units[k-1]
  local has=units:gt(0);local idle=has and not G.isRunning(s,i,k);local per=units:mul(mult);local progress=s.prog[i][k] or 0
- local detail=if not open then V.reqText(s,G.unitReq(i,k)) else (if cl>0 then '🃏 Lv'..cl..' auto'..(if cl>1 then ' · ⏩ x'..V.fmt(G.D(2):pow(cl-1)) else '')..' · ' else '')..'Tier '..tl..(if px>0 then ' · ⭐ tap orb: +'..px..' XP' else '')..' · next at '..V.fmt(G.nextMilestone(s,i,k))
+ local speed=G.speedLevel(s,i,k)
+ local detail=if not open then V.reqText(s,G.unitReq(i,k)) else (if cl>0 or s.mastered[i][k] then (if cl>0 then '🃏 Lv'..cl..' ' else '')..'auto'..(if speed>0 then ' · ⏩ x'..V.fmt(G.D(2):pow(speed)) else '')..' · ' else '')..'Tier '..tl..(if px>0 then ' · ⭐ tap orb: +'..px..' XP' else '')..' · next at '..V.fmt(G.nextMilestone(s,i,k))
  local cycleText
  if not has then cycleText=V.secs(cyc)..' cycle'
  elseif idle then cycleText='▶ Tap to run: +'..V.fmt(per)..' '..what..' in '..V.secs(cyc)..' (get the card to automate)'

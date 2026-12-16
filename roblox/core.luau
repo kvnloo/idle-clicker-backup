@@ -29,7 +29,7 @@ for _,v in ipairs(G.TREE) do treeBy[v.id]=v end
 for _,v in ipairs(G.ACHIEVEMENTS) do achBy[v.id]=v end
 function G.newState()
  local cur=table.create(8,D(0)); cur[1]=D(10)
- return {v=9,cur=cur,earned=table.create(8,D(0)),units=grid(D(0)),bought=grid(0),prog=grid(0),seen=grid(false),
+ return {v=9,cur=cur,earned=table.create(8,D(0)),units=grid(D(0)),bought=grid(0),mastered=grid(false),prog=grid(0),seen=grid(false),
   tabSeen=table.create(8,false),eup=table.create(8,0),found={},research=0,legacy=D(0),legacyTotal=D(0),prestiges=0,
   power=0,clock=0,t=G.now(),adEnd=0,droneEnd=0,droneMult=1,lastAd=0,freeResearchAt=0,
   pw={},sensor=table.create(8,false),sensorOn=table.create(8,false),sensorAcc=0,tierSeen=grid(0),xp=0,packs=0,cards={},autoAcc=0,run=grid(false)}
@@ -94,8 +94,13 @@ function G.readyPulls(s)
  while n<20 and x>=math.ceil(2*1.07^p) do x-=math.ceil(2*1.07^p); p+=1; n+=1 end
  return if G.poolSize(s)>0 then n else 0
 end
-function G.speedLevel(s,i,k) return math.max(0,G.cardLevel(s,G.cardId(i,k))-1) end
-function G.isAuto(s,i,k) return s.allAuto==true or G.cardLevel(s,G.cardId(i,k))>=1 end
+function G.speedLevel(s,i,k)
+ local card=math.max(0,G.cardLevel(s,G.cardId(i,k))-1)
+ if not s.mastered[i][k] then return card end
+ -- Halve the 30s cycle limit on each return through reset five.
+ return card+math.max(1,math.ceil(math.log(G.CYCLES[k]/30,2))+math.min(4,s.prestiges-1))
+end
+function G.isAuto(s,i,k) return s.allAuto==true or s.mastered[i][k] or G.cardLevel(s,G.cardId(i,k))>=1 end
 function G.isRunning(s,i,k) return G.isAuto(s,i,k) or not not (s.run and s.run[i] and s.run[i][k]) end
 function G.startCycle(s,i,k)
  if G.isAuto(s,i,k) or not D(s.units[i][k]):gte(1) then return false end
@@ -126,7 +131,7 @@ function G.unitVisible(s,i,k)
 end
 function G.reqKnown(s,r) return not r or (if r.tab then G.tabUnlocked(s,r.tab) or G.nextTab(s)==r.tab else G.tabUnlocked(s,r.i) and G.unitVisible(s,r.i,r.k)) end
 function G.reqMet(s,r) return not r or (if r.tab then G.tabUnlocked(s,r.tab) else s.units[r.i][r.k]:gte(r.n)) end
-function G.unitUnlocked(s,i,k) return G.reqMet(s,G.unitReq(i,k)) end
+function G.unitUnlocked(s,i,k) return s.mastered[i][k] or G.reqMet(s,G.unitReq(i,k)) end
 function G.canBuy(s,i,k) return G.unitVisible(s,i,k) and G.unitUnlocked(s,i,k) end
 function G.unlockCost(s,i) return D(G.TAB_AT[i]):mul(50):mul(G.costMult(s)) end
 function G.canUnlock(s,i) return i>1 and i<8 and not s.tabSeen[i] and G.tabUnlocked(s,i-1) and s.cur[1]:gte(G.unlockCost(s,i)) end
@@ -213,6 +218,20 @@ function G.prestige(s)
  for _,k in ipairs({'tree','ach','cards'}) do f[k]=table.clone(s[k] or {}) end
  for _,k in ipairs({'xp','packs','pullsTotal','lastAd','freeResearchAt'}) do f[k]=s[k] or 0 end
  f.adEnd=G.adBoostLeft(s); f.droneEnd=G.droneLeft(s); f.droneMult=s.droneMult or 1
+ -- Restore types without replaying purchase or unlock rewards.
+ for i=1,8 do
+  if not G.tabUnlocked(s,i) then continue end
+  f.tabSeen[i]=true
+  f.sensor[i]=s.sensor[i]
+  f.sensorOn[i]=s.sensor[i] and s.sensorOn[i]
+  for k=1,12 do
+   if s.mastered[i][k] or s.bought[i][k]>0 then
+    f.mastered[i][k]=true
+    f.seen[i][k]=true
+    f.units[i][k]=D(1)
+   end
+  end
+ end
  G.applyHeadStart(f); table.clear(s); for k,v in pairs(f) do s[k]=v end; return true
 end
 local treePrices={head={2,1},speed20={8,1},power={2,2},cheapR={5,1},compound={10,10},eureka={50,12},grid2={20,7},offline={15,4},fastR={30,5},ceiling={10,4},seed={6,8}}
@@ -437,6 +456,7 @@ function G.load(raw)
  s.prog=rows(raw.prog,function(v) return math.min(.999999,num(v)) end,0); s.seen=rows(raw.seen,boolean,false); s.tabSeen=arr(raw.tabSeen,boolean); s.eup=arr(raw.eup,int)
  s.found={}; for _,v in ipairs(obj(raw.found)) do if v=='space' then table.insert(s.found,v) end end
  s.research=int(raw.research); s.legacy=fix(raw.legacy); s.legacyTotal=fix(raw.legacyTotal):max(s.legacy); s.prestiges=int(raw.prestiges)
+ if s.prestiges>0 then s.mastered=rows(raw.mastered,function(v) return v==true end,false) end
  s.tree=cleanLevels(raw.tree,G.TREE); s.ach=cleanAch(raw.ach)
  local defs={}; for id,p in pairs(G.POWERS) do table.insert(defs,{id=id,max=p.max}) end
  s.pw=cleanLevels(raw.pw,defs); s.sensor=arr(raw.sensor,boolean); s.sensorOn=arr(raw.sensorOn,boolean)

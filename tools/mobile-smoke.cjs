@@ -126,3 +126,38 @@ test('Singularity keeps the rebuild running after a phone reload',async()=>{
   assert.ok(await p.evaluate(()=>__game.s.tabSeen[1] && __game.s.bought[0][0]===0));
   await p.close();
 });
+test('a purchase lights the landscape and ten fires build the settlement',async()=>{
+  const p=await game();
+  assert.equal(await p.locator('.panorama').count(),1);
+  assert.equal(await p.locator('.panorama .flame').count(),0);
+  await p.tap('#b0_0');
+  assert.equal(await p.locator('.panorama .flame').count(),1);
+  await p.evaluate(()=>{const {G,s}=__game;s.cur[0]=G.D(10000);G.buy(s,0,0,9);G.buy(s,0,1);__game.setTab(0)});
+  assert.ok(await p.locator('.panorama .village').count());
+  assert.ok(await p.locator('.panorama .spin').count());
+  await p.close();
+});
+test('changing eras keeps one stable panorama and shows the space scene',async()=>{
+  const p=await game(1280,800);
+  await p.evaluate(()=>{__game.s.tabSeen.fill(true);__game.setTab(7)});
+  assert.equal(await p.locator('#pane7 .panorama .orbit').count(),1);
+  assert.ok(await p.evaluate(()=>{
+    const svg=document.querySelector('.panorama svg');
+    __game.setTab(7);
+    return svg===document.querySelector('.panorama svg');
+  }));
+  await p.close();
+});
+test('production illustrations animate and respect reduced effects',async()=>{
+  const p=await game();
+  await p.tap('#b0_0');
+  assert.ok(await p.locator('#r0_0 .flame').count());
+  const flame=p.locator('#r0_0 .flame');
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#r0_0 .flame')).transform!=='none');
+  const before=await flame.evaluate(el=>getComputedStyle(el).transform);
+  await p.waitForFunction(old=>getComputedStyle(document.querySelector('#r0_0 .flame')).transform!==old,before);
+  assert.ok(await p.evaluate(()=>document.querySelector('.panorama').getAnimations({subtree:true}).length>0));
+  await p.evaluate(()=>document.querySelector('#fxbtn').click());
+  assert.equal(await p.evaluate(()=>document.querySelector('.panorama').getAnimations({subtree:true}).length),0);
+  await p.close();
+});

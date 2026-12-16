@@ -45,7 +45,7 @@ test('offline shell contains every card and game module, excludes SDKs and priva
   events.activate(event);
   await pending;
   assert.deepEqual(deleted,['dirt-to-ai-shell-old']);
-  for(const path of ['/', '/src/main.js','/src/vendor/break_infinity.esm.js',...CARDS.map(c=>'/src/img/'+c.img)]) assert.ok(cached.has(path),path);
+  for(const path of ['/', '/src/main.js','/src/world.js','/src/vendor/break_infinity.esm.js',...CARDS.map(c=>'/src/img/'+c.img)]) assert.ok(cached.has(path),path);
   for(const path of ['/stats','/e','/src/vendor/GameAnalytics.esm.js']) assert.ok(!cached.has(path),path);
 });
 test('versioned modules work offline and the worker bypasses unrelated requests',async()=>{

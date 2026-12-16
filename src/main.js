@@ -308,9 +308,9 @@ const chapters = [
 // ---- panes: the current tab's unit cards ----
 G.TABS.forEach((t, i) => {
   const pane = el('div', { id: 'pane' + i, className: 'pane th-' + t.id }, $('panes'));
-  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : '';
+  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : `<div class="goal" id="goal${i}"><b id="goalName${i}"></b><small></small><progress aria-labelledby="goalName${i}"></progress></div>`;
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
-  pane.innerHTML = `<header class="era"><div><small>FROM DIRT TO AI <span> / </span> ERA ${String(i + 1).padStart(2, '0')}</small><h1>${chapters[i][0]}</h1><p>${chapters[i][1]}</p></div></header><p class="intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
+  pane.innerHTML = `<header class="era"><div><small>FROM DIRT TO AI <span> / </span> ERA ${String(i + 1).padStart(2, '0')}</small><h1>${chapters[i][0]}</h1><p>${chapters[i][1]}</p></div></header><p class="intro" id="intro${i}"></p>${top}<details class="bonus" id="bonus${i}" hidden><summary></summary><ul></ul></details>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
       <div class="ico" id="r${i}_${k}"><span class="ie">${illustratedUnit(i, k) ?? unitIcon(i, k)}</span><span id="n${i}_${k}" class="cnt"></span></div>
       <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
@@ -351,9 +351,11 @@ function themeTo(i) {
   document.body.classList.add('th-' + id);
   for (const key in FX) delete FX[key];
   clearFloaters(); // a hidden pane never fires animationend, so its floaters would leak
-  if (!first && compact.matches) {
-    setPowers(false);
-    scrollTo(0,0);
+  if (!first) {
+    if (compact.matches) {
+      setPowers(false);
+      scrollTo(0,0);
+    }
     const strip = $('tabs'), active = $('tab'+i);
     strip.scrollLeft += active.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth-active.offsetWidth)/2;
   }
@@ -361,9 +363,12 @@ function themeTo(i) {
 }
 function floater(row, text, critical = false) {
   if (floaters >= 14 || fxLow() || document.hidden) return;
+  const icon = row.querySelector('.ico');
+  const prior = icon.querySelector('.fl');
+  if (prior && !critical) return;
+  if (prior) { prior.remove(); floaters--; }
   floaters++;
-  const f = el('span', { className: critical ? 'fl critical' : 'fl', textContent: text }, row);
-  f.style.setProperty('--x', (50 + Math.random() * 34).toFixed(1) + '%');
+  const f = el('span', { className: critical ? 'fl critical' : 'fl', textContent: text }, icon);
   f.addEventListener('animationend', () => { f.remove(); floaters--; }, { once: true });
 }
 function render() { try { renderInner(); tutorial(); } catch (e) { console.error(e); } }
@@ -446,20 +451,54 @@ function animateBars() {
   }
   frame = requestAnimationFrame(animateBars);
 }
+// A single tap earns one payout. Only automated units sustain a rate.
+function passiveRate(i) {
+  if (!G.isAuto(s,i,0) || G.isStarved(s,i)) return G.D(0);
+  return i === G.ENERGY ? G.energyRate(s) : G.resRate(s,i);
+}
+function showGoal(i) {
+  const goals = G.MILESTONES.filter(m => m.i === i);
+  const m = goals.find(m => !G.msReached(s,m)) || goals.at(-1);
+  const box = $('goal'+i), bar = box.querySelector('progress');
+  const have = s.earned[i].min(m.at);
+  box.firstChild.textContent = (have.gte(m.at) ? '✓ ' : '🏁 ') + m.name + ' · ' + m.desc;
+  box.querySelector('small').textContent = fmt(have) + ' / ' + fmt(m.at);
+  bar.max = m.at;
+  bar.value = have.toNumber();
+}
+function showLines(list, lines) {
+  if (list.childElementCount !== lines.length || lines.some((line,j) => list.children[j].textContent !== line)) {
+    list.replaceChildren(...lines.map(textContent => el('li',{textContent})));
+  }
+}
+function showBreakthroughs(i) {
+  const mine = G.breakthroughsFor(s,i), box = $('bonus'+i);
+  box.hidden = !mine.length;
+  if (!mine.length) { box.open = false; return; }
+  box.firstChild.textContent = `⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab`;
+  if (!box.open) return;
+  const lines = mine.slice(-8).reverse().map(b => `#${b.n}: ${b.text}`);
+  showLines(box.lastChild, lines);
+}
 function renderInner() {
   movingBars.length = 0;
   while (s.toasts && s.toasts.length) { const id = s.toasts.shift(); const a = G.ACHIEVEMENTS.find(x => x.id === id); if (a) { toast(a); track('ach', { id }); } }
   for (let i = maxTab + 1; i < G.NT; i++) if (G.tabUnlocked(s, i)) { maxTab = i; track('tab', { tab: i }); }
   if (!G.tabUnlocked(s, tab)) tab = 0;
-  const eRate = G.energyRate(s), i = tab, t = G.TABS[i];
+  const eRate = passiveRate(G.ENERGY), i = tab, t = G.TABS[i];
   themeTo(i);
   // ---- header ----
   $('eamt').textContent = fmt(s.cur[G.ENERGY]); $('erate').textContent = `+${fmt(eRate)}/s`;
   $('ebtn').classList.toggle('on', tab === G.ENERGY);
+  const next = G.nextTab(s);
   G.TABS.forEach((tb, j) => {
     const v = G.tabUnlocked(s, j), b = $('tab' + j); b.classList.toggle('canbuy', !v && G.canUnlock(s, j));
     b.classList.toggle('locked', !v); b.classList.toggle('on', tab === j);
-    const nx = G.nextTab(s) === j;
+    const nx = next === j;
+    if (nx) {
+      const paid = j === G.SPACE ? s.earned[G.AI].div(G.SPACE_INTEL) : s.cur[G.ENERGY].div(G.unlockCost(s,j));
+      b.style.setProperty('--paid', paid.min(1).mul(100).toNumber() + '%');
+    } else b.style.removeProperty('--paid');
     b.title = v ? `${tabName(tb)}: ${fmt(s.cur[j])}` : nx ? `🔒 ${tabName(tb)} unlocks at ${tabReq(j)}` : '🔒 Locked';
     setHTML(b, v ? `<span class="ti">${tabIcon(j)}</span><span class="tn">${tabName(tb)}</span><b>${fmt(s.cur[j])}</b>` : nx ? `<span class="ti">🔒</span><span class="tn">${tabName(tb)}</span><b class="req">${tabReqShort(j)}</b>` : `<span class="ti">🔒</span><span class="tn">???</span><b class="req">Locked</b>`);
     $('pane' + j).style.display = tab === j ? '' : 'none';
@@ -495,7 +534,7 @@ function renderInner() {
   // ---- footer: this tab's Energy upgrade + power ----
   if (i === G.ENERGY) $('fhint').textContent = `⚡ production x${fmt(G.energyMult(s))}. Every resource tab has its own power down here: Card pull, Steel Drill, Sensors, Microcontrollers, Data Centers.`;
   else {
-    const r = G.resRate(s, i);
+    const r = passiveRate(i);
     costBtn($('eup' + i), `🔌 Energy upgrade #${s.eup[i] + 1}: ⚡ x2 — ${fmt(G.eupCost(s, i))} ${t.cur}`, G.eupCost(s, i), s.cur[i], r);
     const pid = POWER_OF[i];
     if (pid) { const P = G.POWERS[pid], l = G.powerLvl(s, pid), b = $('pw_' + pid), eff = {
@@ -587,17 +626,22 @@ function renderInner() {
     if (msGot !== null && got > msGot) pulse($('msbox'), 'tierup'); msGot = got;
     if ($('msbox').open) $('mslist').innerHTML = G.MILESTONES.map(m => {
       const ok = G.msReached(s, m), have = s.earned[m.i], seen = G.tabUnlocked(s, m.i);
-      const pct = ok ? 100 : Math.min(100, 100 * have.add(1).log10() / Math.log10(m.at));
+      const pct = ok ? 100 : 100 * have.div(m.at).toNumber();
       return `<div class="ms ${ok ? 'got' : ''}"><b>${ok ? '✓' : seen ? ICON[m.i] : '🔒'} ${seen ? m.name : '???'}</b>: ${seen ? m.desc : 'Locked'}<br><small>${seen ? `${fmt(have.min(m.at))} / ${fmt(m.at)} ${G.TABS[m.i].cur} made this run` : '🔒 Locked'}</small><span class="pb"><span style="width:${pct}%"></span></span></div>`; }).join('');
   } else {
     const src = G.chainSrc(i), need = src >= 0 ? ` · each uses ${+G.chainIn(s, i).toPrecision(3)} ${G.TABS[src].cur}${G.isStarved(s, i) ? ` — ⚠️ short on ${G.TABS[src].cur}, output capped` : ''}` : '';
-    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])} (+${fmt(G.resRate(s, i))}/s)${need}`;
+    const rate = G.isStarved(s,i) ? '' : ` (+${fmt(passiveRate(i))}/s)`;
+    $('intro' + i).textContent = `${t.cur}: ${fmt(s.cur[i])}${rate}${need}`;
+    showGoal(i);
   }
   const chance = G.critChance(s, i), critical = G.takeCritical(s);
   if (chance > 0) $('intro' + i).textContent += ` ✦ ${+(100 * chance).toFixed(2)}% chance of ${G.critPower(s, i)}× ${t.cur}`;
-  const mine = G.breakthroughsFor(s, i);
-  $('bonus' + i).innerHTML = mine.length ? `<details><summary>⚡ ${mine.length} breakthrough${mine.length > 1 ? 's' : ''} boosting this tab</summary><ul>${mine.slice(-8).reverse().map(b => `<li>#${b.n}: ${b.text}</li>`).join('')}</ul></details>` : '';
-  if (i === G.AI) { $('logsum').textContent = `📜 Breakthrough history (${(s.history || []).length})`; if ($('logbox').open) $('log').innerHTML = (s.history || []).map(h => `<li>${h}</li>`).join(''); }
+  showBreakthroughs(i);
+  if (i === G.AI) {
+    const history = s.history || [];
+    $('logsum').textContent = `📜 Breakthrough history (${history.length})`;
+    if ($('logbox').open) showLines($('log'), history);
+  }
 
   t.units.forEach((u, k) => {
     const id = `${i}_${k}`, vis = G.unitVisible(s, i, k);
@@ -615,7 +659,12 @@ function renderInner() {
     } else {
       $('cy' + id).style.display = $('m' + id).style.display = '';
       const P = G.rateParts(s, i, k), mult = G.unitMult(s, i, k), cyc = G.cycleTime(s, i, k);
-      const per = s.units[i][k].mul(mult).div(P.critical), speed = 2 ** G.speedLevel(s, i, k) * G.speedFactor(s);
+      const rate = k === 0 && i === G.ENERGY ? G.energyRate(s) : G.ratePerSec(s,i,k,mult);
+      const src = k === 0 ? G.chainSrc(i) : -1;
+      const base = rate.mul(cyc).div(P.critical);
+      const per = src < 0 ? base : base.min(s.cur[src].div(G.chainIn(s,i)).floor());
+      const limited = src >= 0 && G.isStarved(s,i);
+      const speed = 2 ** G.speedLevel(s, i, k) * G.speedFactor(s);
       const tl = G.tierLevel(s, i, k), cl = G.cardLevel(s, G.cardId(i, k));
       const px = G.xpReward(s, G.pendingXP(s, i, k)), ring = $('r' + id);
       $('d' + id).textContent = cl ? `🃏 Lv${cl} auto${speed > 1 ? ` · ⏩ x${fmt(speed)}` : ''} · Tier ${tl}${px ? ` · ⭐ tap orb: +${px} XP` : ''} · next at ${fmt(G.nextMilestone(s, i, k))}`
@@ -638,17 +687,21 @@ function renderInner() {
       }
       if (!has) { tx.textContent = `${secs(cyc)} cycle`; }
       else if (manualIdle) { tx.textContent = `▶ Tap to run: +${fmt(per)} ${what} in ${secs(cyc)} (get the card to automate)`; }
-      else if (cyc < 0.5) { tx.textContent = `+${fmt(G.ratePerSec(s, i, k, mult))} ${what}/s`; }
+      else if (cyc < 0.5) { tx.textContent = limited ? `⚠️ short on ${G.TABS[src].cur}, output capped` : `+${fmt(rate)} ${what}/s`; }
       else { tx.textContent = `+${fmt(per)} ${what} in ${secs(cyc * (1 - progress))}`; }
       // juice: "+X" when a cycle completes (rate floaters for sub-0.5s cycles), glow pulse on a new tier
-      const fx = FX[id] ||= { p: s.prog[i][k] || 0, tl, at: now - Math.random() * 1400, run: has && !manualIdle };
+      const fx = FX[id] ||= { earned:s.earned[i], p:progress, tl, at: now - Math.random() * 1400, run: has && !manualIdle };
       if (tl > fx.tl) pulse(card, 'tierup'); fx.tl = tl;
-      const running = has && !manualIdle, p = s.prog[i][k] || 0;
+      const running = has && !manualIdle;
       if (k === 0 && critical?.i === i) floater(card, `✦ CRITICAL +${fmt(critical.amount)} ${t.icon}`, true);
-      else if (running && cyc >= 0.5 && p + 0.25 < fx.p) floater(card, `+${fmt(per)}`);
-      else if (running && cyc < 0.5 && now - fx.at > 1400) { fx.at = now; floater(card, `+${fmt(G.ratePerSec(s, i, k, mult))}/s`); }
-      else if (fx.run && !running && has) floater(card, `+${fmt(per)}`); // a tapped (manual) cycle just finished
-      fx.p = p; fx.run = running;
+      else if (running && cyc < .5) {
+        if (!limited && now - fx.at > 1400) { fx.at = now; floater(card, `+${fmt(rate)}/s`); }
+      } else if (has && (running ? progress + .25 < fx.p : fx.run)) {
+        // Use actual resource gains, including partial payouts when inputs run out.
+        const gain = k === 0 ? s.earned[i].sub(fx.earned) : per;
+        if (gain.gt(0)) floater(card, `+${fmt(gain)}`);
+      }
+      fx.earned = s.earned[i]; fx.p = progress; fx.run = running;
     }
     const b = $('b' + id), have = s.cur[G.ENERGY];
     if (!open) { b.textContent = 'Locked'; b.disabled = true; }

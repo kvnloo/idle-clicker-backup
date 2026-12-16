@@ -15,9 +15,10 @@ G.catchUp(s);
 let tab = 0;
 let mode = localStorage.getItem('dta-buymode') || '1'; // '1' | '10' | '100' | 'max'
 // Buttons get redrawn 10x/s; if a redraw lands mid-click the browser drops the click.
-// Track press/release on the button itself and fire the click ourselves when that happens.
+// Only recover dropped mouse clicks. Touch browsers may deliver a delayed
+// native click after pointerup, so a synthetic click would purchase twice.
 { let pressed = null, fired = false;
-  document.addEventListener('pointerdown', e => { pressed = e.target.closest('button'); fired = false; }, true);
+  document.addEventListener('pointerdown', e => { pressed = e.pointerType === 'mouse' ? e.target.closest('button') : null; fired = false; }, true);
   document.addEventListener('click', () => { fired = true; }, true);
   document.addEventListener('pointerup', e => { const b = pressed; pressed = null;
     if (!b || b.disabled) return; const r = b.getBoundingClientRect();
@@ -160,7 +161,30 @@ function revealCards(got, title) {
   const bg = el('div', { className: 'modal-bg reveal' }, document.body);
   bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pull-title"><h2 id="pull-title">${title || `🃏 ${total} new card${total > 1 ? 's' : ''}!`}</h2><div class="flipgrid">${got.map((g, i) => `<div class="flip" style="--delay:${Math.min(i, 4) * 90}ms"><div class="front">${cardHtml(g.id, g.up ? ' up' : '')}${g.n > 1 ? `<span class="xn">×${g.n}</span>` : ''}${g.up ? `<p class="mult">${g.level === 1 && G.CARD[g.id].rarity === 'common' ? '⚙️ Now automated!' : `⬆ Level ${g.level}!`}</p>` : ''}</div></div>`).join('')}</div><button class="wide">Collect</button></div>`;
   const done = bg.querySelector('button');
-  const close = () => { bg.remove(); removeEventListener('keydown', esc); };
+  let resize;
+  if (got.length > 1) {
+    const grid = bg.querySelector('.flipgrid');
+    const nav = el('div', {className:'deal-nav'});
+    done.before(nav);
+    const prev = el('button', {textContent:'‹'},nav);
+    const count = el('output',{},nav);
+    const next = el('button', {textContent:'›'},nav);
+    const update = () => {
+      const step = grid.children[1].offsetLeft - grid.children[0].offsetLeft;
+      const index = Math.max(0,Math.min(got.length-1,Math.round(grid.scrollLeft / (step || 1))));
+      count.textContent = (index+1)+' / '+got.length;
+      for (const [button,n] of [[prev,index-1],[next,index+1]]) {
+        button.disabled = !got[n];
+        button.title = got[n] ? G.CARD[got[n].id].who : '';
+        button.onclick = () => grid.scrollTo({left:n*step,behavior:fxLow()?'instant':'smooth'});
+      }
+    };
+    grid.onscroll = update;
+    resize = new ResizeObserver(update);
+    resize.observe(grid);
+    update();
+  }
+  const close = () => { resize?.disconnect(); bg.remove(); removeEventListener('keydown', esc); };
   const esc = e => { if (e.key === 'Escape') close(); };
   addEventListener('keydown', esc);
   done.onclick = close;
@@ -208,6 +232,40 @@ for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', oncl
 $('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
 
 // ---- footer: the current tab's Energy upgrade + power, Power abilities, buy amount ----
+const compact = matchMedia('(max-width:600px), (max-height:540px) and (orientation:landscape)');
+function setPowers(open) {
+  $('ftr').classList.toggle('powers-open',open);
+  $('powerToggle').setAttribute('aria-expanded',String(open));
+  $('powerToggle').textContent = open ? '⚡⌄' : '⚡⌃';
+}
+$('powerToggle').onclick = () => setPowers(!$('ftr').classList.contains('powers-open'));
+compact.addEventListener('change', () => setPowers(false));
+addEventListener('keydown', e => { if (e.key === 'Escape') setPowers(false); });
+
+// The strip scrolls natively. Only a horizontal gesture on the game pane
+// switches resources. Never invoke a locked tab's purchase handler.
+const panes = $('panes');
+let origin;
+// A second finger can land outside the pane and must still cancel the swipe.
+document.addEventListener('touchstart', e => {
+  origin = compact.matches && e.touches.length === 1 && panes.contains(e.target)
+    && !e.target.closest('input') ? e.touches[0] : null;
+}, { capture:true, passive:true });
+panes.addEventListener('touchcancel', () => { origin = null; });
+panes.addEventListener('touchend', e => {
+  const start = origin;
+  origin = null;
+  if (!start || e.touches.length || e.changedTouches.length !== 1) return;
+  const dx = start.clientX - e.changedTouches[0].clientX;
+  const dy = start.clientY - e.changedTouches[0].clientY;
+  if (Math.abs(dx) < Math.max(54, Math.abs(dy)*1.8)) return;
+  if (e.cancelable) e.preventDefault();
+  const next = tab + Math.sign(dx);
+  if (next >= 0 && next < G.NT && G.tabUnlocked(s,next)) {
+    tab = next;
+    render();
+  }
+}, { passive:false });
 for (const a of G.ABILITIES) el('button', { id: 'ab_' + a.id, onclick: act(() => G.useAbility(s, a.id)) }, $('abilities'));
 el('button', { id: 'drillgo', onclick: act(drill) }, $('abilities'));
 for (const m of ['1', '10', '100', 'max']) el('button', { id: 'mode' + m, className: 'mode', textContent: m === 'max' ? 'Max' : 'x' + m,
@@ -284,6 +342,12 @@ function themeTo(i) {
   document.body.classList.add('th-' + id);
   for (const key in FX) delete FX[key];
   clearFloaters(); // a hidden pane never fires animationend, so its floaters would leak
+  if (!first && compact.matches) {
+    setPowers(false);
+    scrollTo(0,0);
+    const strip = $('tabs'), active = $('tab'+i);
+    strip.scrollLeft += active.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth-active.offsetWidth)/2;
+  }
   if (!first && !fxLow()) pulse($('pane' + i), 'enter');
 }
 function floater(row, text, critical = false) {
@@ -315,7 +379,7 @@ const TUTORIAL = [
     text: '🔓 You can afford a new resource! <b>Click the glowing tab</b> to unlock it (it comes with a card).' },
   { id: 'chain', sel: () => $('tab2'), when: () => s.tabSeen[2], ack: true,
     text: '⛓️ Resources chain: each Ore eats 2 Dirt, each Silicon eats 2 Ore, and so on. Keep the tab below stocked or output gets capped. Rare 🚚 logistics cards cut that cost.' },
-  { id: 'eup', tab: 1, sel: () => $('eup1'), when: () => s.tabSeen[1] && s.cur[1].gte(G.eupCost(s, 1)), done: () => s.eup[1] > 0,
+  { id: 'eup', tab: 1, sel: () => $('eup1').offsetParent ? $('eup1') : $('powerToggle'), when: () => s.tabSeen[1] && s.cur[1].gte(G.eupCost(s, 1)), done: () => s.eup[1] > 0,
     text: '🔌 Spend a resource on an <b>Energy upgrade</b>: ⚡ x2. Each one costs a lot more than the last.' },
   { id: 'ceiling', sel: () => $('erate'), when: () => G.capped(s), ack: true,
     text: 'After a certain point, growth may start to feel slower. That is a good chance to prestige!' },
@@ -337,9 +401,24 @@ function tutorial() {
     const ok = tutEl.querySelector('.tut-ok'); if (ok) ok.onclick = () => { tutDone[step.id] = 1; tutSave(); render(); };
   }
   if (tutTarget !== target) { if (tutTarget) tutTarget.classList.remove('tut-hl'); tutTarget = target; target.classList.add('tut-hl'); }
-  const r = target.getBoundingClientRect(), w = Math.min(340, innerWidth - 20), below = r.top < innerHeight * 0.55;
+  const r = target.getBoundingClientRect(), w = Math.min(340, innerWidth - 20);
+  let bounds = r, below = r.top < innerHeight * 0.55;
+  if (compact.matches) {
+    const header = $('hdr').getBoundingClientRect(), footer = $('ftr').getBoundingClientRect();
+    const inPane = panes.contains(target);
+    const anchor = inPane ? target.closest('.row') || target : target;
+    bounds = anchor.getBoundingClientRect();
+    const top = inPane ? header.bottom : 0, bottom = inPane ? footer.top : innerHeight;
+    tutEl.style.width = w+'px';
+    const height = tutEl.offsetHeight + 16;
+    const aboveFits = bounds.top - top >= height;
+    below = bottom - bounds.bottom >= height && (inPane || !aboveFits);
+    const clipped = r.left < 0 || r.right > innerWidth || r.top < top || r.bottom > bottom;
+    tutEl.style.visibility = clipped || (!aboveFits && !below) ? 'hidden' : '';
+    if (tutEl.style.visibility) return;
+  } else tutEl.style.visibility = '';
   const left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
-  Object.assign(tutEl.style, { width: w + 'px', left: left + 'px', top: below ? (r.bottom + 14) + 'px' : '', bottom: below ? '' : (innerHeight - r.top + 14) + 'px' });
+  Object.assign(tutEl.style, { width: w + 'px', left: left + 'px', top: below ? (bounds.bottom + 14) + 'px' : '', bottom: below ? '' : (innerHeight - bounds.top + 14) + 'px' });
   tutEl.classList.toggle('up', !below);
   tutEl.querySelector('.tut-arrow').style.left = Math.max(12, Math.min(w - 24, r.left + r.width / 2 - left - 8)) + 'px';
 }

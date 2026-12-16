@@ -29,6 +29,10 @@ for channel in ['itch','fly','crazy-basic','crazy-full']:
         for name in files:
             if name == 'src/keyart.html': continue
             data = ads.encode() if name=='src/ads.js' else Path(name).read_bytes()
+            # Zip hosts mount games in subdirectories and manage their own offline policy.
+            if name == 'index.html':
+                start, rest = data.split(b'<!-- standalone -->')
+                data = start + rest.split(b'<!-- /standalone -->')[1]
             if name == 'src/studio-config.js':
                 data = build(channel, version.lstrip('v')).encode()
             if channel.startswith('crazy') and name.startswith('src/vendor/GameAnalytics'): continue

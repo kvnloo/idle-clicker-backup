@@ -232,3 +232,33 @@ body.fx-low .pop,body.fx-low .row .ico.pop,body.fx-low .pane.enter,body.fx-low #
   #tabs { order: 0; flex: 1 1 auto; }
   #ebtn { flex: none; }
 }
+
+.deal-nav { display:none }
+@media (max-width:600px), (max-height:540px) and (orientation:landscape) {
+  #panes { touch-action:pan-y pinch-zoom }
+  .tut { padding:.45rem .65rem; font-size:.88rem }
+  .tut-btns button, .modal .modal-x, .reveal .wide { min-height:44px; min-width:44px!important }
+  .modal-bg { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+  .modal-bg .modal { max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) }
+  .reveal .modal { max-width:410px; padding:10px }
+  .reveal h2 { font-size:1.1rem; margin:4px 0 }
+  .reveal .flipgrid {
+    grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:100%;
+    scroll-snap-type:x mandatory; overscroll-behavior:contain; margin:4px auto;
+    min-height:0; align-items:start; scrollbar-width:none;
+  }
+  .reveal .flip { max-width:268px; scroll-snap-align:center; scroll-snap-stop:always }
+  .reveal .frame { display:grid; place-items:center; background:transparent }
+  .reveal .frame img { width:min(100%,32dvh); max-height:32dvh }
+  .deal-nav { display:flex; align-items:center; justify-content:center; gap:12px }
+  .deal-nav button { min-width:46px; height:44px; font-size:1.5rem; margin:0; padding:0 }
+  .deal-nav output { color:var(--hi); min-width:5em; font-variant-numeric:tabular-nums }
+  .reveal .wide { margin:6px 0 0 }
+  @media (max-height:580px) {
+    .reveal .gcard { display:grid; grid-template-columns:32% 1fr; gap:3px 8px }
+    .reveal .gcard .frame { grid-row:1/6; align-self:start }
+    .reveal .card-progress,.reveal .flav { grid-column:1/-1 }
+    .reveal .flip p { margin:.2rem 0 }
+  }
+}
+#toasts { pointer-events:none }

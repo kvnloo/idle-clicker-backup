@@ -22,3 +22,12 @@ test('ad pack allows repeats with a one-card pool but never exceeds max level',(
   assert.deepEqual(G.adPack(s,()=>0).map(g=>g.id),[G.FIRST_CARD]);
   const fresh=G.newState(); assert.deepEqual(G.adPack(fresh,()=>0).map(g=>g.id),Array(3).fill(G.FIRST_CARD));
 });
+for (const [label, open] of [['XP',G.openPulls],['ad',G.adPack],['single',s=>[G.pullCard(s,()=>.99)]]]) {
+  test(label+' still guarantees an unowned Prometheus after another founder',()=>{
+    const s=fixture();s.cur[0]=G.D(1e6);
+    G.buy(s,0,1,10);
+    assert.equal(s.cards.c0_1,1);
+    assert.equal(open(s,()=>.99)[0].id,G.FIRST_CARD);
+    assert.equal(s.cards.c0_0,1);
+  });
+}

@@ -30,9 +30,11 @@ test('first purchase and first cycle are visible without scrolling',async()=>{
           b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       }), w+' '+id);
       await target.tap();
+      assert.equal(await p.evaluate(()=>__game.s.bought[0][0]),1,w+' after '+id);
+      if (id==='#b0_0') await p.waitForFunction(()=>document.querySelector('#cy0_0').classList.contains('tut-hl'));
     }
     assert.equal(await p.evaluate(()=>scrollY),0);
-    assert.equal(await p.evaluate(()=>__game.s.bought[0][0]),1);
+    assert.ok(await p.evaluate(()=>__game.s.run[0][0] || __game.s.earned[0].gt(0)));
     await p.close();
   }
 });
@@ -63,7 +65,10 @@ test('phone reveal scrolls through cards and retains Collect',async()=>{
   await p.tap('#cardsbtn');
   const grid=p.locator('.flipgrid');
   assert.ok(await grid.evaluate(g=>g.scrollWidth>g.clientWidth));
+  // Wait for native momentum scrolling to settle before tapping back.
+  await grid.evaluate(g=>g.addEventListener('scrollend',()=>g.dataset.settled='yes',{once:true}));
   await swipe(p,200);
+  await p.waitForFunction(()=>document.querySelector('.flipgrid').dataset.settled==='yes');
   await p.waitForFunction(()=>document.querySelector('.deal-nav output').textContent==='2 / 3');
   await p.tap('.deal-nav button:first-child');
   await p.waitForFunction(()=>document.querySelector('.deal-nav output').textContent==='1 / 3');
@@ -73,4 +78,17 @@ test('desktop keeps expanded controls',async()=>{
   const p=await game(1280,800);
   assert.ok(await p.locator('#fpowers').isVisible());
   assert.equal(await p.locator('#powerToggle').isVisible(),false);
+});
+test('a delayed native click after touch release buys exactly once',async()=>{
+  const p=await game();
+  const count=await p.evaluate(async()=>{
+    const b=document.querySelector('#b0_0'), r=b.getBoundingClientRect();
+    for (const type of ['pointerdown','pointerup']) b.dispatchEvent(new PointerEvent(type,{
+      pointerType:'touch',bubbles:true,clientX:r.left+10,clientY:r.top+10
+    }));
+    await new Promise(resolve=>setTimeout(resolve,50));
+    b.click();
+    return __game.s.bought[0][0];
+  });
+  assert.equal(count,1);
 });

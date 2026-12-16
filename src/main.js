@@ -15,9 +15,10 @@ G.catchUp(s);
 let tab = 0;
 let mode = localStorage.getItem('dta-buymode') || '1'; // '1' | '10' | '100' | 'max'
 // Buttons get redrawn 10x/s; if a redraw lands mid-click the browser drops the click.
-// Track press/release on the button itself and fire the click ourselves when that happens.
+// Only recover dropped mouse clicks. Touch browsers may deliver a delayed
+// native click after pointerup, so a synthetic click would purchase twice.
 { let pressed = null, fired = false;
-  document.addEventListener('pointerdown', e => { pressed = e.target.closest('button'); fired = false; }, true);
+  document.addEventListener('pointerdown', e => { pressed = e.pointerType === 'mouse' ? e.target.closest('button') : null; fired = false; }, true);
   document.addEventListener('click', () => { fired = true; }, true);
   document.addEventListener('pointerup', e => { const b = pressed; pressed = null;
     if (!b || b.disabled) return; const r = b.getBoundingClientRect();

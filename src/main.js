@@ -1,3 +1,4 @@
+import { illustratedUnit, showWorld } from './world.js';
 import * as G from './game.js?v=55';
 import * as Ads from './ads.js?v=53';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
@@ -104,10 +105,10 @@ function drill() {
   note(`🔩 Warped ${G.TABS[i].id === 'energy' ? 'Energy' : cur} ${Math.round(G.drillSec(s) / 60)} min`, `+${fmt(s.cur[i].sub(b0).max(0))} ${i === G.ENERGY ? '⚡' : cur}`);
 }
 function toast(a) {
-  const d = document.createElement('div'); d.className = 'toast';
+  const d = document.createElement('div'); d.className = 'toast achievement';
   d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
   $('toasts').appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
-  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, 5000);
+  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, compact.matches ? 2200 : 5000);
 }
 
 // ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
@@ -303,7 +304,7 @@ G.TABS.forEach((t, i) => {
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
   pane.innerHTML = `<header class="era"><div><small>FROM DIRT TO AI <span> / </span> ERA ${String(i + 1).padStart(2, '0')}</small><h1>${chapters[i][0]}</h1><p>${chapters[i][1]}</p></div></header><p class="intro" id="intro${i}"></p>${top}<div class="bonus" id="bonus${i}"></div>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
-      <div class="ico" id="r${i}_${k}"><span class="ie">${unitIcon(i, k)}</span><span id="n${i}_${k}" class="cnt"></span></div>
+      <div class="ico" id="r${i}_${k}"><span class="ie">${illustratedUnit(i, k) ?? unitIcon(i, k)}</span><span id="n${i}_${k}" class="cnt"></span></div>
       <div class="mid"><div class="top"><span id="h${i}_${k}" class="nm">${u}</span><small id="d${i}_${k}" class="sp"></small></div>
         <div class="cyc" id="cy${i}_${k}"><span id="cyf${i}_${k}"></span><em id="cyt${i}_${k}"></em></div>
         <div class="bot"><button id="b${i}_${k}" class="buy"></button><small class="mult" id="m${i}_${k}"></small></div>
@@ -552,6 +553,7 @@ function renderInner() {
   }
 
   // ---- pane: the current tab ----
+  showWorld($('pane'+i).querySelector('.era'), s);
   if (i === G.ENERGY) {
     const P = G.energyParts(s);
     const parts = [P.milestones.gt(1) && `🏁 Milestones x${fmt(P.milestones)}`, P.upgrades.gt(1) && `🔌 Energy upgrades x${fmt(P.upgrades)}`, P.research.gt(1) && `🔬 Research x${fmt(P.research)}`, P.surge.gt(1) && `⚡ Surge x5`].filter(Boolean);
@@ -580,6 +582,7 @@ function renderInner() {
     if (!vis) return;
     const open = G.unitUnlocked(s, i, k), card = $('c' + id);
     card.classList.toggle('locked', !open);
+    card.classList.toggle('working', open && s.units[i][k].gte(1) && G.isRunning(s,i,k));
     $('h' + id).textContent = (open ? '' : '🔒 ') + u;
     $('n' + id).textContent = fmt(G.D(s.units[i][k]).floor());
     const what = k === 0 ? (i === G.ENERGY ? '⚡' : t.cur) : t.units[k - 1];

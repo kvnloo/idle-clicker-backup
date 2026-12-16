@@ -121,10 +121,14 @@ export function openPulls(s, rng = Math.random) {
   return got;
 }
 
-// speed now comes only from that unit's common card: x2 per card level above 1
-export const speedLevel = (s, i, k) => Math.max(0, cardLevel(s, cardId(i, k)) - 1);
-// A unit runs on its own only once you own its card; otherwise tap to run one cycle.
-export const isAuto = (s, i, k) => !!s.allAuto || cardLevel(s, cardId(i, k)) >= 1;
+// Legacy accelerates familiar production, including the first cycle. At least
+// double speed. Halve the 30s cycle limit on each return through reset five.
+export function speedLevel(s, i, k) {
+  const card = Math.max(0, cardLevel(s, cardId(i, k)) - 1);
+  if (!s.mastered[i][k]) return card;
+  return card + Math.max(1, Math.ceil(Math.log2(CYCLES[k] / 30)) + Math.min(4, s.prestiges - 1));
+}
+export const isAuto = (s, i, k) => !!s.allAuto || s.mastered[i][k] || cardLevel(s, cardId(i, k)) >= 1;
 export const isRunning = (s, i, k) => isAuto(s, i, k) || !!(s.run && s.run[i] && s.run[i][k]);
 export function startCycle(s, i, k) {
   if (isAuto(s, i, k) || !D(s.units[i][k]).gte(1)) return false;
@@ -152,7 +156,7 @@ export const nextTab = s => { for (let j = 0; j < NT; j++) if (!tabUnlocked(s, j
 // Is a requirement something the player can already see? Otherwise just show "Locked".
 export const reqKnown = (s, r) => !r || (r.tab != null ? (tabUnlocked(s, r.tab) || nextTab(s) === r.tab) : tabUnlocked(s, r.i) && unitVisible(s, r.i, r.k));
 export function reqMet(s, r) { if (!r) return true; return r.tab != null ? tabUnlocked(s, r.tab) : s.units[r.i][r.k].gte(r.n); }
-export const unitUnlocked = (s, i, k) => reqMet(s, unitReq(i, k));
+export const unitUnlocked = (s, i, k) => s.mastered[i][k] || reqMet(s, unitReq(i, k));
 // Resource tabs open in order once Energy production reaches these ⚡/s. Space comes from research or Intelligence.
 export const TAB_AT = [0, 20, 3e6, 1e14, 1e22, 1e32, 1e43];
 export const SPACE_INTEL = 1e6;
@@ -300,6 +304,18 @@ export function prestige(s) {
   // ad rewards were paid for with real attention: they survive a Singularity
   fresh.adEnd = adBoostLeft(s); fresh.droneEnd = droneLeft(s); fresh.droneMult = s.droneMult || 1;
   fresh.lastAd = s.lastAd || 0; fresh.freeResearchAt = s.freeResearchAt || 0;
+  // Restore types, never quantities. Do not call buy/unlockTab: those grant rewards.
+  for (let i = 0; i < NT; i++) {
+    if (!tabUnlocked(s, i)) continue;
+    fresh.tabSeen[i] = true;
+    fresh.sensor[i] = s.sensor[i];
+    fresh.sensorOn[i] = s.sensor[i] && s.sensorOn[i];
+    for (let k = 0; k < TIERS; k++) {
+      if (!s.mastered[i][k] && !s.bought[i][k]) continue;
+      fresh.mastered[i][k] = fresh.seen[i][k] = true;
+      fresh.units[i][k] = ONE;
+    }
+  }
   applyHeadStart(fresh);
   Object.keys(s).forEach(k => delete s[k]);
   Object.assign(s, fresh);
@@ -414,7 +430,7 @@ export function checkAchievements(s) {
 // ---- state ------------------------------------------------------------------------------------------
 export function newState() {
   const cur = Array(NT).fill(ZERO); cur[ENERGY] = new Decimal(10);
-  return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), prog: grid(0), seen: grid(false),
+  return { v: 9, cur, earned: Array(NT).fill(ZERO), units: grid(ZERO), bought: grid(0), mastered: grid(false), prog: grid(0), seen: grid(false),
     tabSeen: Array(NT).fill(false), eup: Array(NT).fill(0), found: [], research: 0, legacy: ZERO, legacyTotal: ZERO, prestiges: 0,
     power: 0, clock: 0, t: Date.now(), adEnd: 0, droneEnd: 0, droneMult: 1, lastAd: 0, freeResearchAt: 0,
     pw: {}, sensor: Array(NT).fill(false), sensorOn: Array(NT).fill(false), sensorAcc: 0,
@@ -444,7 +460,7 @@ function produce(s, i, dt, rng) {
   for (let k = TIERS - 1; k >= 0; k--) {
     const u = s.units[i][k].floor(); // only whole units work; fractions are a unit still being built
     if (!u.gt(0)) { s.prog[i][k] = 0; continue; }
-    // No card for this unit = manual: a cycle runs only after you tap it (startCycle), then stops.
+    // Without mastery or a card: a cycle runs only after you tap it (startCycle), then stops.
     const auto = isAuto(s, i, k);
     if (!auto && !(s.run && s.run[i] && s.run[i][k])) continue;
     let cyc = pw(2, speedLevel(s, i, k)).mul(dt).mul(speedFactor(s)).div(CYCLES[k]).add(s.prog[i][k]);
@@ -608,6 +624,7 @@ export function load(raw) {
   s.found = Array.isArray(raw.found) ? raw.found.filter(x => x === 'space') : [];
   s.research = Math.floor(num(raw.research));
   s.legacy = fix(raw.legacy); s.legacyTotal = Decimal.max(fix(raw.legacyTotal), s.legacy); s.prestiges = Math.floor(num(raw.prestiges));
+  if (s.prestiges) s.mastered = rows(raw.mastered, v => v === true, false);
   s.tree = cleanTree(raw.tree); s.ach = cleanAch(raw.ach);
   s.pw = cleanPw(raw.pw); s.sensor = arr(raw.sensor, Boolean); s.sensorOn = arr(raw.sensorOn, Boolean).map((on, i) => on && s.sensor[i]);
   s.sensorAcc = Math.min(1, num(raw.sensorAcc));

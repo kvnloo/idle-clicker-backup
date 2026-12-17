@@ -117,6 +117,11 @@ body.fx-low :is(.panorama,.ie) * { animation:none }
   .tut:is([data-id=buy],[data-id=tap]) p { margin:0; flex:1 }
   .tut .tut-skip { max-width:76px }
   #toasts { z-index:110; top:max(6px,env(safe-area-inset-top)); right:6px; max-width:calc(100vw - 12px); gap:2px }
+}
+@media(max-width:600px), (max-height:540px) {
+  #hdr #toasts { gap:3px }
+  .toast.ctoast { padding:4px 8px; max-width:calc(100vw - 32px); line-height:1.1 }
+  .toast.ctoast img { width:32px; height:32px }
   .toast.achievement { min-width:0; padding:5px 8px }
   .toast.achievement .tn { font-size:.85rem; display:inline }
   .toast.achievement .tb { display:inline; margin-left:6px; font-size:.76rem }
@@ -175,3 +180,9 @@ body:not(.fx-low) .buy .pb > span { transition:width 100ms linear }
 #achmodal .modal-x { position:sticky; top:0; float:right; z-index:4; background:#252d35 }
 #achsum { margin-right:50px; font-size:clamp(1rem,4vw,1.35rem) }
 #achpanel { clear:both }
+@media (max-height:540px) and (orientation:landscape) {
+  #hdr #toasts { left:max(6px,env(safe-area-inset-left)); right:auto; max-width:29% }
+  .toast.achievement .tb { display:block; margin:0 }
+  .toast.ctoast { gap:5px; font-size:.85rem }
+  .toast.ctoast img { width:24px; height:24px }
+}

@@ -130,8 +130,8 @@ button * { pointer-events: none; }
 
 .cidx{width:100%;border-collapse:collapse;font-size:.85rem;margin-bottom:.6rem}.cidx td,.cidx th{padding:2px 6px;border-bottom:1px solid #222;text-align:left}.cidx img{width:28px;height:28px;object-fit:cover;object-position:top;border-radius:50%}
 .cidx tr:not(.own){opacity:.55}.cidx tr.own td:last-child{color:#e8c547}
-.ctoast{position:fixed;right:12px;bottom:90px;z-index:300;background:#1a1d24;border:2px solid #e8c547;border-radius:10px;padding:.4rem .6rem;display:flex;gap:.5rem;align-items:center;animation:cin .3s ease-out;max-width:300px}
-.ctoast+.ctoast{bottom:160px}.ctoast+.ctoast+.ctoast{bottom:230px}.ctoast img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top}
+.ad-notice{position:fixed;right:12px;bottom:90px;z-index:300;background:#1a1d24;border:2px solid #e8c547;border-radius:10px;padding:.4rem .6rem;display:flex;gap:.5rem;align-items:center;animation:cin .3s ease-out;max-width:300px}
+.ctoast.toast{display:flex;align-items:center;gap:10px}.portraits{display:flex}.portraits img+img{margin-left:-10px}.ctoast img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:top}
 @keyframes cin{from{transform:translateX(120%)}}
 
 .row.manual .ico,.row.manual .cyc{cursor:pointer}.row.idle .cyc{outline:2px dashed #e8c547;animation:glow 1.5s infinite}.row.idle .cyc em{color:#e8c547}

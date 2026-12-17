@@ -114,11 +114,22 @@ function drill() {
   if (!G.useDrill(s, i)) return note('🔩 Steel Drill', "Can't warp this tab");
   note(`🔩 Warped ${G.TABS[i].id === 'energy' ? 'Energy' : cur} ${Math.round(G.drillSec(s) / 60)} min`, `+${fmt(s.cur[i].sub(b0).max(0))} ${i === G.ENERGY ? '⚡' : cur}`);
 }
+// One live row per reward type, including rewards earned on adjacent ticks.
+function rewardRow(kind, amount) {
+  const host = $('toasts');
+  const row = host.querySelector('.' + kind) || el('div', { className: 'toast ' + kind }, host);
+  row.count = (row.count || 0) + amount;
+  clearTimeout(row.expiry);
+  row.expiry = setTimeout(() => row.remove(), 4000);
+  requestAnimationFrame(() => row.classList.add('in'));
+  return row;
+}
 function toast(a) {
-  const d = document.createElement('div'); d.className = 'toast achievement';
-  d.innerHTML = `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div><div class="tb">+2% all production</div>`;
-  $('toasts').appendChild(d); requestAnimationFrame(() => d.classList.add('in'));
-  setTimeout(() => { d.classList.remove('in'); setTimeout(() => d.remove(), 500); }, compact.matches ? 2200 : 5000);
+  const row = rewardRow('achievement', 1);
+  const details = row.count === 1
+    ? `<div class="tt">🏆 Achievement unlocked</div><div class="tn">${a.name}</div><div class="td">${a.desc}</div>`
+    : `<div class="tn">🏆 ${row.count} Achievements</div>`;
+  row.innerHTML = details + `<div class="tb">+${2 * row.count}% all production</div>`;
 }
 
 // ---- header: ⚡ (jumps to Energy), tab bar, 📺 Boost, 🏆 achievements, ☰ settings ----
@@ -243,10 +254,17 @@ function pullToasts() {
   if (latest === lastPull) return;
   const fresh = p.slice(p.lastIndexOf(lastPull) + 1);
   lastPull = latest;
-  for (const g of fresh.slice(-5)) { const c = G.CARD[g.id], t = el('div', { className: 'ctoast' }, document.body);
-    t.innerHTML = `<img src="src/img/${c.img}"><div><b>🃏 ${c.who}</b><br><small>${cardSubject(c)} · Lv${g.level}${g.up ? (g.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small></div>`;
-    setTimeout(() => t.remove(), 4000); }
-  if (fresh.length > 5) { const t = el('div', { className: 'ctoast' }, document.body); t.textContent = `+${fresh.length - 5} more cards`; setTimeout(() => t.remove(), 4000); }
+  if (!fresh.length) return;
+  const row = rewardRow('ctoast', fresh.length);
+  const c = G.CARD[latest.id];
+  row.cards = (row.cards || []).concat(fresh).slice(-3);
+  const portraits = row.cards.map(pull => {
+    const card = G.CARD[pull.id];
+    return `<img src="src/img/${card.img}" alt="${card.who}">`;
+  }).join('');
+  const label = row.count > 1 ? `<b>🃏 +${row.count} Cards</b>`
+    : `<b>🃏 ${c.who}</b><br><small>${cardSubject(c)} · Lv${latest.level}${latest.up ? (latest.level === 1 && c.rarity === 'common' ? ' — now auto!' : ' ⬆') : ''}</small>`;
+  row.innerHTML = `<div class="portraits">${portraits}</div><div>${label}</div>`;
 }
 $('menu').onclick = () => openModal('setmodal');
 
@@ -256,6 +274,7 @@ $('prestige').onclick = () => {
   if (g.lt(1) || !confirm(`Reset this run for +${fmt(g)} Legacy? Keep cards, XP, unlocked tabs and sensors. Restart with one of each generator type you bought. They run automatically and faster.`)) return;
   G.claimAllXP(s);
   G.prestige(s);
+  $('toasts').replaceChildren();
   track('prestige', { n: s.prestiges });
   closeModal($('setmodal'));
   setPowers(false);
@@ -266,7 +285,7 @@ $('prestige').onclick = () => {
 };
 el('button', { id: 'treeall', className: 'wide', textContent: '⬆ Buy all affordable Legacy upgrades (cheapest first)', onclick: act(() => G.buyAllTree(s)) }, $('tree'));
 for (const n of G.TREE) el('button', { id: 'tr_' + n.id, className: 'wide', onclick: act(() => G.buyTree(s, n.id)) }, $('tree'));
-$('reset').onclick = () => { if (confirm('Wipe save?')) { s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
+$('reset').onclick = () => { if (confirm('Wipe save?')) { $('toasts').replaceChildren(); s = G.newState(); tab = 0; tutDone = {}; tutSave(); save(); render(); } };
 
 // ---- footer: the current tab's Energy upgrade + power, Power abilities, buy amount ----
 const compact = matchMedia('(max-width:600px), (max-height:540px) and (orientation:landscape)');

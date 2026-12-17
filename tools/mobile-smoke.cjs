@@ -452,3 +452,51 @@ test('recent cards and notifications continue after the 200th card',async()=>{
   assert.equal(await p.locator('.ctoast').filter({hasText:'Vitruvius'}).count(),1);
   await p.close();
 });
+
+async function rewardBurst(width=320,height=568) {
+  const p=await game(width,height);
+  await p.tap('#b0_0');
+  await p.evaluate(()=>{
+    document.querySelector('.tut-skip')?.click();
+    const {s,G,setTab}=__game;
+    s.cur[0]=G.D(1e14);
+    for(let k=0;k<6;k++)s.units[0][k]=G.D(11);
+    G.tick(s,.1);setTab(0);
+  });
+  await p.waitForTimeout(550);
+  return p;
+}
+
+test('overlapping achievement waves report the combined bonus once',async()=>{
+  const p=await rewardBurst();
+  const earned=await p.evaluate(()=>Object.keys(__game.s.ach).length);
+  assert.ok(earned>=7);
+  assert.equal(await p.locator('.achievement').count(),1);
+  assert.ok((await p.textContent('.achievement')).includes('+'+2*earned+'%'));
+  await p.close();
+});
+
+test('simultaneous founders share a portrait strip and retain every card',async()=>{
+  const p=await rewardBurst(1280,800);
+  assert.equal(await p.locator('.ctoast').count(),1);
+  assert.equal(await p.locator('.ctoast img').count(),3);
+  assert.ok((await p.textContent('.ctoast')).includes('6'));
+  assert.equal(await p.evaluate(()=>__game.s.pulls.length),6);
+  await p.close();
+});
+
+test('reward bursts leave phone production and purchase controls visible',async()=>{
+  for(const [w,h] of [[320,568],[568,320],[844,390]]) {
+    const p=await rewardBurst(w,h);
+    assert.ok(await p.evaluate(()=>{
+      const bounds=id=>document.querySelector(id).getBoundingClientRect();
+      return [...document.querySelectorAll('.ctoast,.achievement')].every(t=>{
+        const r=t.getBoundingClientRect();
+        const clear=button=>r.bottom<=button.top || r.right<=button.left || r.left>=button.right || r.top>=button.bottom;
+        return r.top>=bounds('#hdr').bottom && clear(bounds('#cy0_0')) && clear(bounds('#b0_0')) &&
+          r.left>=0 && r.right<=innerWidth && getComputedStyle(t).pointerEvents==='none';
+      });
+    }));
+    await p.close();
+  }
+});

@@ -59,8 +59,18 @@ const sim = {
 
 // ---- CrazyGames SDK v3 — verified 2026-12-09 on localhost (SDK env "local", demo rewarded ad -> rewarded:true). ----
 const crazygames = {
-  init: async () => { await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js'); await window.CrazyGames.SDK.init(); },
+  init: async () => {
+    await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js');
+    await window.CrazyGames.SDK.init();
+    window.CrazyGames.SDK.game.loadingStart();
+  },
   ready: () => loaded && !!(window.CrazyGames && window.CrazyGames.SDK),
+  // QA requires loadingStop once, then gameplayStart/Stop whenever play pauses or resumes.
+  gameplay: on => {
+    const game = window.CrazyGames.SDK.game;
+    if (!crazygames.started) { crazygames.started = true; game.loadingStop(); }
+    game[on ? 'gameplayStart' : 'gameplayStop']();
+  },
   show: () => new Promise((resolve, reject) => {
     const request = window.CrazyGames.SDK.ad.requestAd('rewarded', {
       adStarted: () => {}, adFinished: () => resolve(true), adError: reject,
@@ -109,14 +119,28 @@ const P = PROVIDERS[provider] || null;
 if (!P && provider !== 'off') console.warn(`unknown ad provider "${provider}"; ads disabled`);
 if (P && P.init && typeof document !== 'undefined') {
   loading = true;
-  bounded(P.init(), 15000).then(() => { loaded = true; }, e => console.warn('ad provider init failed:', e))
+  bounded(P.init(), 15000).then(() => { loaded = true; applyGameplay(); }, e => console.warn('ad provider init failed:', e))
     .finally(() => { loading = false; });
+}
+
+// The game reports play/pause here; providers with a lifecycle API (CrazyGames) mirror it once loaded.
+let playing = null;
+function applyGameplay() {
+  if (!loaded || !P?.gameplay || playing === null) return;
+  try { P.gameplay(playing); } catch (e) { console.warn('gameplay event failed', e); }
+}
+export function setGameplay(on) {
+  if (playing === !!on) return;
+  playing = !!on;
+  applyGameplay();
 }
 
 export const isAvailable = () => !!P && !busy && P.ready();
 export async function showRewarded(placement) {
   if (!isAvailable()) return { rewarded: false, unavailable: true };
   busy = true;
+  const resume = playing;
+  setGameplay(false);
   let rewarded = false, unavailable = false;
   try {
     tracker('ad_start', { pl: placement });
@@ -124,7 +148,7 @@ export async function showRewarded(placement) {
   } catch (e) {
     unavailable = true;
     console.warn('Rewarded ad unavailable', e);
-  } finally { busy = false; }
+  } finally { busy = false; if (resume) setGameplay(true); }
   tracker(rewarded ? 'ad_complete' : 'ad_skip', { pl: placement });
   return { rewarded, unavailable };
 }

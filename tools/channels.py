@@ -22,7 +22,7 @@ for channel in ['itch','fly','crazy-basic','crazy-full']:
         ads += src[src.index(f'const {provider} ='):src.index(end)]
         ads += f'const P = {provider};\n' + src[src.index('if (P && P.init'):]
     else:
-        ads += 'export const setTracker=()=>{}, isAvailable=()=>false, isLoading=()=>false, isBusy=()=>false, showRewarded=async()=>({rewarded:false});'
+        ads += 'export const setTracker=()=>{}, setGameplay=()=>{}, isAvailable=()=>false, isLoading=()=>false, isBusy=()=>false, showRewarded=async()=>({rewarded:false});'
     subprocess.run(['node','--input-type=module'],input=ads+f'\nif(provider!=="{provider}" || isAvailable()) throw Error();',text=True,check=True)
     path = out/f'{channel}-{version}.zip'
     with zipfile.ZipFile(path,'w') as z:

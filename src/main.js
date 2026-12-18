@@ -1,6 +1,6 @@
 import { illustratedUnit, showWorld } from './world.js?v=2';
 import * as G from './game.js?v=58';
-import * as Ads from './ads.js?v=53';
+import * as Ads from './ads.js?v=54';
 import { unitIcon, tabIcon, BOLT } from './icons.js?v=75';
 const KEY = 'dirt-to-ai-v9', OLD_KEY = 'dirt-to-ai-v8';
 const fresh = location.hash === '#reset';
@@ -909,11 +909,13 @@ async function droneChoice() {
 let last = performance.now(), away = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if (!Ads.isBusy()) Ads.setGameplay(false);
     if (Ads.isBusy() || away) return;
     save();
     away = true;
   } else if (away) {
     away = false;
+    Ads.setGameplay(true);
     last = performance.now();
     const pending = s.offline;
     G.catchUp(s);
@@ -941,4 +943,4 @@ setInterval(saveVisible, 5000);
 window.addEventListener('beforeunload', saveVisible);
 window.__game = { G, Ads, get s() { return s; }, setTab: x => { tab = x; render(); } };
 render();
-welcomeBack(); scheduleDrone();
+welcomeBack(); scheduleDrone(); Ads.setGameplay(!document.hidden);

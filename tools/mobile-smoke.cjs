@@ -502,11 +502,12 @@ test('reward bursts leave phone production and purchase controls visible',async(
 });
 
 test('tier XP appearing and being claimed leaves phone tap targets in place',async()=>{
-  // localhost selects the simulated ad provider, so the Watch ad button is shown as well.
+  // In a checkout, localhost selects the simulated ad provider, so the Watch ad button is shown as well.
   for (const host of ['game.invalid','localhost']) for (const [w,h] of [[320,568],[390,844],[568,320],[844,390]]) {
-    const p=await game(w,h,host), at=`${host} ${w}x${h}`;
+    const p=await game(w,h,host), at0=`${host} ${w}x${h}`;
     await p.evaluate(()=>{ document.querySelector('.tut-skip')?.click(); const {s,G,setTab}=__game; s.noAch=true; s.cur[0]=G.D(1e7); G.buy(s,0,0,24); G.buy(s,0,1,1); s.pulls=[]; setTab(0); });
-    assert.equal(await p.locator('#adboost').isVisible(), host==='localhost', at);
+    // Release builds pin their own provider, so record which layout this run covers instead of assuming it.
+    const ads=await p.locator('#adboost').isVisible(), at=`${at0} ads ${ads?'on':'off'}`;
     const ids=['#b0_0','#cy0_0','#b0_1','#tabs','#cardsbtn','#menu'], boxes=()=>Promise.all(ids.map(id=>p.locator(id).boundingBox()));
     const before=await boxes(), scroll=await p.evaluate(()=>scrollY);
     // Start the Water Wheel without letting Playwright scroll it into view; the 25th Campfire it makes adds tier XP.
@@ -523,6 +524,24 @@ test('tier XP appearing and being claimed leaves phone tap targets in place',asy
     await p.waitForSelector('#claimall',{state:'hidden'});
     const claimed=await boxes();
     ids.forEach((id,n)=>assert.equal(claimed[n].y,before[n].y,`${at} ${id} moved after claiming`));
+    await p.close();
+  }
+});
+
+test('landscape phones keep every era title on one line beside a visible panorama',async()=>{
+  for (const [w,h] of [[568,320],[844,390]]) {
+    const p=await game(w,h);
+    await p.evaluate(()=>{ document.querySelector('.tut-skip')?.click(); const {s,G}=__game; s.noAch=true; s.tabSeen.fill(true); s.cur[0]=G.D('1e110'); });
+    for (let k=0;k<8;k++) {
+      await p.evaluate(k=>__game.setTab(k),k);
+      const m=await p.evaluate(k=>{ const era=document.querySelector(`#pane${k} .era`), box=era.querySelector(':scope > div:last-child'), h1=box.querySelector('h1');
+        const e=era.getBoundingClientRect(), b=box.getBoundingClientRect(), lh=parseFloat(getComputedStyle(h1).lineHeight)||h1.getBoundingClientRect().height;
+        return {cover:(b.width*b.height)/(e.width*e.height), lines:Math.round(h1.getBoundingClientRect().height/lh), title:h1.textContent, inside:b.right<=e.right+0.5, clipped:h1.scrollWidth>h1.clientWidth}; },k);
+      assert.equal(m.lines,1,`${w}x${h} ${m.title} wraps`);
+      assert.equal(m.clipped,false,`${w}x${h} ${m.title} is cut off`);
+      assert.ok(m.inside,`${w}x${h} ${m.title} overflows the panorama`);
+      assert.ok(m.cover<0.3,`${w}x${h} ${m.title} covers ${(100*m.cover).toFixed(0)}% of the panorama`);
+    }
     await p.close();
   }
 });

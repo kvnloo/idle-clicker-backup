@@ -355,7 +355,8 @@ const chapters = [
 // ---- panes: the current tab's unit cards ----
 G.TABS.forEach((t, i) => {
   const pane = el('div', { id: 'pane' + i, className: 'pane th-' + t.id }, $('panes'));
-  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p><details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : `<div class="goal" id="goal${i}"><b id="goalName${i}"></b><small></small><progress aria-labelledby="goalName${i}"></progress></div>`;
+  const goalBox = `<div class="goal" id="goal${i}"${i === G.ENERGY ? ' hidden' : ''}><b id="goalName${i}"></b><small></small><progress aria-labelledby="goalName${i}"></progress></div>`;
+  const top = i === G.ENERGY ? `<p class="mult" id="emult"></p>${goalBox}<details id="msbox" class="card"><summary id="mssum"></summary><div class="msgrid" id="mslist"></div></details>` : goalBox;
   const log = i === G.AI ? `<details id="logbox" class="card"><summary id="logsum"></summary><ul id="log"></ul></details>` : '';
   pane.innerHTML = `<header class="era"><div><small>FROM DIRT TO AI <span> / </span> ERA ${String(i + 1).padStart(2, '0')}</small><h1>${chapters[i][0]}</h1><p>${chapters[i][1]}</p></div></header><p class="intro" id="intro${i}"></p>${top}<details class="bonus" id="bonus${i}" hidden><summary></summary><ul></ul></details>${log}<div class="units">` + t.units.map((u, k) => `
     <div class="row unit" id="c${i}_${k}">
@@ -525,6 +526,18 @@ function showGoal(i) {
     }
     lastGoal = next;
   }
+}
+// Every milestone boosts Energy, so Energy points at the closest one among unlocked resources.
+function showEnergyGoal() {
+  const box = $('goal0'), bar = box.querySelector('progress');
+  const open = G.MILESTONES.filter(m => G.tabUnlocked(s, m.i) && !G.msReached(s, m));
+  box.hidden = !open.length;
+  if (!open.length) return;
+  const m = open.reduce((a, b) => s.earned[b.i].div(b.at).gt(s.earned[a.i].div(a.at)) ? b : a);
+  box.firstChild.textContent = '🏁 ' + m.name + ' · ' + m.desc;
+  box.querySelector('small').textContent = `${fmt(s.earned[m.i])} / ${fmt(m.at)} ${G.TABS[m.i].cur}`;
+  bar.max = m.at;
+  bar.value = s.earned[m.i].toNumber();
 }
 function showLines(list, lines) {
   if (list.childElementCount !== lines.length || lines.some((line,j) => list.children[j].textContent !== line)) {
@@ -705,6 +718,7 @@ function renderInner() {
     $('emult').innerHTML = `⚡ production multiplier: <b>x${factor(G.energyMult(s))}</b>${parts.length ? ' = ' + parts.join(' · ') : ''}` + (G.costMult(s).lt(1) ? ` · all costs x${G.costMult(s).toNumber().toFixed(2)}` : '');
     const got = G.MILESTONES.filter(m => G.msReached(s, m)).length;
     $('mssum').textContent = `🏁 Milestone bonuses ${got}/${G.MILESTONES.length}`;
+    showEnergyGoal();
     if (msGot !== null && got > msGot) pulse($('msbox'), 'tierup'); msGot = got;
     if ($('msbox').open) $('mslist').innerHTML = G.MILESTONES.map(m => {
       const ok = G.msReached(s, m), have = s.earned[m.i], seen = G.tabUnlocked(s, m.i);

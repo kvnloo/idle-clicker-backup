@@ -545,3 +545,23 @@ test('landscape phones keep every era title on one line beside a visible panoram
     await p.close();
   }
 });
+
+test('Energy shows the nearest milestone once a milestone resource is unlocked',async()=>{
+  for (const [w,h] of [[320,568],[844,390],[1280,800]]) {
+    const p=await game(w,h), at=`${w}x${h}`, goal=p.locator('#goal0');
+    await p.evaluate(()=>document.querySelector('.tut-skip')?.click());
+    assert.equal(await goal.isVisible(),false,`${at} hidden before Dirt`);
+    await p.evaluate(()=>{ const {s,G,setTab}=__game; s.noAch=true; s.tabSeen[1]=true; s.earned[1]=G.D(400); s.earned[2]=G.D(10); s.tabSeen[2]=true; setTab(0); });
+    await p.waitForFunction(()=>/Biofuel/.test(document.querySelector('#goal0').textContent));
+    const text=await goal.textContent();
+    assert.match(text,/🏁 Biofuel · ⚡ production x1\.5/,at); assert.match(text,/400 \/ 1\.00 K Dirt/,at);
+    assert.equal(await p.evaluate(()=>document.querySelector('#goal0 progress').value),400,at);
+    // Nearest wins: Ore at 900/1K overtakes Dirt at 400/1K.
+    const buy=await p.locator('#b0_0').boundingBox();
+    await p.evaluate(()=>{ __game.s.earned[2]=__game.G.D(900); });
+    await p.waitForFunction(()=>/Steel Pipes/.test(document.querySelector('#goal0').textContent));
+    assert.match(await goal.textContent(),/900 \/ 1\.00 K Ore/,at);
+    assert.deepEqual(await p.locator('#b0_0').boundingBox(),buy,`${at} Buy stays put when the goal changes`);
+    await p.close();
+  }
+});

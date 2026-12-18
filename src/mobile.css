@@ -93,6 +93,8 @@
 .working .ie .gi-unit { animation:work 1.6s ease-in-out infinite alternate }
 .working .gi-unit .f { animation:twinkle 1s ease-in-out infinite alternate }
 body.fx-low :is(.panorama,.ie) * { animation:none }
+/* ENG-3432: an idle era's crew and machines freeze mid-motion; water, birds and orbits keep going. */
+.panorama.idle :is(.worker, .worker *, .equipment *, .conveyor, .conveyor *, .train, .train *, .villager, .villager *) { animation-play-state:paused }
 @keyframes mill { to { transform:rotate(360deg) } }
 @keyframes flame { to { transform:scale(.89,1.13) skewX(5deg) } }
 @keyframes drift { from {opacity:0} 20% {opacity:.85} to {transform:translate(12px,-35px) scale(1.5);opacity:0} }

@@ -711,6 +711,9 @@ function renderInner() {
 
   // ---- pane: the current tab ----
   showWorld($('pane'+i).querySelector('.era'), s, i);
+  // ENG-3432: the crew and machines stand still while nothing in this era is producing.
+  const pano = $('pane'+i).querySelector('.panorama');
+  if (pano) pano.classList.toggle('idle', !t.units.some((u, k) => G.unitUnlocked(s, i, k) && s.units[i][k].gte(1) && G.isRunning(s, i, k)));
   if (i === G.ENERGY) {
     const P = G.energyParts(s);
     const parts = [P.milestones.gt(1) && `🏁 Milestones x${factor(P.milestones)}`, P.upgrades.gt(1) && `🔌 Energy upgrades x${factor(P.upgrades)}`, P.research.gt(1) && `🔬 Research x${factor(P.research)}`, P.surge.gt(1) && `⚡ Surge x5`].filter(Boolean);

@@ -336,7 +336,7 @@ G.TABS.forEach((t, i) => {
   if (i === G.SI) { const box = el('div', { id: 'sensors', className: 'sensors' }, f); el('div', { id: 'sensortxt' }, box);
     G.TABS.forEach((u, j) => el('button', { id: 'sn' + j, onclick: act(() => (s.sensor[j] ? G.toggleSensor(s, j) : G.buySensor(s, j))) }, box)); }
   if (i === G.AI) {
-    el('button', { id: 'research', onclick: act(() => G.research(s)) }, f);
+    el('button', { id: 'research', onclick: act(() => { const b = G.research(s); if (b) { note('🔬 ' + b.name, b.desc); pulse($('logbox'), 'tierup'); } }) }, f);
     el('button', { id: 'freeresearch', className: 'ad', onclick: () => watchAd('research', () => G.freeResearch(s)) }, f);
     el('div', { className: 'teaser', innerHTML: '🔒 🧬 <b>New Industries</b> (coming soon): Biotech, Space, Finance' }, f);
   }

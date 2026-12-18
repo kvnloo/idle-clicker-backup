@@ -588,3 +588,29 @@ test('panorama crews pause while their era is idle and resume when production re
   assert.equal(await p.evaluate(()=>document.querySelector('.panorama').getAnimations({subtree:true}).length),0);
   await p.close();
 });
+test('a breakthrough names what it boosted and pulses its history without moving Buy',async()=>{
+  for (const [w,h] of [[390,844],[1280,800]]) {
+    const p=await game(w,h);
+    await p.evaluate(()=>{const {G,s,setTab}=__game;s.cur[0]=G.D('1e60');for(let i=1;i<7;i++){G.unlockTab(s,i);s.cur[i]=G.D('1e40');}setTab(G.AI)});
+    await p.evaluate(()=>{localStorage.removeItem('dta-open-logbox');document.querySelector('#logbox').open=false});
+    await p.waitForTimeout(300); const box=await p.locator('#logbox').boundingBox();
+    // Unaffordable research changes nothing.
+    await p.evaluate(()=>{const {G,s}=__game;s.cur[G.AI]=G.D(0);document.querySelector('#research').disabled=false;document.querySelector('#research').click()});
+    assert.equal(await p.evaluate(()=>document.querySelector('#logbox').open),false,`${w} unaffordable`);
+    await p.evaluate(()=>{const {G,s}=__game;s.cur[G.AI]=G.D('1e40');const r=document.querySelector('#research');r.disabled=false;r.click()});
+    const st=await p.evaluate(()=>{const b=document.querySelector('#logbox'),t=[...document.querySelectorAll('#toasts .toast')].pop();
+      return {open:b.open,pulse:b.classList.contains('tierup'),anim:getComputedStyle(b,'::after').animationName,
+        toast:t?t.querySelector('.tt').textContent+': '+t.querySelector('.td').textContent:'',visible:t?getComputedStyle(t.querySelector('.td')).display!=='none':false,
+        hist:__game.s.history[0],sum:document.querySelector('#logsum').textContent}});
+    assert.equal(st.pulse,true,`${w} pulses`); assert.equal(st.anim,'tierpulse'); assert.equal(st.open,false,`${w} history stays as the player left it`);
+    assert.equal(st.toast,'🔬 '+st.hist,JSON.stringify(st)); assert.ok(st.visible,`${w} toast text visible`);
+    assert.match(st.sum,/\(1\)/);
+    // The history keeps its size, so this feedback never pushes the unit cards. (A breakthrough on this
+    // tab can still add main's existing 'boosting this tab' line, which is pre-existing behaviour.)
+    assert.equal((await p.locator('#logbox').boundingBox()).height,box.height,`${w} history keeps its size`);
+    await p.evaluate(()=>document.querySelector('#fxbtn').click());
+    await p.evaluate(()=>{const r=document.querySelector('#research');r.disabled=false;r.click()});
+    assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#logbox'),'::after').animationName),'none','reduced effects');
+    await p.close();
+  }
+});

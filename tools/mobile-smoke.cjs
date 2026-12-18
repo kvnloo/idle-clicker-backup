@@ -6,15 +6,15 @@ const path = require('node:path');
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => browser.close());
-async function game(width=390, height=844) {
+async function game(width=390, height=844, host='game.invalid') {
   const p = await browser.newPage({ viewport:{width,height}, hasTouch:true, isMobile:true, serviceWorkers:"block" });
   p.setDefaultTimeout(3500);
   await p.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (u.hostname !== 'game.invalid' || r.request().method() !== 'GET') return r.abort();
+    if (u.hostname !== host || r.request().method() !== 'GET') return r.abort();
     return r.fulfill({path:path.join(process.argv[2] || process.cwd(), u.pathname==='/'?'index.html':u.pathname)});
   });
-  await p.goto('https://game.invalid/');
+  await p.goto(`https://${host}/`);
   await p.waitForFunction(()=>window.__game);
   await p.evaluate(()=>document.fonts.ready);
   return p;
@@ -497,6 +497,32 @@ test('reward bursts leave phone production and purchase controls visible',async(
           r.left>=0 && r.right<=innerWidth && getComputedStyle(t).pointerEvents==='none';
       });
     }));
+    await p.close();
+  }
+});
+
+test('tier XP appearing and being claimed leaves phone tap targets in place',async()=>{
+  // localhost selects the simulated ad provider, so the Watch ad button is shown as well.
+  for (const host of ['game.invalid','localhost']) for (const [w,h] of [[320,568],[390,844],[568,320],[844,390]]) {
+    const p=await game(w,h,host), at=`${host} ${w}x${h}`;
+    await p.evaluate(()=>{ document.querySelector('.tut-skip')?.click(); const {s,G,setTab}=__game; s.noAch=true; s.cur[0]=G.D(1e7); G.buy(s,0,0,24); G.buy(s,0,1,1); s.pulls=[]; setTab(0); });
+    assert.equal(await p.locator('#adboost').isVisible(), host==='localhost', at);
+    const ids=['#b0_0','#cy0_0','#b0_1','#tabs','#cardsbtn','#menu'], boxes=()=>Promise.all(ids.map(id=>p.locator(id).boundingBox()));
+    const before=await boxes(), scroll=await p.evaluate(()=>scrollY);
+    // Start the Water Wheel without letting Playwright scroll it into view; the 25th Campfire it makes adds tier XP.
+    await p.evaluate(()=>document.querySelector('#cy0_1').click());
+    await p.waitForSelector('#claimall:visible',{timeout:8000});
+    assert.equal(await p.evaluate(()=>scrollY),scroll,at);
+    const shown=await boxes(), claim=await p.locator('#claimall').boundingBox();
+    ids.forEach((id,n)=>{ assert.equal(shown[n].y,before[n].y,`${at} ${id} moved when XP appeared`); if (id!=='#tabs') assert.equal(shown[n].x,before[n].x,`${at} ${id} moved sideways`); });
+    assert.ok(claim.height>=44 && claim.width>=44,`${at} claim button is a full tap target`);
+    assert.ok(await p.evaluate(({x,y,width,height})=>document.elementFromPoint(x+width/2,y+height/2).closest('#claimall')!==null,claim),`${at} claim button is not covered`);
+    const xp=await p.evaluate(()=>__game.s.xp);
+    await p.tap('#claimall');
+    assert.ok(await p.evaluate(x=>__game.s.xp>x,xp),`${at} claim still collects XP`);
+    await p.waitForSelector('#claimall',{state:'hidden'});
+    const claimed=await boxes();
+    ids.forEach((id,n)=>assert.equal(claimed[n].y,before[n].y,`${at} ${id} moved after claiming`));
     await p.close();
   }
 });

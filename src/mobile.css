@@ -190,3 +190,9 @@ body:not(.fx-low) .buy .pb > span { transition:width 100ms linear }
   .toast.ctoast { gap:5px; font-size:.85rem }
   .toast.ctoast img { width:24px; height:24px }
 }
+/* Short landscape phones: a one-line title chip so the small era panorama stays visible. */
+@media (max-height:540px) and (orientation:landscape) {
+  .era { padding:3px }
+  .era > div:last-child { padding:2px 6px; max-width:100% }
+  .era h1 { font-size:.9rem; max-width:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+}

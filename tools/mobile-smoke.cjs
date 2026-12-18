@@ -565,3 +565,26 @@ test('Energy shows the nearest milestone once a milestone resource is unlocked',
     await p.close();
   }
 });
+test('panorama crews pause while their era is idle and resume when production restarts',async()=>{
+  const p=await game();
+  const state=()=>p.evaluate(()=>{
+    const pano=document.querySelector('.panorama'), swing=pano.querySelector('.worker .swing');
+    const anims=el=>el.getAnimations().map(a=>a.playState);
+    return {idle:pano.classList.contains('idle'), swing:swing?anims(swing):[], birds:[...pano.querySelectorAll('.birds,.water')].flatMap(anims)};
+  });
+  await p.evaluate(()=>{const {G,s,setTab}=__game;s.tabSeen.fill(true);s.cur[0]=G.D('1e100');G.buy(s,1,0,3);setTab(1)});
+  assert.equal(await p.evaluate(()=>__game.G.isRunning(__game.s,1,0)),false,'precondition: Ore unit waits for a tap');
+  let st=await state();
+  assert.equal(st.idle,true); assert.ok(st.swing.length && st.swing.every(x=>x==='paused'),JSON.stringify(st));
+  await p.evaluate(()=>{const {G,s,setTab}=__game;G.startCycle(s,1,0);setTab(1)});
+  await p.waitForFunction(()=>!document.querySelector('.panorama').classList.contains('idle'));
+  st=await state();
+  assert.ok(st.swing.every(x=>x==='running'),JSON.stringify(st));
+  // Ambient scenery never pauses; Dirt keeps its water moving while idle.
+  await p.evaluate(()=>{const {G,s,setTab}=__game;G.buy(s,0,0,1);s.run[0][0]=0;setTab(0)});
+  st=await state();
+  assert.ok(st.idle && st.birds.length && st.birds.every(x=>x==='running'),JSON.stringify(st));
+  await p.evaluate(()=>document.querySelector('#fxbtn').click());
+  assert.equal(await p.evaluate(()=>document.querySelector('.panorama').getAnimations({subtree:true}).length),0);
+  await p.close();
+});

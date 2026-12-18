@@ -67,7 +67,7 @@ test('legacy saves, offline progress, card stacking and capped acceleration', ()
   const s = previous();
   s.sensorOn.fill(false);
   s.cards[G.cardId(0,11)] = 3;
-  assert.equal(G.cycleTime(s,0,11),9.375);
+  assert.equal(G.cycleTime(s,0,11),9.375/2); // ENG-3424: first return already halves the 30s limit
   G.catchUp(s,s.t + 60000);
   assert.ok(s.units[0][10].gt(0));
   for (let i=0; i<8; i++) {

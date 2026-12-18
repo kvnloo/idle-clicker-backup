@@ -122,11 +122,11 @@ export function openPulls(s, rng = Math.random) {
 }
 
 // Legacy accelerates familiar production, including the first cycle. At least
-// double speed. Halve the 30s cycle limit on each return through reset five.
+// double speed. The 30s cycle limit starts at 15s on the first return and halves on each return through reset four.
 export function speedLevel(s, i, k) {
   const card = Math.max(0, cardLevel(s, cardId(i, k)) - 1);
   if (!s.mastered[i][k]) return card;
-  return card + Math.max(1, Math.ceil(Math.log2(CYCLES[k] / 30)) + Math.min(4, s.prestiges - 1));
+  return card + Math.max(1, Math.ceil(Math.log2(CYCLES[k] / 30)) + Math.min(4, s.prestiges));
 }
 export const isAuto = (s, i, k) => !!s.allAuto || s.mastered[i][k] || cardLevel(s, cardId(i, k)) >= 1;
 export const isRunning = (s, i, k) => isAuto(s, i, k) || !!(s.run && s.run[i] && s.run[i][k]);
